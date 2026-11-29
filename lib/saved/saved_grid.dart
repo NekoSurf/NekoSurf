@@ -11,6 +11,8 @@ import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_browsing.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
 import 'package:flutter_chan/saved/saved_groups.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
+import 'package:flutter_chan/saved/saved_lists_ui.dart';
 import 'package:flutter_chan/saved/saved_media_viewer_page.dart';
 import 'package:flutter_chan/sync/cloud_sync.dart';
 import 'package:flutter_chan/ui/colors.dart';
@@ -319,9 +321,12 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
       return placeholder;
     }
 
-    final List<SavedAttachment> visible = browsing.visible(all);
-    final int videos = all.where((a) => a.isVideo).length;
-    final int images = all.length - videos;
+    final SavedListsProvider lists = context.watch<SavedListsProvider>();
+    final SavedList? list = browsing.shownList(lists);
+    final List<SavedAttachment> inList = SavedBrowsing.inList(all, list);
+    final List<SavedAttachment> visible = browsing.visible(all, list: list);
+    final int videos = inList.where((a) => a.isVideo).length;
+    final int images = inList.length - videos;
 
     Widget tile(SavedAttachment a) {
       final String key = a.fileName;
@@ -371,6 +376,15 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
 
     return SliverMainAxisGroup(
       slivers: [
+        // Once there's a list: they're made from Add to list.
+        if (lists.lists.isNotEmpty)
+          SliverToBoxAdapter(
+            child: SavedListPills(
+              chosen: list?.id,
+              here: <String>{for (final SavedAttachment a in all) a.id},
+              onChanged: browsing.setList,
+            ),
+          ),
         SliverToBoxAdapter(
           child: MediaFilterPills(
             filter: browsing.filter,
@@ -398,10 +412,14 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
         if (visible.isEmpty)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.only(top: 48),
+              padding: const EdgeInsets.fromLTRB(32, 48, 32, 0),
               child: Center(
                 child: Text(
-                  'Nothing matches your search',
+                  list != null && inList.isEmpty
+                      ? 'Nothing in this list yet. Select files and tap '
+                            'Add to list.'
+                      : 'Nothing matches your search',
+                  textAlign: TextAlign.center,
                   style: TextStyle(color: DashColors.muted(context)),
                 ),
               ),

@@ -11,6 +11,7 @@ import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/settings/synced_items.dart';
 import 'package:flutter_chan/sync/cloud_sync.dart';
@@ -167,6 +168,7 @@ void main() {
       SavedAttachmentsProvider saved,
       FavoriteProvider boards,
       WatchedPostsProvider watched,
+      SavedListsProvider lists,
     })
   >
   app(SharedPreferences prefs) async {
@@ -187,6 +189,7 @@ void main() {
       ),
       boards: FavoriteProvider(prefs, sync: sync),
       watched: WatchedPostsProvider(prefs, sync: sync),
+      lists: SavedListsProvider(prefs, sync: sync),
     );
   }
 

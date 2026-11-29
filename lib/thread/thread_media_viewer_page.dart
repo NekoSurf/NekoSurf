@@ -11,6 +11,7 @@ import 'package:flutter_chan/saved/media_tasks.dart';
 import 'package:flutter_chan/saved/photos_prompt.dart';
 import 'package:flutter_chan/saved/report_failure.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/haptics.dart';
 import 'package:provider/provider.dart';
@@ -113,11 +114,14 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
     final String key = _currentPost.uploadId;
     final SavedAttachmentsProvider saved = context
         .read<SavedAttachmentsProvider>();
-    await reportingFailure(
+    final SavedListsProvider lists = context.read<SavedListsProvider>();
+    if (await reportingFailure(
       context,
       () => _removals.run(key, (_) => saved.remove(key)),
       message: "Couldn't delete it",
-    );
+    )) {
+      await lists.removeEverywhere(<String>[key]);
+    }
   }
 
   Future<void> _saveToPhotos() async {

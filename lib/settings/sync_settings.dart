@@ -14,8 +14,8 @@ import 'package:flutter_chan/ui/toast.dart';
 import 'package:intl/intl.dart';
 
 const String _whatSyncs =
-    'saved media, bookmarks, history, read posts, favorite boards, filters '
-    'and settings';
+    'saved media and its lists, bookmarks, history, read posts, favorite '
+    'boards, filters and settings';
 
 /// On launch, once per install: if iCloud has NekoSurf's data (from another
 /// device, or before reinstalling) and sync is off here, offers to turn it

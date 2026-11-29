@@ -6,6 +6,7 @@ import 'package:archive/archive_io.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -238,6 +239,12 @@ Future<void> restoreBackupFolder(
     currentIds.add(added.id);
   }
 
+  // Lists made here since the backup stay, as saved files do.
+  final List<SavedList> lists = mergeSavedLists(
+    savedListsIn(prefs.getStringList(SavedListsProvider.storageKey)),
+    savedListsIn(preferences[SavedListsProvider.storageKey]),
+  );
+
   // Last: until here, nothing the app reads has changed.
   for (final String key in prefs.getKeys().toList()) {
     if (!isLocalPreference(key)) {
@@ -257,6 +264,12 @@ Future<void> restoreBackupFolder(
     ])
       jsonEncode(attachment),
   ]);
+  if (lists.isNotEmpty) {
+    await prefs.setStringList(
+      SavedListsProvider.storageKey,
+      storedSavedLists(lists),
+    );
+  }
 }
 
 Future<void> _setPreference(

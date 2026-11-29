@@ -164,10 +164,20 @@ class DashDialogField extends StatelessWidget {
     required this.controller,
     required this.placeholder,
     this.isCode = false,
+    this.autofocus,
+    this.capitalize = false,
   });
 
   final TextEditingController controller;
   final String placeholder;
+
+  /// Focused from the start; by default only when [isCode].
+  final bool? autofocus;
+
+  /// A name, like a list's: it starts with a capital, and isn't corrected
+  /// (iOS took "cats" for "Cars" as the dialog closed), though the keyboard
+  /// still suggests words.
+  final bool capitalize;
 
   /// Typed as it's meant, without the keyboard's corrections and focused from
   /// the start.
@@ -177,8 +187,11 @@ class DashDialogField extends StatelessWidget {
   Widget build(BuildContext context) {
     return CupertinoTextField(
       controller: controller,
-      autofocus: isCode,
-      autocorrect: !isCode,
+      autofocus: autofocus ?? isCode,
+      autocorrect: !isCode && !capitalize,
+      textCapitalization: capitalize
+          ? TextCapitalization.sentences
+          : TextCapitalization.none,
       enableSuggestions: !isCode,
       smartDashesType: isCode ? SmartDashesType.disabled : null,
       smartQuotesType: isCode ? SmartQuotesType.disabled : null,

@@ -10,6 +10,8 @@ import 'package:flutter_chan/saved/report_failure.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
+import 'package:flutter_chan/saved/saved_lists_ui.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
 import 'package:provider/provider.dart';
@@ -135,6 +137,7 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
       return;
     }
 
+    final SavedListsProvider lists = context.read<SavedListsProvider>();
     final bool removed = await reportingFailure(
       context,
       () => _removals.run(
@@ -143,6 +146,9 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
       ),
       message: "Couldn't delete it",
     );
+    if (removed) {
+      await lists.removeEverywhere(<String>[attachment.id]);
+    }
     if (!removed || !mounted) {
       return;
     }
@@ -190,6 +196,12 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
           label: 'Share',
           onPressed: _share,
           isBusy: _shares.isRunning(fileName),
+        ),
+        SharedMediaViewerAction(
+          icon: CupertinoIcons.text_badge_plus,
+          label: 'Add to list',
+          onPressed: (BuildContext button) =>
+              showAddToList(context, button, <String>{_current.id}),
         ),
       ],
     );

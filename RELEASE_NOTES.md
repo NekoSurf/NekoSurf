@@ -6,6 +6,12 @@
 - Turn the colors and the falling snow off on their own, under Settings → Theme
 - Pick a holiday under Settings → Theme → Holiday to keep it all year, like Christmas in July
 
+### 🗂️ Lists in the Saved tab
+- Sort saved images and videos into lists, like Wallpapers or Cats: select them and tap Add to list, or add the one you're looking at from its viewer
+- A file can be in several lists; tap a list at the top of the Saved tab to see only what's in it
+- Hold a list down to rename or delete it; deleting a list keeps its files in Saved
+- With iCloud sync on, your lists are the same on all your devices
+
 ### 📁 Choose where Save to Photos goes, on Android
 - Pick any folder for it, an SD card's too, under Settings → Media → Download folder
 - Turn on A folder per thread to keep each thread's files together, in a folder named by its number and subject, like "123456 - Subject"

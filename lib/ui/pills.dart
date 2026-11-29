@@ -125,7 +125,7 @@ class MediaFilterPills extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget pill(String label, int count, MediaFilter value) => _FilterPill(
+    Widget pill(String label, int count, MediaFilter value) => FilterPill(
       label: label,
       count: count,
       selected: filter == value,
@@ -147,23 +147,29 @@ class MediaFilterPills extends StatelessWidget {
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
+/// A pill in a row of choices, with how many each has; [count] null for
+/// none, as a pill that adds one.
+class FilterPill extends StatelessWidget {
+  const FilterPill({
+    super.key,
     required this.label,
     required this.count,
     required this.selected,
     required this.onTap,
+    this.onLongPress,
   });
 
   final String label;
-  final int count;
+  final int? count;
   final bool selected;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -189,17 +195,19 @@ class _FilterPill extends StatelessWidget {
                     : DashColors.text(context),
               ),
             ),
-            const SizedBox(width: 6),
-            Text(
-              '$count',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: selected
-                    ? CupertinoColors.black.withValues(alpha: 0.6)
-                    : DashColors.muted(context),
+            if (count != null) ...[
+              const SizedBox(width: 6),
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? CupertinoColors.black.withValues(alpha: 0.6)
+                      : DashColors.muted(context),
+                ),
               ),
-            ),
+            ],
           ],
         ),
       ),

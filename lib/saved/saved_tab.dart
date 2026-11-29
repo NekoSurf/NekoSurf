@@ -3,9 +3,12 @@ import 'package:flutter_chan/saved/download_folder.dart';
 import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/saved/photos_prompt.dart';
 import 'package:flutter_chan/saved/report_failure.dart';
+import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_browsing.dart';
 import 'package:flutter_chan/saved/saved_grid.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
+import 'package:flutter_chan/saved/saved_lists_ui.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
@@ -83,11 +86,15 @@ class _SavedTabState extends State<SavedTab> {
       action: 'Delete',
       onConfirmed: () async {
         final Set<String> names = browsing.selected.toSet();
-        await reportingFailure(
+        final Set<String> ids = _idsOf(saved, names);
+        final SavedListsProvider lists = context.read<SavedListsProvider>();
+        if (await reportingFailure(
           context,
           () => saved.removeFiles(names),
           message: "Couldn't delete them",
-        );
+        )) {
+          await lists.removeEverywhere(ids);
+        }
         browsing.setSelecting(false);
       },
     );
@@ -123,10 +130,50 @@ class _SavedTabState extends State<SavedTab> {
     );
   }
 
+  /// The ids of the saved files named [fileNames], as lists keep them.
+  Set<String> _idsOf(SavedAttachmentsProvider saved, Set<String> fileNames) =>
+      <String>{
+        for (final SavedAttachment a in saved.attachments)
+          if (fileNames.contains(a.fileName)) a.id,
+      };
+
+  Future<void> _removeSelectedFromList(
+    SavedAttachmentsProvider saved,
+    SavedList list,
+  ) async {
+    final int count = browsing.selected.length;
+    await context.read<SavedListsProvider>().remove(
+      list.id,
+      _idsOf(saved, browsing.selected),
+    );
+    browsing.setSelecting(false);
+    if (mounted) {
+      showToast(
+        context,
+        'Removed ${count == 1 ? '1 file' : '$count files'} from ${list.name}',
+      );
+    }
+  }
+
   List<Widget> _selectingActions(SavedAttachmentsProvider saved) {
     final bool hasSelection = browsing.selected.isNotEmpty;
     final bool hasFiles = saved.filesHere(browsing.selected).isNotEmpty;
+    final SavedListsProvider lists = context.watch<SavedListsProvider>();
+    final SavedList? list = browsing.shownList(lists);
     return [
+      Builder(
+        builder: (BuildContext button) => DashIconButton(
+          label: 'Add to list',
+          icon: const Icon(CupertinoIcons.text_badge_plus),
+          onPressed: hasSelection
+              ? () => showAddToList(
+                  context,
+                  button,
+                  _idsOf(saved, browsing.selected),
+                )
+              : null,
+        ),
+      ),
       DashIconButton(
         label: 'Save to Photos',
         icon: const Icon(CupertinoIcons.arrow_down_to_line),
@@ -158,14 +205,23 @@ class _SavedTabState extends State<SavedTab> {
           DashMenuEntry(
             title: 'Select all',
             icon: CupertinoIcons.checkmark_circle_fill,
-            onPressed: () =>
-                browsing.selectAll(browsing.visible(saved.attachments)),
+            onPressed: () => browsing.selectAll(
+              browsing.visible(saved.attachments, list: list),
+            ),
           ),
           DashMenuEntry(
             title: 'Deselect all',
             icon: CupertinoIcons.circle,
             onPressed: browsing.deselectAll,
           ),
+          if (list != null && hasSelection) ...[
+            const DashMenuDivider(),
+            DashMenuEntry(
+              title: 'Remove from ${list.name}',
+              icon: CupertinoIcons.minus_circle,
+              onPressed: () => _removeSelectedFromList(saved, list),
+            ),
+          ],
         ],
       ),
       DashIconButton(
@@ -208,11 +264,20 @@ class _SavedTabState extends State<SavedTab> {
               message:
                   'This permanently deletes all saved attachments from the app.',
               action: 'Clear',
-              onConfirmed: () => reportingFailure(
-                context,
-                saved.clear,
-                message: "Couldn't delete them",
-              ),
+              onConfirmed: () async {
+                final Set<String> ids = <String>{
+                  for (final SavedAttachment a in saved.attachments) a.id,
+                };
+                final SavedListsProvider lists = context
+                    .read<SavedListsProvider>();
+                if (await reportingFailure(
+                  context,
+                  saved.clear,
+                  message: "Couldn't delete them",
+                )) {
+                  await lists.removeEverywhere(ids);
+                }
+              },
             ),
           ),
         ],

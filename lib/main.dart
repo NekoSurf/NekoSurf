@@ -18,6 +18,7 @@ import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/saved/downloads.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/settings/backup.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/settings/synced_items.dart';
@@ -255,6 +256,10 @@ class MyApp extends StatelessWidget {
         ),
         ChangeNotifierProvider<SavedAttachmentsProvider>(
           create: (_) => SavedAttachmentsProvider(prefs),
+          lazy: false,
+        ),
+        ChangeNotifierProvider<SavedListsProvider>(
+          create: (_) => SavedListsProvider(prefs),
           lazy: false,
         ),
         ChangeNotifierProvider<WatchedPostsProvider>(

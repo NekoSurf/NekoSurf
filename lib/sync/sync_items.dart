@@ -15,6 +15,9 @@ enum SyncKind {
   /// folds and hidden posts.
   threadMemory,
   saved,
+
+  /// A list in the Saved tab, with which saved files are in it.
+  savedList,
 }
 
 /// The record [key] of [kind] is kept in: readable, so a deletion says what

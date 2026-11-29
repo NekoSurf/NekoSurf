@@ -9,6 +9,7 @@ import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/sync/sync_items.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
@@ -89,6 +90,10 @@ List<SyncItem> localSyncItems(
     // Not placeholders, whose files are still in iCloud.
     if (!_placeholderIds(prefs).contains(attachment.id))
       savedSyncItem(attachment, folders),
+  for (final SavedList list in savedListsIn(
+    prefs.getStringList(SavedListsProvider.storageKey),
+  ))
+    savedListSyncItem(list),
 ];
 
 /// Which saved attachments are placeholders (see SavedAttachmentsProvider).
