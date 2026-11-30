@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B327/Runner.ipa",
+          "size": 32602606,
+          "version": "0.13.1",
+          "buildVersion": "327",
+          "date": "2026-11-30T13:06:46+00:00",
+          "localizedDescription": "Holiday colors on Christmas, Halloween and other holidays, with snow, leaves or confetti falling down the screen; lists to sort the Saved tab into; and on Android, Save to Photos can go to a folder you choose, with a folder per thread; and search an image, a video or the frame it's showing on eight search engines or in the archives.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B324/Runner.ipa",
           "size": 32473147,
           "version": "0.13.1",
