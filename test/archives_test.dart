@@ -34,6 +34,7 @@ Map<String, dynamic> _answer() => <String, dynamic>{
         'preview_h': '171',
         'media_link': 'https://img.example/g/image/1795059910453.jpg',
         'thumb_link': 'https://img.example/g/thumb/1795059910453s.jpg',
+        'media_hash': 'T4aeKBSZEjVX6aw+b3aq5g==',
       },
     },
     'posts': <String, dynamic>{
@@ -134,6 +135,7 @@ void main() {
       expect(op.closed, 1);
       expect(op.tim, 1795059910453);
       expect(op.ext, '.jpg');
+      expect(op.md5, 'T4aeKBSZEjVX6aw+b3aq5g==');
       expect(op.filename, 'HQyRCikW');
       expect(op.w, 1168);
       expect(op.tnW, 250);
@@ -165,6 +167,7 @@ void main() {
       );
       expect(copy.fileUrl, op.fileUrl);
       expect(copy.thumbnailUrl, op.thumbnailUrl);
+      expect(copy.md5, op.md5);
     });
   });
 

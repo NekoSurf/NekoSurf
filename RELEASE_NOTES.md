@@ -16,3 +16,8 @@
 ### 📁 Choose where Save to Photos goes, on Android
 - Pick any folder for it, an SD card's too, under Settings → Media → Download folder
 - Turn on A folder per thread to keep each thread's files together, in a folder named by its number and subject, like "123456 - Subject"
+
+### 🔍 Search for an image or video anywhere
+- Tap the search button in a thread's media viewer to look up the image or video on Google, Google Lens, Yandex, Bing, SauceNAO, IQDB, TinEye or trace.moe; a video is searched by its thumbnail
+- The same menu finds the file posted before, in the archives that keep that board, like Desuarchive or warosu
+- For a video, This frame… searches the frame it's showing instead, on Google Lens, Yandex, SauceNAO, IQDB or trace.moe, which names the anime, episode and moment it's from

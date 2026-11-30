@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/media/image_cache.dart';
+import 'package:flutter_chan/media/media_video.dart';
 import 'package:flutter_chan/media/reverse_image_search.dart';
 import 'package:flutter_chan/media/shared_media_viewer.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
@@ -233,11 +234,13 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
         ),
         SharedMediaViewerAction(
           icon: CupertinoIcons.search,
-          label: 'Search for this image',
-          // Search engines only take images, so videos use their thumbnail.
+          label: post.isVideo
+              ? 'Search for this video'
+              : 'Search for this image',
           onPressed: (BuildContext anchor) => showReverseImageSearchMenu(
             anchor,
-            post.isVideo ? post.thumbnailUrl : post.fileUrl,
+            post,
+            frame: () async => MediaVideo.showing(post.fileUrl)?.currentFrame(),
           ),
         ),
       ],

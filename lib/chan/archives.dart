@@ -66,6 +66,18 @@ class ThreadArchive {
           'board': board,
           'num': '$thread',
         });
+
+  /// Its page of the posts on [board] with the file whose MD5 is [md5], in
+  /// base64 as 4chan gives it. Both kinds take it URL-safe and unpadded.
+  Uri imageSearch(String board, String md5) {
+    final String hash = md5
+        .replaceAll('+', '-')
+        .replaceAll('/', '_')
+        .replaceAll('=', '');
+    return pagesOnly
+        ? Uri.https(host, '/$board/image/$hash')
+        : Uri.https(host, '/$board/search/image/$hash/');
+  }
 }
 
 /// The archives, and the boards each keeps, as their `/_/api/chan/archives/`
@@ -421,6 +433,7 @@ typedef _ArchivedFile = ({
   int? tnW,
   int? tnH,
   bool spoiler,
+  String? md5,
 });
 
 Post? _post(
@@ -446,6 +459,7 @@ Post? _post(
     int? tnW,
     int? tnH,
     bool spoiler,
+    String? md5,
   })?
   file = media is Map ? _file(media) : null;
   final bool isOp = no == thread;
@@ -471,6 +485,7 @@ Post? _post(
     closed: isOp ? 1 : null,
     tim: file?.tim,
     ext: file?.ext,
+    md5: file?.md5,
     filename: file?.filename,
     w: file?.w,
     h: file?.h,
@@ -506,6 +521,7 @@ _ArchivedFile? _file(Map<dynamic, dynamic> media) {
     tnW: _int(media['preview_w']),
     tnH: _int(media['preview_h']),
     spoiler: _int(media['spoiler']) == 1,
+    md5: _text(media['media_hash']),
   );
 }
 

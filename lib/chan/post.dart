@@ -12,6 +12,7 @@ class Post {
     this.com,
     this.filename,
     this.ext,
+    this.md5,
     this.fsize,
     this.w,
     this.h,
@@ -45,6 +46,7 @@ class Post {
     com: json['com'] as String?,
     filename: json['filename'] as String?,
     ext: json['ext'] as String?,
+    md5: json['md5'] as String?,
     fsize: json['fsize'] as int?,
     w: json['w'] as int?,
     h: json['h'] as int?,
@@ -107,6 +109,7 @@ class Post {
     'com': ?com,
     'filename': ?filename,
     'ext': ?ext,
+    'md5': ?md5,
     'fsize': ?fsize,
     'w': ?w,
     'h': ?h,
@@ -141,6 +144,9 @@ class Post {
   final String? com;
   final String? filename;
   final String? ext;
+
+  /// The file's MD5, in base64 as 4chan gives it, which archives search by.
+  final String? md5;
 
   /// The attached file's size in bytes, when known.
   final int? fsize;

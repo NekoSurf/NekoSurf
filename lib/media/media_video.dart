@@ -52,6 +52,9 @@ class MediaVideo extends ChangeNotifier {
     return video;
   }
 
+  /// The video for [source] while something shows it, without obtaining it.
+  static MediaVideo? showing(String source) => _all[source];
+
   // mpv reports bogus errors while it tries decoders, so
   // only a missing first frame counts. It may take longer while the video
   // is still arriving; that's checked before giving up.
@@ -131,6 +134,22 @@ class MediaVideo extends ChangeNotifier {
 
   VideoController? get controller => _lease?.controller;
   bool get hasFirstFrame => _hasFirstFrame;
+
+  /// The frame it shows now, as a JPEG; null before it has shown one, or
+  /// when it has no player. mpv makes it on another thread, so playback
+  /// doesn't wait.
+  Future<Uint8List?> currentFrame() async {
+    final VideoLease? lease = _lease;
+    if (lease == null || !_hasFirstFrame) {
+      return null;
+    }
+    try {
+      return await lease.player.screenshot();
+    } on Object {
+      return null;
+    }
+  }
+
   bool get failed => _failed;
   bool get isPlaying => _playing;
   bool get isBuffering => _buffering;
