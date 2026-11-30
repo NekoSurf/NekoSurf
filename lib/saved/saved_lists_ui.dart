@@ -97,9 +97,75 @@ Future<void> showAddToList(
   );
 }
 
+/// Asks for a name and makes an empty list of it; null if they backed out.
+Future<SavedList?> createSavedList(BuildContext context) async {
+  final String? name = await askListName(context);
+  if (name == null || !context.mounted) {
+    return null;
+  }
+  return context.read<SavedListsProvider>().create(name);
+}
+
+/// Saves the file [id] with [save], which says whether it worked, from a
+/// menu at [button]: to Saved only, or into a list too, or a new one (the
+/// way to make the first), saying so over [context]. Without [ask] (the
+/// setting is off), it saves at once.
+Future<void> saveToList(
+  BuildContext context,
+  BuildContext button, {
+  required String id,
+  required Future<bool> Function() save,
+  bool ask = true,
+}) async {
+  if (!ask) {
+    await save();
+    return;
+  }
+  final SavedListsProvider lists = context.read<SavedListsProvider>();
+
+  // Into the list once it's saved: a failed save leaves no trace in it.
+  Future<void> saveInto(Future<SavedList?> Function() list) async {
+    final SavedList? into = await list();
+    if (into == null || !await save()) {
+      return;
+    }
+    await lists.add(into.id, <String>[id]);
+    if (context.mounted) {
+      showToast(context, 'Saved to ${into.name}');
+    }
+  }
+
+  await showDashMenu(
+    button,
+    title: 'Save to',
+    entries: [
+      DashMenuEntry(
+        title: 'Saved only',
+        icon: CupertinoIcons.add_circled,
+        onPressed: save,
+      ),
+      const DashMenuDivider(),
+      for (final SavedList list in lists.lists)
+        DashMenuEntry(
+          title: list.name,
+          icon: CupertinoIcons.square_list,
+          onPressed: () => saveInto(() async => list),
+        ),
+      DashMenuEntry(
+        title: 'New list…',
+        icon: CupertinoIcons.add,
+        onPressed: () => saveInto(() async {
+          final String? name = await askListName(context);
+          return name == null ? null : lists.create(name);
+        }),
+      ),
+    ],
+  );
+}
+
 /// The Saved tab's lists, to show one: "All saved", then each, with how many of
-/// its files are [here], then one to make a new list. Holding one down
-/// renames or deletes it.
+/// its files are [here]; they're made with the top bar's New list. Holding
+/// one down renames or deletes it.
 class SavedListPills extends StatelessWidget {
   const SavedListPills({
     super.key,
@@ -114,17 +180,6 @@ class SavedListPills extends StatelessWidget {
   /// The saved files on this device, by id.
   final Set<String> here;
   final ValueChanged<String?> onChanged;
-
-  Future<void> _create(BuildContext context) async {
-    final String? name = await askListName(context);
-    if (name == null || !context.mounted) {
-      return;
-    }
-    final SavedList list = await context.read<SavedListsProvider>().create(
-      name,
-    );
-    onChanged(list.id);
-  }
 
   void _manage(BuildContext pill, SavedList list) {
     final SavedListsProvider lists = pill.read<SavedListsProvider>();
@@ -210,12 +265,6 @@ class SavedListPills extends StatelessWidget {
                 onLongPress: () => _manage(pill, list),
               ),
             ),
-          FilterPill(
-            label: '+ New list',
-            count: null,
-            selected: false,
-            onTap: () => _create(context),
-          ),
         ],
       ),
     );

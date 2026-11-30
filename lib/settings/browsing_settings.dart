@@ -289,6 +289,18 @@ class BrowsingSettings extends StatelessWidget {
                 onChanged: settings.serverFileNames.set,
               ),
             ),
+            SettingsRow(
+              icon: CupertinoIcons.square_list_fill,
+              color: const Color(0xFFA78BFA),
+              title: 'Ask for a list when saving',
+              subtitle:
+                  'Saving from a thread asks where to put it: Saved only, one '
+                  'of your lists, or a new one.',
+              trailing: SettingsSwitch(
+                value: settings.askListOnSave.value,
+                onChanged: settings.askListOnSave.set,
+              ),
+            ),
             // iPhone saves to the Photos library, which has no folders.
             if (defaultTargetPlatform == TargetPlatform.android) ...[
               _DownloadFolderRow(settings: settings),

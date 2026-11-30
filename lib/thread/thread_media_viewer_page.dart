@@ -12,6 +12,7 @@ import 'package:flutter_chan/saved/photos_prompt.dart';
 import 'package:flutter_chan/saved/report_failure.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_lists_model.dart';
+import 'package:flutter_chan/saved/saved_lists_ui.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/haptics.dart';
 import 'package:provider/provider.dart';
@@ -97,16 +98,26 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
   // Each of these acts on the post on screen when it's tapped, even if the
   // viewer moves on meanwhile.
 
-  Future<void> _save() async {
-    keepFeedback();
+  /// Saves the post on screen; with lists, from a menu at [button] that can
+  /// put it in one too.
+  Future<void> _save(BuildContext button) async {
     final Post post = _currentPost;
     final SavedAttachmentsProvider saved = context
         .read<SavedAttachmentsProvider>();
     final String name = _givenName(post);
-    await reportingFailure(
+    await saveToList(
       context,
-      () => saved.save(post, fileName: name),
-      message: "Couldn't save it",
+      button,
+      id: post.uploadId,
+      ask: context.read<SettingsProvider>().askListOnSave.value,
+      save: () {
+        keepFeedback();
+        return reportingFailure(
+          context,
+          () => saved.save(post, fileName: name),
+          message: "Couldn't save it",
+        );
+      },
     );
   }
 
@@ -201,7 +212,7 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
           SharedMediaViewerAction(
             icon: CupertinoIcons.add_circled,
             label: 'Save',
-            onPressed: (_) => _save(),
+            onPressed: _save,
             isBusy: saved.saves.isRunning(key),
             progress: saved.saves.progressOf(key),
           ),

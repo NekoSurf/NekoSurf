@@ -143,6 +143,7 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'blurNsfwImages',
     'showSavedTab',
     'askBeforePhotos',
+    'askListOnSave',
     'coverInAppSwitcher',
     'historyThisSessionOnly',
     'showContinueReading',
@@ -316,6 +317,10 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
 
   /// Saved and shared files take 4chan's name for them, not the poster's.
   late final Setting<bool> serverFileNames = _bool('serverFileNames', false);
+
+  /// Save from a thread asks where to put the file: Saved only, a list, or
+  /// a new one. Off, it saves at once.
+  late final Setting<bool> askListOnSave = _bool('askListOnSave', true);
 
   /// Where Save to Photos puts files on Android: a folder picked with
   /// Android's folder picker, as it names it; empty for Pictures and Movies.

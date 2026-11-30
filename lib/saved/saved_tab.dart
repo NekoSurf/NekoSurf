@@ -232,8 +232,21 @@ class _SavedTabState extends State<SavedTab> {
     ];
   }
 
+  /// Makes a list and shows it.
+  Future<void> _newList() async {
+    final SavedList? list = await createSavedList(context);
+    if (list != null) {
+      browsing.setList(list.id);
+    }
+  }
+
   List<Widget> _browsingActions(SavedAttachmentsProvider saved) {
     return [
+      DashIconButton(
+        label: 'New list',
+        icon: const Icon(CupertinoIcons.folder_badge_plus),
+        onPressed: _newList,
+      ),
       DashMenuButton(
         menuChildren: [
           DashMenuEntry(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_chan/chan/http_client.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
+import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/thread_media_viewer_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,6 +60,9 @@ void main() {
         providers: [
           ChangeNotifierProvider<SettingsProvider>.value(value: settings),
           ChangeNotifierProvider<SavedAttachmentsProvider>.value(value: saved),
+          ChangeNotifierProvider<SavedListsProvider>(
+            create: (_) => SavedListsProvider(prefs),
+          ),
         ],
         child: MaterialApp(
           home: ThreadMediaViewerPage(
@@ -80,6 +84,10 @@ void main() {
     await tester.pump();
 
     await tester.tap(find.bySemanticsLabel('Save'));
+    await tester.pump();
+    // Save asks where to.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Saved only'));
     await tester.pump();
     return saved;
   }

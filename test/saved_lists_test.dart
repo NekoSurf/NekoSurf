@@ -296,6 +296,35 @@ void main() {
       expect(chosen, isNull);
     });
 
+    testWidgets('New list asks for a name and makes an empty list', (
+      tester,
+    ) async {
+      SavedList? made;
+      final SavedListsProvider lists = await pump(
+        tester,
+        (context) => Center(
+          child: CupertinoButton(
+            child: const Text('New list'),
+            onPressed: () async => made = await createSavedList(context),
+          ),
+        ),
+      );
+      await tester.tap(find.text('New list'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(CupertinoTextField), 'Cats');
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(lists.lists.single.name, 'Cats');
+      expect(lists.lists.single.members, isEmpty);
+      expect(made?.id, lists.lists.single.id);
+
+      await tester.tap(find.text('New list'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(lists.lists, hasLength(1));
+    });
+
     testWidgets('Add to list adds to a new list, then takes them out', (
       tester,
     ) async {
@@ -330,6 +359,134 @@ void main() {
       expect(find.text('Removed from Cats'), findsOneWidget);
       // The toast goes by itself.
       await tester.pump(const Duration(seconds: 5));
+    });
+  });
+
+  group('saving from a thread', () {
+    Future<SavedListsProvider> pumpSave(
+      WidgetTester tester,
+      List<String> saves, {
+      bool works = true,
+      bool ask = true,
+    }) async {
+      final SavedListsProvider lists = await provider();
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SavedListsProvider>.value(
+          value: lists,
+          child: CupertinoApp(
+            home: CupertinoPageScaffold(
+              child: Center(
+                child: Builder(
+                  builder: (button) => CupertinoButton(
+                    child: const Text('Save'),
+                    onPressed: () => saveToList(
+                      button,
+                      button,
+                      id: '42',
+                      ask: ask,
+                      save: () async {
+                        saves.add('42');
+                        return works;
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      return lists;
+    }
+
+    testWidgets('with the setting off, saves at once', (tester) async {
+      final List<String> saves = <String>[];
+      final SavedListsProvider lists = await pumpSave(
+        tester,
+        saves,
+        ask: false,
+      );
+      await tester.runAsync(() => lists.create('Cats'));
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(saves, ['42']);
+      expect(find.text('Save to'), findsNothing);
+    });
+
+    testWidgets('without lists, offers Saved only or a new list', (
+      tester,
+    ) async {
+      final List<String> saves = <String>[];
+      await pumpSave(tester, saves);
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save to'), findsOneWidget);
+      expect(find.text('New list…'), findsOneWidget);
+      await tester.tap(find.text('Saved only'));
+      await tester.pumpAndSettle();
+      expect(saves, ['42']);
+    });
+
+    testWidgets('with lists, saves into the one picked, or Saved only', (
+      tester,
+    ) async {
+      final List<String> saves = <String>[];
+      final SavedListsProvider lists = await pumpSave(tester, saves);
+      final SavedList cats = (await tester.runAsync(
+        () => lists.create('Cats'),
+      ))!;
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Save to'), findsOneWidget);
+      await tester.tap(find.text('Cats'));
+      await tester.pumpAndSettle();
+      expect(saves, ['42']);
+      expect(lists.byId(cats.id)!.members, {'42'});
+      expect(find.text('Saved to Cats'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Saved only'));
+      await tester.pumpAndSettle();
+      expect(saves, ['42', '42']);
+    });
+
+    testWidgets('into a new list', (tester) async {
+      final List<String> saves = <String>[];
+      final SavedListsProvider lists = await pumpSave(tester, saves);
+      await tester.runAsync(() => lists.create('Cats'));
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New list…'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(CupertinoTextField), 'Dogs');
+      await tester.tap(find.text('Create'));
+      await tester.pumpAndSettle();
+      expect(saves, ['42']);
+      expect(lists.lists.firstWhere((l) => l.name == 'Dogs').members, {'42'});
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    testWidgets("a save that fails isn't put in the list", (tester) async {
+      final List<String> saves = <String>[];
+      final SavedListsProvider lists = await pumpSave(
+        tester,
+        saves,
+        works: false,
+      );
+      final SavedList cats = (await tester.runAsync(
+        () => lists.create('Cats'),
+      ))!;
+
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cats'));
+      await tester.pumpAndSettle();
+      expect(saves, ['42']);
+      expect(lists.byId(cats.id)!.members, isEmpty);
     });
   });
 

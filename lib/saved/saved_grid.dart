@@ -376,7 +376,7 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
 
     return SliverMainAxisGroup(
       slivers: [
-        // Once there's a list: they're made from Add to list.
+        // Once there's a list: they're made with the top bar's New list.
         if (lists.lists.isNotEmpty)
           SliverToBoxAdapter(
             child: SavedListPills(
