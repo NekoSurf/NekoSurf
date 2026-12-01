@@ -182,7 +182,9 @@ class BrowsingSettings extends StatelessWidget {
               'Nested puts each reply under the post it answers, so you can '
               'fold whole conversations. Flat lists every post in the order '
               'it was posted. Text size is for posts, on top of your '
-              "phone's own.",
+              "phone's own. Image size is for posts' images and videos: "
+              'Small shows just a thumbnail beside the text, and tapping it '
+              'opens the full one.',
           children: [
             SettingsRow(
               icon: CupertinoIcons.arrow_down_circle_fill,
@@ -221,6 +223,23 @@ class BrowsingSettings extends StatelessWidget {
                 color: const Color(0xFFF472B6),
                 title: 'Text size',
                 value: settings.postTextSize.value.title,
+                onTap: open,
+              ),
+            ),
+            DashMenuAnchor(
+              menuChildren: [
+                for (final PostMediaSize size in PostMediaSize.values)
+                  DashMenuEntry(
+                    title: size.title,
+                    isSelected: settings.postMediaSize.value == size,
+                    onPressed: () => settings.postMediaSize.set(size),
+                  ),
+              ],
+              builder: (context, open) => SettingsRow(
+                icon: CupertinoIcons.photo_fill,
+                color: const Color(0xFF34D399),
+                title: 'Image size',
+                value: settings.postMediaSize.value.title,
                 onTap: open,
               ),
             ),

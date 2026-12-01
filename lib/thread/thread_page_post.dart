@@ -279,8 +279,10 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     );
   }
 
-  Widget _buildMedia() {
-    final Widget media = widget.post.isVideo ? _buildVideo() : _buildImage();
+  Widget _buildMedia(PostMediaSize size) {
+    final Widget media = widget.post.isVideo
+        ? _buildVideo()
+        : _buildImage(size);
     final int? upload = coveredUpload(context, widget.post);
     if (upload == null) {
       return media;
@@ -307,25 +309,54 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     isDark ? 0.7 : 0.35,
   ).toColor();
 
+  /// How much of the post's width medium media take, at most.
+  static const double _mediumWidthFactor = 0.6;
+
+  /// How tall medium media are, at most.
+  static const double _mediumMaxHeight = 240;
+
+  /// The longer side of a small thumbnail.
+  static const double _thumbnailSide = 110;
+
+  /// The image size chosen in Settings; without settings (as in some
+  /// tests), large.
+  PostMediaSize _mediaSize(BuildContext context) =>
+      context.select<SettingsProvider?, PostMediaSize>(
+        (SettingsProvider? settings) =>
+            settings?.postMediaSize.value ?? PostMediaSize.large,
+      );
+
   /// Media take the post's width, but at most most of the window's height:
   /// in a wide window, a tall image as wide as the post would be taller than
-  /// the screen. Kept to that, it lines up with the text on its left.
-  Widget _fitToWindow(Widget media) {
+  /// the screen. Kept to that, it lines up with the text on its left. Medium
+  /// media take less of both.
+  Widget _fitToWindow(Widget media, PostMediaSize size) {
+    final double maxHeight = MediaQuery.sizeOf(context).height * 0.75;
     return Align(
       alignment: AlignmentDirectional.topStart,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.75,
-        ),
-        child: media,
-      ),
+      child: size == PostMediaSize.medium
+          ? LayoutBuilder(
+              builder: (context, constraints) => ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * _mediumWidthFactor,
+                  maxHeight: min(maxHeight, _mediumMaxHeight),
+                ),
+                child: media,
+              ),
+            )
+          : ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxHeight),
+              child: media,
+            ),
     );
   }
 
-  int? _imageDecodeWidth(BuildContext context) {
-    // No wider than the thread's column (see kReadableWidth).
+  int? _imageDecodeWidth(BuildContext context, PostMediaSize size) {
+    // No wider than the thread's column (see kReadableWidth), or the part of
+    // it medium media take.
     final double target =
         min(MediaQuery.sizeOf(context).width, kReadableWidth) *
+        (size == PostMediaSize.medium ? _mediumWidthFactor : 1) *
         MediaQuery.devicePixelRatioOf(context);
     final int? original = widget.post.w;
     return original == null ? target.round() : min(original, target.round());
@@ -399,7 +430,49 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     );
   }
 
-  Widget _buildImage() {
+  /// A small image or video: only its thumbnail, in its shape, at most
+  /// [_thumbnailSide] on a side. Tapping it opens the full one.
+  Widget _buildThumbnail() {
+    final Post post = widget.post;
+    final double ratio = _mediaAspectRatio();
+    return GestureDetector(
+      onTap: _openMediaViewer,
+      child: SizedBox(
+        key: _mediaBoxKey,
+        width: ratio >= 1 ? _thumbnailSide : _thumbnailSide * ratio,
+        height: ratio >= 1 ? _thumbnailSide / ratio : _thumbnailSide,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(mediaInlineRadius),
+          child: SpoilerCover(
+            upload: coveredUpload(context, post),
+            label: coverLabel(post),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image(
+                  image: thumbnailImage(post.thumbnailUrl),
+                  fit: BoxFit.cover,
+                  frameBuilder: fadeInImageFrame,
+                  errorBuilder: imageErrorPlaceholder,
+                ),
+                if (post.isVideo)
+                  const Center(
+                    child: Icon(
+                      CupertinoIcons.play_circle_fill,
+                      color: Colors.white,
+                      size: 32,
+                      semanticLabel: 'Video',
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildImage(PostMediaSize size) {
     final bool dataSaver = Provider.of<SettingsProvider>(
       context,
     ).dataSaver.value;
@@ -436,7 +509,7 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                   // Decode at display size: a 4000px original fills ~48 MB once
                   // decoded, for a row about 400pt wide.
                   image: ResizeImage.resizeIfNeeded(
-                    _imageDecodeWidth(context),
+                    _imageDecodeWidth(context, size),
                     null,
                     fullImage(widget.post.fileUrl),
                   ),
@@ -492,6 +565,54 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     final int idPosts = id == null
         ? 0
         : widget.thread.postsById[id]?.length ?? 0;
+
+    final PostMediaSize mediaSize = _mediaSize(context);
+    final bool thumbnailBeside =
+        post.hasFile && mediaSize == PostMediaSize.small;
+    // Each after a gap, so the first can lose its own beside a thumbnail.
+    final List<Widget> textParts = [
+      if (post.sub != null) ...[
+        const SizedBox(height: 6),
+        Text(
+          plainText(post.sub ?? ''),
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: DashColors.text(context),
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+      if (post.com != null) ...[
+        const SizedBox(height: 5),
+        ThreadPostComment(
+          com: post.com ?? '',
+          thread: widget.thread,
+          onTap: fold,
+          onTapQuote: widget.onTapQuote,
+          repliedTo: widget.repliedTo,
+        ),
+      ],
+      if (post.fileDeleted) ...[
+        const SizedBox(height: 6),
+        Text(
+          'File deleted',
+          style: TextStyle(
+            fontSize: 13,
+            fontStyle: FontStyle.italic,
+            color: muted,
+          ),
+        ),
+      ],
+    ];
+    final List<Widget> fileDetails = [
+      if (post.fileDetails case final String details
+          when coveredUpload(context, post) == null) ...[
+        const SizedBox(height: 4),
+        Text(details, style: TextStyle(fontSize: 12, color: muted)),
+      ],
+    ];
 
     if (widget.hiddenBecause case final String reason) {
       return _withTextSize(
@@ -650,52 +771,35 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
               ],
             ),
             if (isPreview) ...[const SizedBox(height: 5), _buildPreview()],
-            if (!folded && !isPreview && post.sub != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                plainText(post.sub ?? ''),
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: DashColors.text(context),
+            if (!folded && !isPreview)
+              if (thumbnailBeside) ...[
+                const SizedBox(height: 8),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildThumbnail(),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        // Level with the thumbnail's top, without the gap
+                        // above the first line.
+                        children: [
+                          ...textParts,
+                          ...fileDetails,
+                        ].skip(1).toList(),
+                      ),
+                    ),
+                  ],
                 ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-            if (!folded && !isPreview && post.com != null) ...[
-              const SizedBox(height: 5),
-              ThreadPostComment(
-                com: post.com ?? '',
-                thread: widget.thread,
-                onTap: fold,
-                onTapQuote: widget.onTapQuote,
-                repliedTo: widget.repliedTo,
-              ),
-            ],
-            if (!folded && !isPreview && post.fileDeleted) ...[
-              const SizedBox(height: 6),
-              Text(
-                'File deleted',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontStyle: FontStyle.italic,
-                  color: muted,
-                ),
-              ),
-            ],
-            if (!folded && !isPreview && post.hasFile) ...[
-              const SizedBox(height: 8),
-              _fitToWindow(_buildMedia()),
-              if (post.fileDetails != null &&
-                  coveredUpload(context, post) == null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  post.fileDetails!,
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
+              ] else ...[
+                ...textParts,
+                if (post.hasFile) ...[
+                  const SizedBox(height: 8),
+                  _fitToWindow(_buildMedia(mediaSize), mediaSize),
+                  ...fileDetails,
+                ],
               ],
-            ],
           ],
         ),
       ),

@@ -74,6 +74,7 @@ void main() {
       'Auto-scroll to last seen',
       'Layout',
       'Text size',
+      'Image size',
       'Desuarchive',
       'archived.moe',
       'Start feed videos muted',
@@ -189,6 +190,18 @@ void main() {
     await settings.postTextSize.set(PostTextSize.larger);
     await tester.pumpAndSettle();
     expect(find.text('Larger'), findsOneWidget);
+
+    // So does Image size's.
+    await tester.tap(find.text('Image size'));
+    await tester.pumpAndSettle();
+    for (final PostMediaSize size in PostMediaSize.values) {
+      expect(find.text(size.title), findsWidgets, reason: size.title);
+    }
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    await settings.postMediaSize.set(PostMediaSize.small);
+    await tester.pumpAndSettle();
+    expect(find.text('Small'), findsOneWidget);
   });
 
   testWidgets('an archive can be turned off, and is then not asked', (

@@ -51,6 +51,23 @@ enum PostTextSize {
   final String title;
 }
 
+/// How big images and videos are in threads' posts.
+enum PostMediaSize {
+  /// As wide as the post, under its text.
+  large('Large'),
+
+  /// Smaller, on the left under the post's text.
+  medium('Medium'),
+
+  /// Only the thumbnail, beside the post's text; the full image loads when
+  /// it's opened.
+  small('Small');
+
+  const PostMediaSize(this.title);
+
+  final String title;
+}
+
 class Setting<T> {
   Setting._(
     this._key,
@@ -267,6 +284,13 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'postTextSize',
     PostTextSize.values,
     PostTextSize.standard,
+  );
+
+  /// Not synced: a phone and an iPad can each want their own.
+  late final Setting<PostMediaSize> postMediaSize = _enum(
+    'postMediaSize',
+    PostMediaSize.values,
+    PostMediaSize.large,
   );
 
   /// The archives Look in archives leaves out, by host.

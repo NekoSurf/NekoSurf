@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
+import 'package:flutter_chan/media/inline_video.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/quoted_post_page.dart';
 import 'package:flutter_chan/thread/thread_page_post.dart';
@@ -240,7 +241,10 @@ void main() {
             thread: ThreadPosts(
               board: 'gif',
               number: 1,
-              posts: [Post(board: 'gif', no: 1), post],
+              posts: [
+                Post(board: 'gif', no: 1),
+                post,
+              ],
             ),
           ),
         ),
@@ -1205,5 +1209,129 @@ void main() {
     await settings.postTextSize.set(PostTextSize.standard);
     await tester.pump();
     expect(scale(), 1);
+  });
+
+  group('image size', () {
+    /// A post with [ext]'s file and some text, in a column as wide as a
+    /// phone's.
+    Future<Post> pumpWithFile(
+      WidgetTester tester, {
+      String ext = '.jpg',
+    }) async {
+      final Post post = Post(
+        board: 'g',
+        no: 2,
+        time: 1700000000,
+        com: 'Look at this',
+        tim: 1700000000000,
+        ext: ext,
+        w: 1200,
+        h: 800,
+        tnW: 125,
+        tnH: 83,
+        fsize: 300000,
+      );
+      await tester.binding.setSurfaceSize(const Size(400, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.topLeft,
+                child: ThreadPagePost(
+                  post: post,
+                  thread: ThreadPosts(
+                    board: 'g',
+                    number: 1,
+                    posts: [
+                      Post(board: 'g', no: 1),
+                      post,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      return post;
+    }
+
+    /// The box the image or video is shown in.
+    Rect mediaBox(WidgetTester tester) => tester.getRect(
+      find
+          .ancestor(
+            of: find.byWidgetPredicate((Widget widget) => widget is ClipRRect),
+            matching: find.byWidgetPredicate(
+              (Widget widget) => widget is AspectRatio || widget is SizedBox,
+            ),
+          )
+          .first,
+    );
+
+    final Finder fullImage = find.byWidgetPredicate(
+      (Widget widget) => widget is Image && widget.image is ResizeImage,
+    );
+
+    testWidgets('is large by default: as wide as the post, under its text', (
+      tester,
+    ) async {
+      await pumpWithFile(tester);
+
+      expect(settings.postMediaSize.value, PostMediaSize.large);
+      expect(mediaBox(tester).width, 400 - 28);
+      expect(
+        mediaBox(tester).top,
+        greaterThan(tester.getRect(find.text('Look at this')).bottom),
+      );
+      expect(fullImage, findsOneWidget);
+    });
+
+    testWidgets('medium takes less of the post, on its left', (tester) async {
+      await settings.postMediaSize.set(PostMediaSize.medium);
+      await pumpWithFile(tester);
+
+      final Rect box = mediaBox(tester);
+      expect(box.left, 14);
+      expect(box.width, closeTo((400 - 28) * 0.6, 0.01));
+      expect(box.height, lessThanOrEqualTo(240));
+      expect(fullImage, findsOneWidget);
+    });
+
+    testWidgets('small shows only the thumbnail, beside the text', (
+      tester,
+    ) async {
+      await settings.postMediaSize.set(PostMediaSize.small);
+      await pumpWithFile(tester);
+
+      final Rect box = mediaBox(tester);
+      expect(box.width, 110);
+      expect(box.height, closeTo(110 / 1.5, 0.01));
+      final Rect text = tester.getRect(find.text('Look at this'));
+      expect(text.left, greaterThan(box.right));
+      expect(text.top, lessThan(box.bottom));
+      expect(find.text('293 KB · 1200×800 · JPG'), findsOneWidget);
+      expect(fullImage, findsNothing);
+    });
+
+    testWidgets("a small video doesn't play in the thread", (tester) async {
+      await settings.postMediaSize.set(PostMediaSize.small);
+      await pumpWithFile(tester, ext: '.webm');
+
+      expect(find.byType(InlineVideo), findsNothing);
+      expect(find.bySemanticsLabel('Video'), findsOneWidget);
+    });
+
+    testWidgets('follows the setting as it changes', (tester) async {
+      await pumpWithFile(tester);
+      expect(mediaBox(tester).width, 400 - 28);
+
+      await settings.postMediaSize.set(PostMediaSize.small);
+      await tester.pump();
+      expect(mediaBox(tester).width, 110);
+    });
   });
 }

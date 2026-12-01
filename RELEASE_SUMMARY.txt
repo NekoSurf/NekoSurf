@@ -1,0 +1,1 @@
+Choose how big images are in threads, down to a thumbnail beside the text that opens the full image when tapped.
