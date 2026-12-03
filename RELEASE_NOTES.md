@@ -5,6 +5,10 @@
 - Threads you've opened before show at once from what's on the phone, while the latest replies load behind them; one with nothing new isn't downloaded again
 - Posts 4chan deletes stay in the thread, marked Deleted, and a thread saved for offline keeps their images and videos
 
+### 🧵 Only unread replies wait below the thread
+- Each time you open a thread, the replies you've read are back in their place in it, and only new ones you haven't read are listed below; once you've read the thread, it opens at the first of them
+- New replies to the same post share one preview of it
+
 ### 🖼️ Smaller images in threads
 - Choose how big images and videos are in threads, in Settings → Threads → Image size: Large as before, Medium, or Small, which shows just a thumbnail beside the post's text and opens the full image when you tap it
 
@@ -13,3 +17,6 @@
 - Replies you'd read no longer come back as unread when a thread saved for offline opens
 - A thread that's archived or closed while you read it now says so under its title, even when no new replies came
 - A thread saved for offline no longer misses the images and videos of replies that come in while it's being saved, and a save cut short as it starts carries on the next time you open the app
+- A new reply quoting an older post and a newer one stays with the newer one below the thread, instead of showing in full among what you'd read
+- Hidden posts, and replies only to them, no longer stay below the thread as unread, and a hidden post no longer shows above a new reply to it
+- Folding a post counts the replies folded away with it as read

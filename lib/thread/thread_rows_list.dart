@@ -299,12 +299,19 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   void _toggleRow(String path) {
     onReaderMoved();
     final double? edge = _headerEdge(path);
+    final bool folding = !collapsedRows.contains(path);
     setState(() {
       if (!collapsedRows.remove(path)) {
         collapsedRows.add(path);
       }
       rebuildRows();
     });
+    // Folded away on purpose, what's below it counts as read, as when it's
+    // skipped: it would stay unread at the bottom otherwise.
+    final int? folded = _rowByPath[path];
+    if (folding && folded != null) {
+      markRowsSeen(folded, folded);
+    }
     onFoldsChanged();
     _holdPlace(path, edge);
     if (edge == null) {
@@ -632,8 +639,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     });
   }
 
-  /// A new post counts as seen once it's on screen, unless it's folded away,
-  /// hidden or only a preview.
+  /// A new post counts as seen once it's on screen, unless it's hidden or
+  /// only a preview; a folded one by its header.
   void _checkNewPosts() {
     if (_isAutoScrolling || !isListSettled) {
       return;
@@ -643,7 +650,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       if (unseen.isNotEmpty)
         for (final ItemPosition position in visiblePositions())
           if (position.index < rows.length &&
-              !rows[position.index].collapsed &&
               !rows[position.index].hidden &&
               !rows[position.index].isPreview &&
               unseen.contains(rows[position.index].post.no) &&
@@ -765,12 +771,12 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   }
 
   /// The rows for [posts] in the chosen layout, with what's folded. [children],
-  /// [treePosts], [batches] and [opReplyCount] are as in [buildNestedRows].
+  /// [treePosts], [parts] and [opReplyCount] are as in [buildNestedRows].
   List<ThreadRow> layOutRows(
     List<Post> posts, {
     required Map<int, List<Post>> children,
     Set<int>? treePosts,
-    List<int> batches = const <int>[],
+    Map<int, int> parts = const <int, int>{},
     int opReplyCount = 0,
   }) {
     final Set<int> hidden = <int>{
@@ -792,7 +798,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
             hidden: hidden,
             primaryParents: primaryParents,
             unseen: unseenPosts,
-            batches: batches,
+            parts: parts,
             treePosts: treePosts,
             opReplyCount: opReplyCount,
             positions: thread.places,

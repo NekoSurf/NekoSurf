@@ -70,10 +70,10 @@ class _ThreadPageState extends State<ThreadPage>
     posts: const <Post>[],
   );
 
-  // The posts there when it opened, and how they're split by when they came;
-  // see [_setPosts].
+  // The posts there when it opened, and the part of the list each is in, if
+  // not the thread itself; see [_setPosts].
   Set<int>? _treePosts;
-  List<int> _batches = const <int>[];
+  Map<int, int> _parts = const <int, int>{};
 
   Set<int> _preloadVideoPostIds = const <int>{};
   bool _didRestorePlace = false;
@@ -85,6 +85,10 @@ class _ThreadPageState extends State<ThreadPage>
 
   /// The reader has scrolled since it opened, or moved it with a tap.
   bool _readerMoved = false;
+
+  /// Laid out again as 4chan answered, it's on its way back to the place
+  /// remembered: what's on screen meanwhile isn't where the reader is.
+  bool _reopening = false;
 
   /// Told when the thread's left, as context can't be used in dispose.
   late final WatchedPostsProvider _watched;
@@ -296,7 +300,7 @@ class _ThreadPageState extends State<ThreadPage>
   }
 
   void _rememberPlace() {
-    if (rows.isEmpty) {
+    if (rows.isEmpty || _reopening) {
       return;
     }
 
@@ -314,7 +318,9 @@ class _ThreadPageState extends State<ThreadPage>
       if (top != null) {
         Provider.of<WatchedPostsProvider>(context, listen: false).rememberPlace(
           widget.thread,
-          post: rows[top.index].post.no,
+          // Above a reply, the reply it's there for: the post it answers
+          // will be in the thread next time.
+          post: rows[top.index].contextOf ?? rows[top.index].post.no,
           path: rows[top.index].path,
           alignment: top.itemLeadingEdge,
         );
@@ -410,9 +416,13 @@ class _ThreadPageState extends State<ThreadPage>
     }
     setState(() => _setPosts(posts, fresh: fresh));
     if (reopen && _didRestorePlace) {
+      _reopening = true;
+      // Nor is it read.
       isListSettled = false;
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        _reopening = false;
         if (mounted) {
+          isListSettled = false;
           _restorePlace();
         }
       });
@@ -452,18 +462,6 @@ class _ThreadPageState extends State<ThreadPage>
       listen: false,
     );
     final List<int> numbers = <int>[for (final Post post in posts) post.no];
-    if (_treePosts == null && posts.isNotEmpty) {
-      // Before the new posts are noted, to tell what's been read.
-      _batches = watched.openBatches(
-        widget.thread,
-        numbers,
-        hidden: hiding.reasonsIn(posts).keys.toSet(),
-      );
-      _treePosts = thread.places.keys.toSet();
-    } else if (known != null && numbers.any((int post) => post > known)) {
-      // What came while it's open goes below what's listed so far.
-      _batches = watched.sealBatch(widget.thread, known);
-    }
     // A copy can be older than what's been read, here or on another device:
     // only the thread as it is now says what's new.
     if (fresh) {
@@ -476,7 +474,44 @@ class _ThreadPageState extends State<ThreadPage>
         },
       );
     }
+    final Set<int>? tree = _treePosts;
+    if (tree == null) {
+      if (posts.isNotEmpty) {
+        _parts = _openingParts(watched);
+        _treePosts = thread.places.keys.toSet();
+      }
+    } else if (known != null) {
+      // What came while it's open goes below what's listed so far.
+      final List<int> arrived = <int>[
+        for (final int post in numbers)
+          if (!tree.contains(post) && !_parts.containsKey(post)) post,
+      ];
+      if (arrived.isNotEmpty) {
+        final int part = _parts.values.fold(0, max) + 1;
+        _parts = <int, int>{
+          ..._parts,
+          for (final int post in arrived) post: part,
+        };
+      }
+    }
     rebuildRows();
+  }
+
+  /// The parts of the thread as it opens: what's been read is the thread,
+  /// and what's new and unread is listed below it. Posts that can't be read
+  /// where they are, hidden or only below hidden ones, count as read, so
+  /// they don't stay down there.
+  Map<int, int> _openingParts(WatchedPostsProvider watched) {
+    final Set<int> hidden = hiding.reasonsIn(thread.posts).keys.toSet();
+    final Set<int> unreadable = <int>{
+      ...hidden,
+      ...postsOnlyBelow(hidden, thread.posts, children: thread.replies),
+    };
+    watched.markPostsSeen(widget.thread, unreadable);
+    return <int, int>{
+      for (final int post in watched.newPosts(widget.thread))
+        if (post != widget.thread && thread.places.containsKey(post)) post: 1,
+    };
   }
 
   @override
@@ -484,7 +519,7 @@ class _ThreadPageState extends State<ThreadPage>
     thread.posts,
     children: thread.replies,
     treePosts: _treePosts,
-    batches: _batches,
+    parts: _parts,
     opReplyCount: thread.replyCounts[widget.thread] ?? 0,
   );
 

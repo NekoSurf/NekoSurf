@@ -8,11 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 String _quoting(int id) =>
     '<a href="#p$id" class="quotelink">&gt;&gt;$id</a><br>';
 
-List<ThreadRow> _rows(List<Post> posts, {List<int> batches = const []}) =>
+/// [unread] are the new posts not read yet, listed below the thread.
+List<ThreadRow> _rows(List<Post> posts, {Set<int> unread = const {}}) =>
     buildNestedRows(
       posts,
       children: buildReplyChildrenIndex(posts),
-      batches: batches,
+      parts: <int, int>{for (final int post in unread) post: 1},
     );
 
 ({int row, double alignment})? _resume(
@@ -20,13 +21,13 @@ List<ThreadRow> _rows(List<Post> posts, {List<int> batches = const []}) =>
   int? post,
   String? path,
   double? alignment,
-  List<int> batches = const [],
+  Set<int> unseen = const {},
 }) => resumePlace(
   ThreadMemory(
     topPost: post,
     topPath: path,
     topAlignment: alignment,
-    batches: batches,
+    unseen: unseen,
   ),
   rows,
   belowHeader: 0.1,
@@ -57,34 +58,30 @@ void main() {
     expect(place.alignment, 0.3);
   });
 
-  test('a reply left at the bottom is found there again', () {
-    // 4 came while away, and was read at the bottom.
-    final List<ThreadRow> left = _rows(posts, batches: [3]);
-    expect(left.last.path, 'new:2/4');
+  test('a reply left unread at the bottom is found there again', () {
+    // 4 came while away, and wasn't read all the way.
+    final List<ThreadRow> rows = _rows(posts, unread: {4});
+    expect(rows.last.path, 'new:2/4');
 
-    // Nothing new: it's listed just the same.
-    final List<ThreadRow> rows = _rows(posts, batches: [3, 4]);
     final ({int row, double alignment})? place = _resume(
       rows,
       post: 4,
       path: 'new:2/4',
       alignment: -0.2,
-      batches: [3, 4],
     );
     expect(rows[place!.row].path, 'new:2/4');
     expect(place.alignment, -0.2);
   });
 
-  test('once what was at the bottom is in the thread, opens at the new', () {
+  test('once what was at the bottom is read, opens at what is new', () {
     // 4 was read, and 5 came since: 4 is in the thread now.
-    final List<ThreadRow> rows = _rows(more, batches: [4]);
+    final List<ThreadRow> rows = _rows(more, unread: {5});
     expect(rows.where((r) => r.path == 'new:2/4'), isEmpty);
     final ({int row, double alignment})? place = _resume(
       rows,
       post: 4,
       path: 'new:2/4',
       alignment: 0,
-      batches: [4],
     );
     // At 5, with the post it answers above it.
     expect(rows[place!.row].isContext, isTrue);
@@ -92,16 +89,26 @@ void main() {
     expect(place.alignment, 0.1);
   });
 
-  test('opens at the end when nothing new is shown', () {
-    final List<ThreadRow> rows = _rows(posts, batches: [4]);
+  test('opens at the end when nothing new is unread', () {
+    final List<ThreadRow> rows = _rows(posts);
     final ({int row, double alignment})? place = _resume(
       rows,
       post: 4,
       path: 'new:2/4',
       alignment: 0,
-      batches: [4],
     );
     expect(place?.row, rows.length - 1);
+  });
+
+  test('left above a reply at the bottom, opens there the same', () {
+    final List<ThreadRow> rows = _rows(more, unread: {4, 5});
+    final ({int row, double alignment})? place = _resume(
+      rows,
+      post: 5,
+      path: 'context:5',
+      alignment: 0.2,
+    );
+    expect(rows[place!.row].contextOf, 5);
   });
 
   test('a post that is gone opens at the nearest one, not the top', () {
@@ -115,24 +122,48 @@ void main() {
     expect(rows[place!.row].post.no, 2);
   });
 
-  test('one gone from the bottom opens at its neighbour there', () {
-    // 5 was deleted; 4 and 6 are still at the bottom.
+  test('one gone from the bottom opens at the first unread there', () {
+    // 5 was hidden since; 4 and 6 are still unread.
     final List<Post> withSix = <Post>[
       ...posts,
       Post(board: 'g', no: 6, com: _quoting(3)),
     ];
-    final List<ThreadRow> rows = _rows(withSix, batches: [3, 6]);
+    final List<ThreadRow> rows = _rows(withSix, unread: {4, 6});
     final ({int row, double alignment})? place = _resume(
       rows,
       post: 5,
       path: 'new:3/5',
       alignment: 0,
-      batches: [3, 6],
     );
-    expect(rows[place!.row].path, 'new:2/4');
+    expect(rows[place!.row].path, 'context:4');
   });
 
   test('nothing remembered opens at the top', () {
     expect(resumePlace(null, _rows(posts), belowHeader: 0.1), isNull);
+  });
+
+  test('with the thread read, opens at what is new, not where it was', () {
+    final List<ThreadRow> rows = _rows(more, unread: {5});
+    final ({int row, double alignment})? place = _resume(
+      rows,
+      post: 3,
+      path: '3',
+      alignment: 0.3,
+      unseen: {5},
+    );
+    expect(rows[place!.row].contextOf, 5);
+  });
+
+  test('left partway through the thread, opens there', () {
+    final List<ThreadRow> rows = _rows(more, unread: {5});
+    final ({int row, double alignment})? place = _resume(
+      rows,
+      post: 3,
+      path: '3',
+      alignment: 0.3,
+      // Not read yet, above what's new.
+      unseen: {4, 5},
+    );
+    expect(rows[place!.row].path, '3');
   });
 }

@@ -15,6 +15,7 @@ import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
+import 'package:flutter_chan/thread/thread_rows.dart';
 import 'package:flutter_chan/thread/thread_rows_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -168,28 +169,64 @@ void main() {
     await readToTheEnd(tester);
     await leave(tester);
 
-    // Hours later, replies to post 2, which was read long ago.
+    // Hours later, replies to post 2, which was read long ago: below the
+    // thread, opened at.
     for (int no = 21; no <= 30; no++) {
       post(no, answers: 2);
     }
     await open(tester);
+    expect(place(), 'context:21');
     await readToTheEnd(tester);
-    final String? left = place();
-    expect(left, startsWith('new:'));
+    expect(place(), startsWith('new:'));
+    expect(watched.unseenPosts(1), isEmpty);
     await leave(tester);
 
-    // Nothing new: back where it was left.
+    // Nothing new: what was below is read, so it's in the thread, and it
+    // opens at the end.
     await open(tester);
-    expect(place(), left);
+    expect(isLatePath(place()!), isFalse);
+    expect(find.textContaining('Post 20', findRichText: true), findsWidgets);
+    final String? end = place();
     await leave(tester);
 
-    // Something new, and what was at the bottom was read: it's in the
-    // thread, and the new posts are at the bottom, opened at.
+    // And there again the next time.
+    await open(tester);
+    expect(place(), end);
+    await leave(tester);
+
+    // Something new: below the thread, opened at.
     for (int no = 31; no <= 35; no++) {
       post(no, answers: 3);
     }
     await open(tester);
     expect(place(), 'context:31');
+    await leave(tester);
+  });
+
+  testWidgets('left partway, it opens there, with what is new below', (
+    tester,
+  ) async {
+    for (int no = 1; no <= 20; no++) {
+      post(no, answers: no == 1 ? null : 1);
+    }
+    await open(tester);
+    // A few screens down, far from the end.
+    for (int i = 0; i < 3; i++) {
+      await tester.drag(
+        find.byType(ScrollablePositionedList),
+        const Offset(0, -300),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    final String? left = place();
+    await leave(tester);
+
+    for (int no = 21; no <= 25; no++) {
+      post(no, answers: 2);
+    }
+    await open(tester);
+    expect(place(), left);
     await leave(tester);
   });
 
@@ -214,12 +251,12 @@ void main() {
     // Listed below what was there, as they came after it.
     expect(watched.threadMemory(1)?.newestPost, 30);
     await readToTheEnd(tester);
-    final String? left = place();
-    expect(left, startsWith('new:'));
+    expect(place(), startsWith('new:'));
     await leave(tester);
 
+    // Read, they're in the thread the next time.
     await open(tester);
-    expect(place(), left);
+    expect(isLatePath(place()!), isFalse);
     await leave(tester);
   });
 
@@ -283,6 +320,32 @@ void main() {
     expect(watched.threadMemory(1)?.newestPost, 35);
     expect(watched.unseenPosts(1).where((int no) => no <= 30), isEmpty);
     expect(watched.newPosts(1), everyElement(greaterThan(30)));
+    await leave(tester);
+  });
+
+  testWidgets("hidden posts, and replies only to them, aren't left unread", (
+    tester,
+  ) async {
+    for (int no = 1; no <= 20; no++) {
+      post(no, answers: no == 1 ? null : 1);
+    }
+    await open(tester);
+    await readToTheEnd(tester);
+    await leave(tester);
+
+    // 21 is hidden, and 22 only answers it; 23 can be read.
+    post(21, answers: 2);
+    post(22, answers: 21);
+    post(23, answers: 3);
+    watched.setPostHidden(1, 21, hidden: true);
+    await open(tester);
+    await readToTheEnd(tester);
+    expect(watched.unseenPosts(1), isEmpty);
+    await leave(tester);
+
+    // Nothing's left below the thread for them.
+    await open(tester);
+    expect(isLatePath(place()!), isFalse);
     await leave(tester);
   });
 }

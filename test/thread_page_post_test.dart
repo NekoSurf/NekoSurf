@@ -1075,17 +1075,15 @@ void main() {
       await saveNewPosts(tester);
     });
 
-    testWidgets('folded away stay unseen, counted by the post on screen', (
-      tester,
-    ) async {
+    testWidgets('folded away on purpose count as read', (tester) async {
       await pumpNew(tester, {7});
       await tester.pumpAndSettle();
 
       await tester.tap(find.textContaining('#5   ', findRichText: true));
       await tester.pumpAndSettle(const Duration(seconds: 2));
 
-      expect(find.text('1 unread'), findsOneWidget);
-      expect(watched.unseenPosts(1), {7});
+      expect(find.text('1 unread'), findsNothing);
+      expect(watched.unseenPosts(1), isEmpty);
       await saveNewPosts(tester);
     });
 

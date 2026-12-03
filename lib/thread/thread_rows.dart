@@ -16,6 +16,8 @@ class ThreadRow {
     this.newReplies = 0,
     this.isContext = false,
     this.inFullAt,
+    this.part = 0,
+    this.contextOf,
   });
 
   final Post post;
@@ -56,6 +58,14 @@ class ThreadRow {
   /// Where tapping this preview shows the post in full, if not under its
   /// [parent]: [bottom] for a reply that came while the reader was away.
   final int? inFullAt;
+
+  /// The part of the thread it's listed in: 0 for the thread, and each
+  /// later one below the one before (see [buildNestedRows]).
+  final int part;
+
+  /// For a context row ([isContext]), the reply below it that it's there
+  /// for, the first if several share it.
+  final int? contextOf;
 
   int get parent => ancestors.isEmpty ? topLevel : ancestors.last;
 
@@ -99,16 +109,17 @@ double _estimatedTextHeight(Post post) {
 /// Posts in [hidden] are a line saying so, with their replies folded away; the
 /// opening post never is.
 ///
-/// [batches] splits the posts by when they came, as in `ThreadMemory.batches`:
-/// the first part is the thread, and each later one is listed below the one
-/// before, so what came while the reader was away isn't fitted in among what
-/// they've read. A reply only hangs under a post in the same part. One to a
-/// post in an earlier part is listed in its own part, oldest first, under a
-/// preview of the post it answers ([ThreadRow.isContext]), with its own
-/// replies below; under that post, it's a preview too, which shows it in full
-/// there when tapped, as other previews do; the one at the bottom is a preview
-/// then, until it's tapped ([ThreadRow.bottom] in [primaryParents]). A folded
-/// post still counts them as new. Without [batches], it's all one part.
+/// [parts] splits the posts, by the part each is in (0 if it isn't there):
+/// part 0 is the thread, and each later one is listed below the one before,
+/// so what's unread, or came while the list was open, isn't fitted in among
+/// what's been read. A reply is only in full under a post in its own part:
+/// under one in an earlier part it's a preview, which shows it in full there
+/// when tapped, as other previews do. One that answers only posts in earlier
+/// parts is listed in its own part, oldest first, under a preview of the
+/// oldest it answers ([ThreadRow.isContext]), shared with the replies to it
+/// right after, with its own replies below; once it's tapped in the thread,
+/// the one in its part is a preview ([ThreadRow.bottom] in [primaryParents]).
+/// A folded post still counts them as new. Without [parts], it's all one.
 ///
 /// Posts not in [treePosts] came while the list was on screen: they're only
 /// listed in their own part, at the bottom, not as previews under posts
@@ -120,7 +131,7 @@ List<ThreadRow> buildNestedRows(
   Set<int> hidden = const <int>{},
   Map<int, int> primaryParents = const <int, int>{},
   Set<int> unseen = const <int>{},
-  List<int> batches = const <int>[],
+  Map<int, int> parts = const <int, int>{},
   Set<int>? treePosts,
   int opReplyCount = 0,
   Map<int, int>? positions,
@@ -138,14 +149,7 @@ List<ThreadRow> buildNestedRows(
       };
 
   // The part of the thread each post is in.
-  int batchOf(int postId) {
-    for (int index = 0; index < batches.length; index++) {
-      if (postId <= batches[index]) {
-        return index;
-      }
-    }
-    return batches.length;
-  }
+  int partOf(int postId) => parts[postId] ?? 0;
 
   bool inTree(Post post) => treePosts == null || treePosts.contains(post.no);
 
@@ -159,7 +163,7 @@ List<ThreadRow> buildNestedRows(
     for (final MapEntry<int, List<Post>> entry in children.entries)
       entry.key: <Post>[
         for (final Post reply in entry.value)
-          if (inTree(reply) || batchOf(reply.no) == batchOf(entry.key)) reply,
+          if (inTree(reply) || partOf(reply.no) == partOf(entry.key)) reply,
       ],
   };
 
@@ -187,14 +191,14 @@ List<ThreadRow> buildNestedRows(
   }
 
   // Replies in a later part than all the posts they answer: each with the
-  // post it's listed under at the bottom, the oldest it answers.
+  // post it's listed under in its part, the oldest it answers.
   final Map<int, int> late = <int, int>{
     for (final Post post in posts)
-      if (batchOf(post.no) > 0 &&
+      if (partOf(post.no) > 0 &&
           !answersOp.contains(post.no) &&
           parentsOf[post.no] != null &&
           !parentsOf[post.no]!.any(
-            (int parent) => batchOf(parent) == batchOf(post.no),
+            (int parent) => partOf(parent) == partOf(post.no),
           ))
         post.no: parentsOf[post.no]!.reduce(
           (int a, int b) => (postIndex[a] ?? 0) <= (postIndex[b] ?? 0) ? a : b,
@@ -237,8 +241,15 @@ List<ThreadRow> buildNestedRows(
     if (primary == ThreadRow.bottom && !late.containsKey(postId)) {
       primary = null;
     }
-    primary ??= firstParents[postId];
-    return primary != null && primary != parent;
+    if (primary != null) {
+      return primary != parent;
+    }
+    // Shown in full in its own part, below.
+    if (parent != ThreadRow.topLevel && partOf(parent) < partOf(postId)) {
+      return true;
+    }
+    final int? first = firstParents[postId];
+    return first != null && first != parent;
   }
 
   /// A late reply shown in full at the bottom, as it is till it's tapped
@@ -251,7 +262,9 @@ List<ThreadRow> buildNestedRows(
 
   void findFirstParents(Post post, int parent) {
     final int id = post.no;
-    if (isPreviewedWhenRepeated(post)) {
+    // Never in full under a post in an earlier part.
+    if (isPreviewedWhenRepeated(post) &&
+        (parent == ThreadRow.topLevel || partOf(parent) >= partOf(id))) {
       firstParents.putIfAbsent(id, () => parent);
     }
     if (isPreviewUnder(id, parent)) {
@@ -274,6 +287,7 @@ List<ThreadRow> buildNestedRows(
     bool asPreview = false,
     int? inFullAt,
     String prefix = '',
+    required int part,
   }) {
     final int id = post.no;
     final String path = prefix + <int>[...ancestors, id].join('/');
@@ -303,6 +317,7 @@ List<ThreadRow> buildNestedRows(
             ? 0
             : postsBelow(id).where(unseen.contains).length,
         inFullAt: isPreview ? inFullAt : null,
+        part: part,
       ),
     );
 
@@ -312,9 +327,9 @@ List<ThreadRow> buildNestedRows(
     final List<int> belowThis = <int>[...ancestors, id];
     for (final Post reply in repliesTo(id)) {
       if (!atBottom(reply.no)) {
-        add(reply, belowThis, prefix: prefix);
+        add(reply, belowThis, prefix: prefix, part: part);
       } else if (!hidden.contains(reply.no)) {
-        add(reply, belowThis, asPreview: true, prefix: prefix);
+        add(reply, belowThis, asPreview: true, prefix: prefix, part: part);
       }
     }
   }
@@ -323,25 +338,32 @@ List<ThreadRow> buildNestedRows(
     for (final Post post in posts) post.no: post,
   };
 
-  /// A late reply at the bottom, under a preview of the post it answers.
-  void addLate(Post post) {
+  /// A late reply in its part, under a preview of the post it answers,
+  /// unless the one before it [shares] that.
+  void addLate(Post post, {required bool shares}) {
     final int parent = late[post.no]!;
+    final int part = partOf(post.no);
     final Post? answered = byId[parent];
-    if (answered != null) {
+    if (answered != null && !shares) {
+      // What's hidden stays out of sight here too.
+      final bool isHidden = parent != opId && hidden.contains(parent);
       rows.add(
         ThreadRow(
           post: answered,
           path: 'context:${post.no}',
           postIndex: postIndex[parent] ?? 0,
           replyCount: postsBelow(parent).length,
-          isPreview: true,
+          isPreview: !isHidden,
+          hidden: isHidden,
           isContext: true,
+          part: part,
+          contextOf: post.no,
         ),
       );
     }
     final List<int> under = answered == null ? const <int>[] : <int>[parent];
     if (atBottom(post.no)) {
-      add(post, under, inFull: true, prefix: 'new:');
+      add(post, under, inFull: true, prefix: 'new:', part: part);
     } else {
       add(
         post,
@@ -349,18 +371,27 @@ List<ThreadRow> buildNestedRows(
         asPreview: true,
         inFullAt: ThreadRow.bottom,
         prefix: 'new:',
+        part: part,
       );
     }
   }
 
-  // In the order they were posted, so each part follows the one before, with
-  // its late replies among its other posts.
-  final List<Post> topLevel = <Post>[
+  // Each part after the one before, and in the order they were posted in
+  // it, with its late replies among its other posts.
+  final List<Post> inOrder = <Post>[
     for (final Post post in posts)
       if (late.containsKey(post.no) ||
           !nested.contains(post.no) ||
           answersOp.contains(post.no))
         post,
+  ];
+  final List<int> partsListed = <int>{
+    for (final Post post in inOrder) partOf(post.no),
+  }.toList()..sort();
+  final List<Post> topLevel = <Post>[
+    for (final int part in partsListed)
+      for (final Post post in inOrder)
+        if (partOf(post.no) == part) post,
   ];
   for (final Post post in topLevel) {
     if (atBottom(post.no)) {
@@ -371,15 +402,66 @@ List<ThreadRow> buildNestedRows(
       findFirstParents(post, ThreadRow.topLevel);
     }
   }
+  // The post the late reply just listed answers, and its part, to share its
+  // preview.
+  ({int answered, int part})? context;
   for (final Post post in topLevel) {
-    if (late.containsKey(post.no)) {
-      addLate(post);
+    final int? answered = late[post.no];
+    if (answered != null) {
+      final ({int answered, int part}) here = (
+        answered: answered,
+        part: partOf(post.no),
+      );
+      addLate(post, shares: here == context);
+      context = here;
     } else {
-      add(post, const <int>[]);
+      add(post, const <int>[], part: partOf(post.no));
+      context = null;
     }
   }
 
   return rows;
+}
+
+/// The posts only listed below [hidden] ones: every post each answers, but
+/// the opening post, is hidden or only below hidden ones itself, so they
+/// can't be read where they are. [children] is as in [buildNestedRows].
+Set<int> postsOnlyBelow(
+  Set<int> hidden,
+  List<Post> posts, {
+  required Map<int, List<Post>> children,
+}) {
+  if (hidden.isEmpty || posts.isEmpty) {
+    return const <int>{};
+  }
+  final int opId = posts.first.no;
+  final Set<int> listed = <int>{for (final Post post in posts) post.no};
+  final Set<int> answersOp = <int>{
+    for (final Post reply in children[opId] ?? const <Post>[]) reply.no,
+  };
+  final Map<int, List<int>> parentsOf = <int, List<int>>{};
+  for (final MapEntry<int, List<Post>> entry in children.entries) {
+    if (entry.key != opId && listed.contains(entry.key)) {
+      for (final Post reply in entry.value) {
+        (parentsOf[reply.no] ??= <int>[]).add(entry.key);
+      }
+    }
+  }
+  final Set<int> below = <int>{};
+  // Oldest first: a post only answers older ones.
+  for (final Post post in posts) {
+    final List<int>? parents = parentsOf[post.no];
+    if (post.no == opId ||
+        answersOp.contains(post.no) ||
+        hidden.contains(post.no) ||
+        parents == null) {
+      continue;
+    }
+    if (parents.every((int p) => hidden.contains(p) || below.contains(p))) {
+      below.add(post.no);
+    }
+  }
+  return below;
 }
 
 /// Whether [path] is a row's at the bottom, for a reply listed in a later part

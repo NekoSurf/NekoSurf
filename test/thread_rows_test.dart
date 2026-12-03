@@ -13,12 +13,33 @@ String _quoting(List<int> ids) => [
 
 List<int?> _numbers(List<ThreadRow> rows) => [for (final r in rows) r.post.no];
 
+/// The parts of [posts] split by number: those up to the first of [bounds]
+/// are the thread, each later part goes up to the next, and the rest are
+/// the last.
+Map<int, int> _partsBy(List<Post> posts, List<int> bounds) {
+  int partOf(int no) {
+    for (int index = 0; index < bounds.length; index++) {
+      if (no <= bounds[index]) {
+        return index;
+      }
+    }
+    return bounds.length;
+  }
+
+  return <int, int>{
+    for (final Post post in posts)
+      if (partOf(post.no) > 0) post.no: partOf(post.no),
+  };
+}
+
 List<ThreadRow> _nested(
   List<Post> posts, {
   Set<String> collapsed = const <String>{},
   Map<int, int> primaryParents = const <int, int>{},
   Set<int>? treePosts,
   List<int> batches = const <int>[],
+  Map<int, int>? parts,
+  Set<int> hidden = const <int>{},
 }) {
   return buildNestedRows(
     posts,
@@ -26,7 +47,8 @@ List<ThreadRow> _nested(
     collapsed: collapsed,
     primaryParents: primaryParents,
     treePosts: treePosts,
-    batches: batches,
+    parts: parts ?? _partsBy(posts, batches),
+    hidden: hidden,
   );
 }
 
@@ -100,7 +122,7 @@ void main() {
         final List<ThreadRow> rows = buildNestedRows(
           later,
           children: buildReplyChildrenIndex(later),
-          batches: read,
+          parts: _partsBy(later, read),
           primaryParents: {7: 3},
         );
         expect(_numbers(rows), [1, 2, 3, 7, 8, 4, 10, 5, 6, 3, 7, 9, 4, 10]);
@@ -121,7 +143,7 @@ void main() {
             buildNestedRows(
               later,
               children: buildReplyChildrenIndex(later),
-              batches: read,
+              parts: _partsBy(later, read),
               primaryParents: {7: ThreadRow.bottom},
             ),
           ),
@@ -145,7 +167,7 @@ void main() {
           children: buildReplyChildrenIndex(later),
           collapsed: {'2'},
           unseen: away,
-          batches: read,
+          parts: _partsBy(later, read),
         );
         expect(_row(rows, 2).newReplies, 3);
         expect(_numbers(rows), [1, 2, 5, 6, 3, 7, 8, 9, 4, 10]);
@@ -556,6 +578,114 @@ void main() {
 
     test('has nothing to show for an empty thread', () {
       expect(_nested(const <Post>[]), isEmpty);
+    });
+  });
+
+  group('unread replies below the thread', () {
+    // 1 to 4 were read; 5 to 9 are new and unread.
+    final List<Post> thread = [
+      Post(board: 'g', no: 1),
+      Post(board: 'g', no: 2, com: _quoting([1])),
+      Post(board: 'g', no: 3, com: _quoting([2])),
+      Post(board: 'g', no: 4, com: _quoting([1])),
+      Post(board: 'g', no: 5, com: _quoting([2])),
+      // A new reply quoting an old post and a new one.
+      Post(board: 'g', no: 6, com: _quoting([3, 5])),
+      // One quoting the opening post and an old one, which is below it:
+      // it answers the old one.
+      Post(board: 'g', no: 7, com: _quoting([1, 3])),
+      // Two to the same old post, one after the other.
+      Post(board: 'g', no: 8, com: _quoting([4])),
+      Post(board: 'g', no: 9, com: _quoting([4])),
+    ];
+    const Map<int, int> unread = {5: 1, 6: 1, 7: 1, 8: 1, 9: 1};
+
+    test('are in full only below, as previews in the thread', () {
+      final List<ThreadRow> rows = _nested(thread, parts: unread);
+      expect(rows.map((r) => r.path), [
+        '1',
+        '2',
+        '2/3',
+        '2/3/6',
+        '2/3/7',
+        '2/5',
+        '4',
+        '4/8',
+        '4/9',
+        'context:5',
+        'new:2/5',
+        'new:2/5/6',
+        'context:7',
+        'new:3/7',
+        'context:8',
+        'new:4/8',
+        'new:4/9',
+      ]);
+      for (final ThreadRow row in rows.take(9)) {
+        expect(row.isPreview, row.post.no > 4, reason: row.path);
+        expect(row.part, 0, reason: row.path);
+      }
+      for (final ThreadRow row in rows.skip(9)) {
+        expect(row.isPreview, row.isContext, reason: row.path);
+        expect(row.part, 1, reason: row.path);
+      }
+    });
+
+    test('replies to the same post one after another share its preview', () {
+      final List<ThreadRow> rows = _nested(thread, parts: unread);
+      final ThreadRow context = rows.singleWhere(
+        (r) => r.isContext && r.post.no == 4,
+      );
+      expect(context.contextOf, 8);
+      expect(_row(rows.skip(9).toList(), 9).ancestors, [4]);
+    });
+
+    test('a hidden post stays hidden above a reply to it', () {
+      final List<ThreadRow> rows = _nested(thread, parts: unread, hidden: {4});
+      final ThreadRow context = rows.singleWhere((r) => r.path == 'context:8');
+      expect(context.hidden, isTrue);
+      expect(context.isPreview, isFalse);
+    });
+
+    test('a read post newer than an unread one stays in the thread', () {
+      // 10 answers the opening post and was read; 5 to 9 weren't.
+      final List<ThreadRow> rows = _nested([
+        ...thread,
+        Post(board: 'g', no: 10, com: _quoting([1])),
+      ], parts: unread);
+      expect(rows.indexWhere((r) => r.path == '10'), 9);
+    });
+
+    test('with nothing unread, it is all the thread', () {
+      final List<ThreadRow> rows = _nested(thread);
+      expect(rows.where((r) => r.isPreview || r.isContext), isEmpty);
+      expect(rows.where((r) => r.part > 0), isEmpty);
+    });
+  });
+
+  group('postsOnlyBelow', () {
+    final List<Post> thread = [
+      Post(board: 'g', no: 1),
+      Post(board: 'g', no: 2, com: _quoting([1])),
+      Post(board: 'g', no: 3, com: _quoting([2])),
+      Post(board: 'g', no: 4, com: _quoting([3])),
+      Post(board: 'g', no: 5, com: _quoting([3, 1])),
+      Post(board: 'g', no: 6, com: _quoting([3, 2])),
+      // Answers the opening post too.
+      Post(board: 'g', no: 7, com: _quoting([1])),
+      Post(board: 'g', no: 8, com: _quoting([7, 3])),
+    ];
+
+    test('are those every way to which goes through a hidden post', () {
+      expect(
+        postsOnlyBelow({2}, thread, children: buildReplyChildrenIndex(thread)),
+        {3, 4, 5, 6},
+      );
+      expect(
+        postsOnlyBelow({3}, thread, children: buildReplyChildrenIndex(thread)),
+        // 8 can be read under 7.
+        {4, 5, 6},
+      );
     });
   });
 
