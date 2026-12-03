@@ -3,6 +3,7 @@ import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/media/inline_video.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
+import 'package:flutter_chan/sync/sync_items.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
 import 'package:flutter_chan/thread/posts_by_id_page.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
@@ -158,6 +159,43 @@ void main() {
 
       reloaded.setPostHidden(1, 3, hidden: false);
       expect(reloaded.threadMemory(1)!.hiddenPosts, isEmpty);
+    });
+
+    test('from another device, only what hides a post counts', () async {
+      final WatchedPostsProvider watched = WatchedPostsProvider(prefs);
+      addTearDown(watched.dispose);
+      watched.noteThreadPosts(1, [1, 2, 3]);
+      final int before = watched.hidingChanges;
+      SyncChange from(Map<String, Object?> data) => SyncChange(
+        id: syncId(SyncKind.threadMemory, '1'),
+        kind: SyncKind.threadMemory,
+        key: '1',
+        data: {
+          'newest': 3,
+          'lastRead': DateTime.now().toIso8601String(),
+          'changedAt': DateTime.now()
+              .add(const Duration(minutes: 1))
+              .toIso8601String(),
+          ...data,
+        },
+      );
+
+      // Read there.
+      await watched.applySync([
+        from({'unseen': <int>[]}),
+      ]);
+      expect(watched.unseenPosts(1), isEmpty);
+      expect(watched.hidingChanges, before);
+
+      // A post hidden there.
+      await watched.applySync([
+        from({
+          'unseen': <int>[],
+          'hidden': [3],
+        }),
+      ]);
+      expect(watched.threadMemory(1)!.hiddenPosts, {3});
+      expect(watched.hidingChanges, before + 1);
     });
   });
 

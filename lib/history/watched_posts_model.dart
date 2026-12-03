@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/history/thread_memory.dart';
 import 'package:flutter_chan/sync/cloud_sync.dart';
@@ -387,6 +388,12 @@ class WatchedPostsProvider
   Future<void> applySync(List<SyncChange> changes) async {
     final DateTime cutoff = DateTime.now().subtract(_keptFor);
     bool changed = false;
+    // Whether any post or ID was hidden or shown again: an open thread is
+    // listed again only then.
+    bool hidingChanged = false;
+    bool hidesAny(ThreadMemory? memory) =>
+        memory != null &&
+        (memory.hiddenPosts.isNotEmpty || memory.hiddenIds.isNotEmpty);
     for (final SyncChange change in changes) {
       final int? thread = int.tryParse(change.key ?? '');
       if (thread == null) {
@@ -395,7 +402,9 @@ class WatchedPostsProvider
       final bool kept = _keptThreads?.contains(thread) ?? false;
       if (change.deleted) {
         if (!kept) {
-          changed |= _threadMemory.remove(thread) != null;
+          final ThreadMemory? gone = _threadMemory.remove(thread);
+          changed |= gone != null;
+          hidingChanged |= hidesAny(gone);
           _changed.remove(thread);
         }
         continue;
@@ -424,12 +433,17 @@ class WatchedPostsProvider
       if (here != null && merged.isSameAs(here)) {
         continue;
       }
+      hidingChanged |= here == null
+          ? hidesAny(merged)
+          : !setEquals(here.hiddenPosts, merged.hiddenPosts) ||
+                !setEquals(here.hiddenIds, merged.hiddenIds);
       _threadMemory[thread] = merged;
       changed = true;
     }
     if (changed) {
-      // What's hidden may have changed too.
-      _hidingChanges++;
+      if (hidingChanged) {
+        _hidingChanges++;
+      }
       notifyListeners();
       await _store();
     }

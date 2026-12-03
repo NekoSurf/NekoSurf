@@ -25,3 +25,4 @@ WHAT'S FIXED
 • Hidden posts, and replies only to them, no longer stay below the thread as unread, and a hidden post no longer shows above a new reply to it
 • Folding a post counts the replies folded away with it as read
 • With iCloud sync, replies you've read on one device no longer come back as unread when the other device sends what it knows of the thread
+• With iCloud sync, the thread you're reading no longer stops scrolling or shifts whenever your other device sends what you've read there
