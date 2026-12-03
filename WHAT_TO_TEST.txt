@@ -15,6 +15,7 @@ Smaller images in threads
 
 WHAT'S FIXED
 
+• Turning your phone no longer takes you back to the Boards tab, or reloads the board or thread you're reading
 • Replies you'd read no longer come back as unread when a thread saved for offline opens
 • Bookmarked and saved threads keep which replies you've read and where you left off for as long as they stay bookmarked or saved, not just a week after you last opened them
 • A thread that's archived or closed while you read it now says so under its title, even when no new replies came

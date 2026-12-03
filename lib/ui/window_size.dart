@@ -91,9 +91,10 @@ class PaneSize extends StatelessWidget {
 }
 
 /// [child] kept clear of what covers the window's sides, with the page's
-/// color in the strip it leaves. Phones have nothing there upright, but
+/// color in the strip it leaves. Phones have nothing there upright, but on
+/// their side they keep clear of the camera and the rounded corners, and
 /// iPhone Duo's camera and status icons sit at the right edge of both its
-/// screens, and iOS asks for room beside them all the way down.
+/// screens; iOS asks for room beside them all the way down.
 ///
 /// Pages only make room above and below themselves, so this takes care of
 /// the sides for them: inside it, the window has none to keep clear of.
@@ -105,11 +106,15 @@ class SideSafeArea extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final EdgeInsets padding = MediaQuery.paddingOf(context);
-    if (padding.left == 0 && padding.right == 0) {
-      return child;
-    }
-    return ColoredBox(
-      color: CupertinoTheme.of(context).scaffoldBackgroundColor,
+    final bool sides = padding.left > 0 || padding.right > 0;
+    // The same widgets with sides or without, so the page inside keeps its
+    // state as the phone turns.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: sides
+            ? CupertinoTheme.of(context).scaffoldBackgroundColor
+            : null,
+      ),
       child: Padding(
         padding: EdgeInsets.only(left: padding.left, right: padding.right),
         child: MediaQuery.removePadding(

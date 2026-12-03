@@ -41,6 +41,29 @@ void main() {
     expect(find.text('Appearance'), findsWidgets);
   });
 
+  testWidgets('turning an iPhone keeps the tab shown', (tester) async {
+    await pumpApp(tester, const Size(402, 874));
+    await tester.tap(find.text('Settings').first);
+    await tester.pump(const Duration(milliseconds: 500));
+
+    // On its side, it keeps clear of the camera and the corners.
+    tester.view.physicalSize = const Size(874, 402);
+    tester.view.padding = const FakeViewPadding(
+      left: 62,
+      right: 62,
+      bottom: 21,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(DashSideBar), findsOneWidget);
+    expect(find.text('Appearance'), findsWidgets);
+
+    tester.view.physicalSize = const Size(402, 874);
+    tester.view.resetPadding();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(DashTabBar), findsOneWidget);
+    expect(find.text('Appearance'), findsWidgets);
+  });
+
   testWidgets('a tab keeps its place when the window gets narrow', (
     tester,
   ) async {
