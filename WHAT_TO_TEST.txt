@@ -8,6 +8,7 @@ Every thread you open, offline
 Only unread replies wait below the thread
 • Each time you open a thread, the replies you've read are back in their place in it, and only new ones you haven't read are listed below; once you've read the thread, it opens at the first of them
 • New replies to the same post share one preview of it
+• Replies that come in while you read at the end of a thread nest under the post they answer there, so a conversation stays together instead of a preview above each reply
 
 Smaller images in threads
 • Choose how big images and videos are in threads, in Settings → Threads → Image size: Large as before, Medium, or Small, which shows just a thumbnail beside the post's text and opens the full image when you tap it

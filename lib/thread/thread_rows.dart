@@ -423,6 +423,61 @@ List<ThreadRow> buildNestedRows(
   return rows;
 }
 
+/// The parts of the posts that [arrived] while the list was on screen, oldest
+/// first, given the [parts] of those listed so far (see [buildNestedRows]).
+///
+/// They go in the last part, until a row of it has been on screen
+/// ([shownParts]): after that, in a part of their own below it, so they're
+/// never fitted in among what's been read. A reply to a post on the way to
+/// the [lastRow] (or to the [lastRow]'s own, if its replies are listed under
+/// it), or to one that arrived with it, goes in the same part as that, so
+/// it's listed under it, at the end: a conversation going on at the bottom
+/// stays in one branch, rather than a preview above each reply.
+Map<int, int> partsOfArrivals(
+  List<int> arrived, {
+  required Map<int, int> parts,
+  required Map<int, List<Post>> children,
+  required int opId,
+  required ThreadRow? lastRow,
+  required Set<int> shownParts,
+}) {
+  final int last = parts.values.fold(0, max);
+  final int live = last > 0 && !shownParts.contains(last) ? last : last + 1;
+  final Set<int> arriving = arrived.toSet();
+  final Map<int, List<int>> parentsOf = <int, List<int>>{};
+  for (final MapEntry<int, List<Post>> entry in children.entries) {
+    if (entry.key == opId) {
+      continue;
+    }
+    for (final Post reply in entry.value) {
+      if (arriving.contains(reply.no)) {
+        (parentsOf[reply.no] ??= <int>[]).add(entry.key);
+      }
+    }
+  }
+  final Set<int> trailing = lastRow == null || lastRow.isContext
+      ? const <int>{}
+      : <int>{
+          ...lastRow.ancestors,
+          // Its own post only if its replies are listed under it, rather
+          // than folded away, hidden, or under the post in full further up.
+          if (!lastRow.isPreview && !lastRow.collapsed && !lastRow.hidden)
+            lastRow.post.no,
+        };
+  final Map<int, int> placed = <int, int>{};
+  for (final int post in arrived) {
+    final List<int>? parents = parentsOf[post];
+    final int? parent = parents != null && parents.length == 1
+        ? parents.single
+        : null;
+    placed[post] = parent == null
+        ? live
+        : placed[parent] ??
+              (trailing.contains(parent) ? lastRow!.part : live);
+  }
+  return placed;
+}
+
 /// The posts only listed below [hidden] ones: every post each answers, but
 /// the opening post, is hidden or only below hidden ones itself, so they
 /// can't be read where they are. [children] is as in [buildNestedRows].

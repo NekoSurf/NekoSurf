@@ -348,4 +348,37 @@ void main() {
     expect(isLatePath(place()!), isFalse);
     await leave(tester);
   });
+
+  testWidgets('a conversation while it is open stays one branch', (
+    tester,
+  ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    for (int no = 1; no <= 20; no++) {
+      post(no, answers: no == 1 ? null : 1);
+    }
+    await open(tester);
+    await readToTheEnd(tester);
+
+    // Each answers the one before, a check apart, read as it comes.
+    for (int no = 21; no <= 23; no++) {
+      post(no, answers: no - 1);
+      for (int i = 0; i < 6 && watched.threadMemory(1)?.newestPost != no; i++) {
+        await tester.pump(const Duration(seconds: 20));
+        await settle(tester);
+      }
+      expect(watched.threadMemory(1)?.newestPost, no);
+      await readToTheEnd(tester);
+    }
+
+    expect(watched.unseenPosts(1), isEmpty);
+    // Each once, in full: no previews of the ones before above them.
+    for (int no = 21; no <= 23; no++) {
+      expect(
+        find.textContaining('Post $no', findRichText: true),
+        findsOneWidget,
+      );
+    }
+    expect(place(), anyOf('20', '20/21', '20/21/22', '20/21/22/23'));
+    await leave(tester);
+  });
 }

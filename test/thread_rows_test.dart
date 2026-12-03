@@ -663,6 +663,170 @@ void main() {
     });
   });
 
+  group('replies arriving while it is open', () {
+    // All read: 2 and 4 answer the opening post, 3 answers 2.
+    final List<Post> read = [
+      Post(board: 'g', no: 1),
+      Post(board: 'g', no: 2, com: _quoting([1])),
+      Post(board: 'g', no: 3, com: _quoting([2])),
+      Post(board: 'g', no: 4, com: _quoting([1])),
+    ];
+    final Set<int> tree = {1, 2, 3, 4};
+
+    // The rows once [arriving] came, one lot after another, each placed as
+    // the list was when it came, with [shown] the parts seen meanwhile.
+    List<ThreadRow> arrive(
+      List<List<Post>> lots, {
+      Set<int> shown = const {0},
+      Map<int, int> parts = const {},
+    }) {
+      List<Post> posts = read;
+      Map<int, int> placed = parts;
+      List<ThreadRow> rows = _nested(posts, treePosts: tree, parts: placed);
+      for (final List<Post> lot in lots) {
+        posts = [...posts, ...lot];
+        placed = {
+          ...placed,
+          ...partsOfArrivals(
+            [for (final Post p in lot) p.no],
+            parts: placed,
+            children: buildReplyChildrenIndex(posts),
+            opId: 1,
+            lastRow: rows.last,
+            shownParts: shown,
+          ),
+        };
+        rows = _nested(posts, treePosts: tree, parts: placed);
+      }
+      return rows;
+    }
+
+    test('a conversation at the end stays one branch', () {
+      final List<ThreadRow> rows = arrive([
+        [
+          Post(board: 'g', no: 5, com: _quoting([4])),
+        ],
+        [
+          Post(board: 'g', no: 6, com: _quoting([5])),
+        ],
+        [
+          Post(board: 'g', no: 7, com: _quoting([6])),
+        ],
+      ]);
+      expect(rows.map((r) => r.path).skip(4), ['4/5', '4/5/6', '4/5/6/7']);
+      expect(rows.where((r) => r.isPreview || r.isContext), isEmpty);
+    });
+
+    test('nothing listed before moves', () {
+      final List<ThreadRow> before = _nested(read, treePosts: tree);
+      final List<ThreadRow> rows = arrive([
+        [
+          Post(board: 'g', no: 5, com: _quoting([3])),
+          Post(board: 'g', no: 6, com: _quoting([4])),
+          Post(board: 'g', no: 7, com: _quoting([1])),
+        ],
+      ]);
+      expect(
+        rows.take(before.length).map((r) => r.path),
+        before.map((r) => r.path),
+      );
+      // 5 answers a post further up: below, with it as a preview above.
+      expect(rows.map((r) => r.path).skip(before.length), [
+        '4/6',
+        'context:5',
+        'new:3/5',
+        '7',
+      ]);
+    });
+
+    test('join a part not on screen yet, then start one below it', () {
+      final List<Post> first = [
+        Post(board: 'g', no: 5, com: _quoting([3])),
+      ];
+      final List<Post> second = [
+        Post(board: 'g', no: 6, com: _quoting([2])),
+      ];
+      // 5 hasn't been on screen when 6 comes: the same part.
+      final List<ThreadRow> unseen = arrive([first, second]);
+      expect(unseen.where((r) => r.isContext).map((r) => r.contextOf), [5, 6]);
+      expect(unseen.last.part, 1);
+      // It has: one of its own.
+      final List<ThreadRow> rows = arrive([first, second], shown: {0, 1});
+      expect(rows.where((r) => r.isContext).map((r) => r.contextOf), [5, 6]);
+      expect(rows.last.part, 2);
+    });
+
+    test('a reply to the last row goes below it if it is not listed there', () {
+      Map<int, int> placed(List<Post> posts, List<ThreadRow> rows) =>
+          partsOfArrivals(
+            [5],
+            parts: const {},
+            children: buildReplyChildrenIndex(posts),
+            opId: 1,
+            lastRow: rows.last,
+            shownParts: const {0},
+          );
+      final Post reply = Post(board: 'g', no: 5, com: _quoting([4]));
+      final List<Post> withReply = [...read, reply];
+
+      // Folded, or hidden: its replies wouldn't show.
+      final List<ThreadRow> folded = _nested(
+        read,
+        treePosts: tree,
+        collapsed: {'4'},
+      );
+      expect(placed(withReply, folded), {5: 1});
+      final List<ThreadRow> hidden = _nested(
+        read,
+        treePosts: tree,
+        hidden: {4},
+      );
+      expect(placed(withReply, hidden), {5: 1});
+
+      // A preview of a post in full further up: its replies are listed
+      // there, above.
+      final List<Post> quoted = [
+        Post(board: 'g', no: 1),
+        Post(board: 'g', no: 2, com: _quoting([1])),
+        Post(board: 'g', no: 3, com: _quoting([1])),
+        Post(board: 'g', no: 4, com: _quoting([2, 3]), tim: 1, ext: '.jpg'),
+      ];
+      final List<ThreadRow> before = _nested(quoted, treePosts: tree);
+      expect(before.last.path, '3/4');
+      expect(before.last.isPreview, isTrue);
+      final List<Post> after = [...quoted, reply];
+      final List<ThreadRow> rows = _nested(
+        after,
+        treePosts: tree,
+        parts: placed(after, before),
+      );
+      expect(
+        rows.take(before.length).map((r) => r.path),
+        before.map((r) => r.path),
+      );
+      expect(rows.map((r) => r.path).skip(before.length), [
+        'context:5',
+        'new:4/5',
+      ]);
+    });
+
+    test('a reply to the post above the last shares its preview', () {
+      final List<ThreadRow> rows = arrive(
+        [
+          [
+            Post(board: 'g', no: 5, com: _quoting([3])),
+          ],
+          [
+            Post(board: 'g', no: 6, com: _quoting([3])),
+          ],
+        ],
+        shown: {0, 1},
+      );
+      expect(rows.where((r) => r.isContext).map((r) => r.contextOf), [5]);
+      expect(rows.last.path, 'new:3/6');
+    });
+  });
+
   group('postsOnlyBelow', () {
     final List<Post> thread = [
       Post(board: 'g', no: 1),

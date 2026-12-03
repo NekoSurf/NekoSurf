@@ -75,6 +75,9 @@ class _ThreadPageState extends State<ThreadPage>
   Set<int>? _treePosts;
   Map<int, int> _parts = const <int, int>{};
 
+  /// The parts a row of which has been on screen.
+  final Set<int> _shownParts = <int>{};
+
   Set<int> _preloadVideoPostIds = const <int>{};
   bool _didRestorePlace = false;
   bool _isListShown = false;
@@ -303,6 +306,13 @@ class _ThreadPageState extends State<ThreadPage>
     if (rows.isEmpty || _reopening) {
       return;
     }
+    if (isListSettled) {
+      for (final ItemPosition position in visiblePositions()) {
+        if (position.index < rows.length) {
+          _shownParts.add(rows[position.index].part);
+        }
+      }
+    }
 
     // What's on screen on the way to somewhere else isn't being read.
     if (isListSettled && !isAutoScrolling) {
@@ -478,6 +488,7 @@ class _ThreadPageState extends State<ThreadPage>
     if (tree == null) {
       if (posts.isNotEmpty) {
         _parts = _openingParts(watched);
+        _shownParts.clear();
         _treePosts = thread.places.keys.toSet();
       }
     } else if (known != null) {
@@ -487,10 +498,17 @@ class _ThreadPageState extends State<ThreadPage>
           if (!tree.contains(post) && !_parts.containsKey(post)) post,
       ];
       if (arrived.isNotEmpty) {
-        final int part = _parts.values.fold(0, max) + 1;
         _parts = <int, int>{
           ..._parts,
-          for (final int post in arrived) post: part,
+          ...partsOfArrivals(
+            arrived,
+            parts: _parts,
+            children: thread.replies,
+            opId: widget.thread,
+            // As listed so far.
+            lastRow: rows.lastOrNull,
+            shownParts: _shownParts,
+          ),
         };
       }
     }
