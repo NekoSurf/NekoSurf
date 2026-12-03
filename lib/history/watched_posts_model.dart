@@ -187,10 +187,46 @@ class WatchedPostsProvider
       ..changedAt = DateTime.now();
   }
 
+  /// Which posts in [thread] are listed below it as it opens with [posts],
+  /// oldest first, as 4chan has them now, before they're noted: those after
+  /// [ThreadMemory.bottomAfter]. When there's something new to list there,
+  /// and everything there was before has been read, what was there moves
+  /// into the thread, and only what's new is listed below: [movedFrom] says
+  /// which posts were there, those after it. Posts that can't be read where
+  /// they are, [unreadable] (hidden, or only below hidden ones), count as
+  /// read, so they don't keep it from moving.
+  ({int? bottomAfter, int? movedFrom}) openThread(
+    int thread,
+    List<int> posts, {
+    Set<int> unreadable = const <int>{},
+  }) {
+    markPostsSeen(thread, unreadable);
+    final ThreadMemory? memory = _threadMemory[thread];
+    final int? newest = memory?.newestPost;
+    // The first time, it's all the thread.
+    if (memory == null || newest == null) {
+      return (bottomAfter: null, movedFrom: null);
+    }
+    // Noted before anything was listed below: it's all in the thread.
+    final int after = memory.bottomAfter ?? newest;
+    final bool somethingNew = posts.any((int post) => post > newest);
+    final bool belowRead = !memory.unseen.any((int post) => post > after);
+    final int bottomAfter = somethingNew && belowRead ? newest : after;
+    if (bottomAfter != memory.bottomAfter) {
+      _memoryOf(thread).bottomAfter = bottomAfter;
+      _schedulePersist();
+    }
+    return (
+      bottomAfter: bottomAfter,
+      movedFrom: bottomAfter != after ? after : null,
+    );
+  }
+
   /// Takes note of the [posts] in [thread], oldest first, as 4chan has them
   /// now (not an older copy). The first time, all but the opening post are
-  /// unseen till they've been on screen, but none is new; after that, those
-  /// posted since the newest noted are unseen and new. What's noted only
+  /// unseen till they've been on screen, but none is new, and they make up
+  /// the thread ([ThreadMemory.bottomAfter]); after that, those posted since
+  /// the newest noted are unseen and new. What's noted only
   /// goes forward: posts noted before, here or on another device, never
   /// come back as new, and unseen ones newer than these, noted on another
   /// device or from a later answer, stay unseen. Posts 4chan has [deleted]
@@ -209,6 +245,8 @@ class WatchedPostsProvider
     if (newest == null) {
       memory.unseen.addAll(posts.skip(1));
       memory.firstNewestPost = last;
+      // What comes while it's open is listed below it the next time.
+      memory.bottomAfter ??= last;
     } else {
       memory.unseen.addAll(posts.where((int post) => post > newest));
     }

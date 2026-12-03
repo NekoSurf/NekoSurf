@@ -50,6 +50,18 @@ void main() {
       expect(merged.firstNewestPost, 5);
     });
 
+    test('what is listed below the thread is the later of the two', () {
+      final ThreadMemory here = ThreadMemory(newestPost: 30, bottomAfter: 20);
+      final ThreadMemory there = ThreadMemory(
+        newestPost: 30,
+        bottomAfter: 10,
+        changedAt: later,
+      );
+      expect(here.mergedWith(there).bottomAfter, 20);
+      expect(there.mergedWith(here).bottomAfter, 20);
+      expect(ThreadMemory(newestPost: 30).mergedWith(there).bottomAfter, 10);
+    });
+
     test('where it was left comes from the one changed last', () {
       final ThreadMemory here = memory(newest: 10, unseen: {}, path: '3');
       final ThreadMemory there = memory(

@@ -16,7 +16,6 @@ import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
-import 'package:flutter_chan/thread/thread_rows.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -159,7 +158,7 @@ void main() {
 
   String? place() => watched.threadMemory(1)?.topPath;
 
-  testWidgets('comes back to the end of what was read after a restart', (
+  testWidgets('what is new stays below the thread till it is all read', (
     tester,
   ) async {
     for (int no = 1; no <= 20; no++) {
@@ -167,39 +166,54 @@ void main() {
     }
     await open(tester);
     await readToTheEnd(tester);
+    final String? end = place();
     await leave(tester);
 
     // Hours later, replies to post 2, which was read long ago: below the
-    // thread, opened at.
+    // thread, with the reader where they left it, above them.
     for (int no = 21; no <= 30; no++) {
       post(no, answers: 2);
     }
     await open(tester);
-    expect(place(), 'context:21');
-    await readToTheEnd(tester);
-    expect(place(), startsWith('new:'));
-    expect(watched.unseenPosts(1), isEmpty);
-    await leave(tester);
-
-    // Nothing new: what was below is read, so it's in the thread, and it
-    // opens at the end.
-    await open(tester);
-    expect(isLatePath(place()!), isFalse);
-    expect(find.textContaining('Post 20', findRichText: true), findsWidgets);
-    final String? end = place();
-    await leave(tester);
-
-    // And there again the next time.
-    await open(tester);
     expect(place(), end);
+    // Read partway.
+    for (int i = 0; i < 3; i++) {
+      await tester.drag(
+        find.byType(ScrollablePositionedList),
+        const Offset(0, -300),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    final String? partway = place();
+    expect(watched.unseenPosts(1), isNotEmpty);
     await leave(tester);
 
-    // Something new: below the thread, opened at.
-    for (int no = 31; no <= 35; no++) {
+    // More comes, but what was below isn't all read: it keeps its shape,
+    // with the new ones after it, and opens where it was left.
+    for (int no = 31; no <= 33; no++) {
+      post(no, answers: 2);
+    }
+    await open(tester);
+    expect(place(), partway);
+    await readToTheEnd(tester);
+    expect(watched.unseenPosts(1), isEmpty);
+    final String? below = place();
+    expect(below, startsWith('new:'));
+    await leave(tester);
+
+    // Nothing new: the same again.
+    await open(tester);
+    expect(place(), below);
+    await leave(tester);
+
+    // Something new, with all that was below read: that's in the thread
+    // now, and it opens at what's new.
+    for (int no = 34; no <= 35; no++) {
       post(no, answers: 3);
     }
     await open(tester);
-    expect(place(), 'context:31');
+    expect(place(), 'context:34');
     await leave(tester);
   });
 
@@ -252,15 +266,17 @@ void main() {
     expect(watched.threadMemory(1)?.newestPost, 30);
     await readToTheEnd(tester);
     expect(place(), startsWith('new:'));
+
+    final String? left = place();
     await leave(tester);
 
-    // Read, they're in the thread the next time.
+    // Below the thread the next time, where they were read.
     await open(tester);
-    expect(isLatePath(place()!), isFalse);
+    expect(place(), left);
     await leave(tester);
   });
 
-  testWidgets('a saved thread waits for 4chan, then opens at what is new', (
+  testWidgets('a saved thread waits for 4chan, then opens where it was', (
     tester,
   ) async {
     for (int no = 1; no <= 20; no++) {
@@ -274,6 +290,7 @@ void main() {
       ]),
     );
     await readToTheEnd(tester);
+    final String? end = place();
     await leave(tester);
 
     for (int no = 21; no <= 25; no++) {
@@ -291,7 +308,7 @@ void main() {
       await settle(tester);
     }
     expect(watched.threadMemory(1)?.newestPost, 25);
-    expect(place(), 'context:21');
+    expect(place(), end);
     await leave(tester);
   });
 
@@ -342,9 +359,13 @@ void main() {
     expect(watched.unseenPosts(1), isEmpty);
     await leave(tester);
 
-    // Nothing's left below the thread for them.
+    // So once something new comes, they don't keep what was below from
+    // moving into the thread.
+    post(24, answers: 4);
     await open(tester);
-    expect(isLatePath(place()!), isFalse);
+    // 21 to 23 are in the thread now; only 24 is below it.
+    expect(watched.threadMemory(1)?.bottomAfter, 23);
+    expect(find.textContaining('Post 24', findRichText: true), findsWidgets);
     await leave(tester);
   });
 

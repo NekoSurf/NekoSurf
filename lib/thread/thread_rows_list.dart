@@ -762,11 +762,10 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   }
 
   /// The rows for [posts] in the chosen layout, with what's folded. [children],
-  /// [treePosts], [parts] and [opReplyCount] are as in [buildNestedRows].
+  /// [parts] and [opReplyCount] are as in [buildNestedRows].
   List<ThreadRow> layOutRows(
     List<Post> posts, {
     required Map<int, List<Post>> children,
-    Set<int>? treePosts,
     Map<int, int> parts = const <int, int>{},
     int opReplyCount = 0,
   }) {
@@ -790,7 +789,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
             primaryParents: primaryParents,
             unseen: unseenPosts,
             parts: parts,
-            treePosts: treePosts,
             opReplyCount: opReplyCount,
             positions: thread.places,
           );

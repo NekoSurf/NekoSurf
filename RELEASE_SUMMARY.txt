@@ -1,1 +1,1 @@
-Threads open where you left them without jumping, and only threads saved for offline are kept on the phone.
+Threads open where you left them without jumping, new replies stay together below the thread until you've read them, and only threads saved for offline are kept on the phone.

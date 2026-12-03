@@ -36,7 +36,6 @@ List<ThreadRow> _nested(
   List<Post> posts, {
   Set<String> collapsed = const <String>{},
   Map<int, int> primaryParents = const <int, int>{},
-  Set<int>? treePosts,
   List<int> batches = const <int>[],
   Map<int, int>? parts,
   Set<int> hidden = const <int>{},
@@ -46,7 +45,6 @@ List<ThreadRow> _nested(
     children: buildReplyChildrenIndex(posts),
     collapsed: collapsed,
     primaryParents: primaryParents,
-    treePosts: treePosts,
     parts: parts ?? _partsBy(posts, batches),
     hidden: hidden,
   );
@@ -81,32 +79,28 @@ void main() {
       const Set<int> away = {7, 8, 9, 10};
       const List<int> read = [6];
 
-      test('lists them at the bottom, oldest first, as previews above', () {
+      test('lists them only at the bottom, oldest first', () {
         final List<ThreadRow> rows = _nested(later, batches: read);
-        expect(_numbers(rows), [1, 2, 3, 7, 4, 10, 5, 6, 3, 7, 8, 9, 4, 10]);
+        expect(_numbers(rows), [1, 2, 3, 4, 5, 6, 3, 7, 8, 9, 4, 10]);
       });
 
-      test('in the thread, each is a preview under the post it answers', () {
+      test('in the thread, nothing of them shows', () {
         final List<ThreadRow> rows = _nested(later, batches: read);
-        final ThreadRow standIn = rows[3];
-        expect(standIn.post.no, 7);
-        // A preview like any other: tapping shows it in full there.
-        expect(standIn.isContext, isFalse);
-        expect(standIn.isPreview, isTrue);
-        expect(standIn.inFullAt, isNull);
-        expect(standIn.ancestors, [2, 3]);
-        // Its replies are with it at the bottom.
-        expect(rows.where((r) => r.post.no == 8), hasLength(1));
-        expect(standIn.replyCount, 1);
+        final List<ThreadRow> thread = rows.where((r) => r.part == 0).toList();
+        expect(_numbers(thread), [1, 2, 3, 4, 5, 6]);
+        expect(thread.where((r) => r.isPreview), isEmpty);
+        // Nor are they counted there.
+        expect(_row(rows, 3).replyCount, 0);
+        expect(rows.where((r) => r.post.no == 7), hasLength(1));
       });
 
       test('each under a preview of the post it answers', () {
         final List<ThreadRow> rows = _nested(later, batches: read);
-        final ThreadRow context = rows[8];
+        final ThreadRow context = rows[6];
         expect(context.post.no, 3);
         expect(context.isContext, isTrue);
         expect(context.isPreview, isTrue);
-        final ThreadRow reply = rows[9];
+        final ThreadRow reply = rows[7];
         expect(reply.post.no, 7);
         expect(reply.ancestors, [3]);
         expect(reply.isPreview, isFalse);
@@ -118,38 +112,34 @@ void main() {
         expect(rows.map((r) => r.path).toSet(), hasLength(rows.length));
       });
 
-      test('tapped in the thread, it is in full there, a preview below', () {
+      test('shown in full in the thread before, it is at the bottom', () {
+        // As versions before could, with a tap on it there.
         final List<ThreadRow> rows = buildNestedRows(
           later,
           children: buildReplyChildrenIndex(later),
           parts: _partsBy(later, read),
           primaryParents: {7: 3},
         );
-        expect(_numbers(rows), [1, 2, 3, 7, 8, 4, 10, 5, 6, 3, 7, 9, 4, 10]);
-        final ThreadRow inThread = rows[3];
-        expect(inThread.isPreview, isFalse);
-        expect(rows[4].ancestors, [2, 3, 7]);
-        final ThreadRow below = rows[10];
-        expect(below.post.no, 7);
-        expect(below.isPreview, isTrue);
-        // Tapped, it goes back down.
-        expect(below.inFullAt, ThreadRow.bottom);
-        expect(rows.map((r) => r.path).toSet(), hasLength(rows.length));
+        expect(_numbers(rows), _numbers(_nested(later, batches: read)));
+        expect(rows.where((r) => r.isPreview && !r.isContext), isEmpty);
       });
 
-      test('tapped at the bottom again, it is back as it was', () {
-        expect(
-          _numbers(
-            buildNestedRows(
-              later,
-              children: buildReplyChildrenIndex(later),
-              parts: _partsBy(later, read),
-              primaryParents: {7: ThreadRow.bottom},
+      test(
+        'chosen at the bottom, as versions before could, it is as it was',
+        () {
+          expect(
+            _numbers(
+              buildNestedRows(
+                later,
+                children: buildReplyChildrenIndex(later),
+                parts: _partsBy(later, read),
+                primaryParents: {7: ThreadRow.bottom},
+              ),
             ),
-          ),
-          _numbers(_nested(later, batches: read)),
-        );
-      });
+            _numbers(_nested(later, batches: read)),
+          );
+        },
+      );
 
       test('on the next visit, it is in the thread wherever it was', () {
         final List<ThreadRow> rows = buildNestedRows(
@@ -161,7 +151,7 @@ void main() {
         expect(rows[3].isPreview, isFalse);
       });
 
-      test('a folded post still counts them as new', () {
+      test('a folded post leaves them at the bottom, unfolded', () {
         final List<ThreadRow> rows = buildNestedRows(
           later,
           children: buildReplyChildrenIndex(later),
@@ -169,7 +159,7 @@ void main() {
           unseen: away,
           parts: _partsBy(later, read),
         );
-        expect(_row(rows, 2).newReplies, 3);
+        expect(_row(rows, 2).newReplies, 0);
         expect(_numbers(rows), [1, 2, 5, 6, 3, 7, 8, 9, 4, 10]);
       });
 
@@ -271,11 +261,7 @@ void main() {
       ];
 
       test('lists them at the bottom, leaving what is above as it was', () {
-        final List<ThreadRow> rows = _nested(
-          withNew,
-          treePosts: {1, 2, 3, 4, 5, 6, 7},
-          batches: [7],
-        );
+        final List<ThreadRow> rows = _nested(withNew, batches: [7]);
         expect(_numbers(rows), [1, 2, 3, 7, 4, 5, 6, 3, 8, 9]);
         expect(rows[7].isContext, isTrue);
         expect(_row(rows, 8).path, 'new:3/8');
@@ -286,17 +272,13 @@ void main() {
       });
 
       test('the next time, they are at the bottom just the same', () {
-        final List<ThreadRow> during = _nested(
-          withNew,
-          treePosts: {1, 2, 3, 4, 5, 6, 7},
-          batches: [7],
-        );
+        final List<ThreadRow> during = _nested(withNew, batches: [7]);
         final List<ThreadRow> next = _nested(withNew, batches: [7, 9]);
         final Iterable<String> bottom = during.skip(7).map((r) => r.path);
         expect(next.skip(next.length - 3).map((r) => r.path), bottom);
-        // And a preview in the thread, under the post it answers.
-        expect(_numbers(next), [1, 2, 3, 7, 8, 4, 5, 6, 3, 8, 9]);
-        expect(next[4].isPreview, isTrue);
+        // With nothing of them in the thread.
+        expect(_numbers(next), [1, 2, 3, 7, 4, 5, 6, 3, 8, 9]);
+        expect(next.where((r) => r.isPreview && !r.isContext), isEmpty);
       });
 
       test('each new lot goes below the one before', () {
@@ -305,13 +287,9 @@ void main() {
           Post(board: 'g', no: 10, com: _quoting([8])),
         ];
         // 10 came after 8 and 9 were listed.
-        final List<ThreadRow> rows = _nested(
-          more,
-          treePosts: {1, 2, 3, 4, 5, 6, 7, 8, 9},
-          batches: [7, 9],
-        );
-        expect(_numbers(rows), [1, 2, 3, 7, 8, 4, 5, 6, 3, 8, 9, 8, 10]);
-        expect(rows[11].isContext, isTrue);
+        final List<ThreadRow> rows = _nested(more, batches: [7, 9]);
+        expect(_numbers(rows), [1, 2, 3, 7, 4, 5, 6, 3, 8, 9, 8, 10]);
+        expect(rows[10].isContext, isTrue);
         expect(_row(rows, 9).ancestors, [3, 8]);
       });
     });
@@ -600,18 +578,13 @@ void main() {
     ];
     const Map<int, int> unread = {5: 1, 6: 1, 7: 1, 8: 1, 9: 1};
 
-    test('are in full only below, as previews in the thread', () {
+    test('are only below, with nothing of them in the thread', () {
       final List<ThreadRow> rows = _nested(thread, parts: unread);
       expect(rows.map((r) => r.path), [
         '1',
         '2',
         '2/3',
-        '2/3/6',
-        '2/3/7',
-        '2/5',
         '4',
-        '4/8',
-        '4/9',
         'context:5',
         'new:2/5',
         'new:2/5/6',
@@ -621,11 +594,11 @@ void main() {
         'new:4/8',
         'new:4/9',
       ]);
-      for (final ThreadRow row in rows.take(9)) {
-        expect(row.isPreview, row.post.no > 4, reason: row.path);
+      for (final ThreadRow row in rows.take(4)) {
+        expect(row.isPreview, isFalse, reason: row.path);
         expect(row.part, 0, reason: row.path);
       }
-      for (final ThreadRow row in rows.skip(9)) {
+      for (final ThreadRow row in rows.skip(4)) {
         expect(row.isPreview, row.isContext, reason: row.path);
         expect(row.part, 1, reason: row.path);
       }
@@ -637,7 +610,7 @@ void main() {
         (r) => r.isContext && r.post.no == 4,
       );
       expect(context.contextOf, 8);
-      expect(_row(rows.skip(9).toList(), 9).ancestors, [4]);
+      expect(_row(rows.skip(4).toList(), 9).ancestors, [4]);
     });
 
     test('a hidden post stays hidden above a reply to it', () {
@@ -653,7 +626,7 @@ void main() {
         ...thread,
         Post(board: 'g', no: 10, com: _quoting([1])),
       ], parts: unread);
-      expect(rows.indexWhere((r) => r.path == '10'), 9);
+      expect(rows.indexWhere((r) => r.path == '10'), 4);
     });
 
     test('with nothing unread, it is all the thread', () {
@@ -671,7 +644,6 @@ void main() {
       Post(board: 'g', no: 3, com: _quoting([2])),
       Post(board: 'g', no: 4, com: _quoting([1])),
     ];
-    final Set<int> tree = {1, 2, 3, 4};
 
     // The rows once [arriving] came, one lot after another, each placed as
     // the list was when it came, with [shown] the parts seen meanwhile.
@@ -682,7 +654,7 @@ void main() {
     }) {
       List<Post> posts = read;
       Map<int, int> placed = parts;
-      List<ThreadRow> rows = _nested(posts, treePosts: tree, parts: placed);
+      List<ThreadRow> rows = _nested(posts, parts: placed);
       for (final List<Post> lot in lots) {
         posts = [...posts, ...lot];
         placed = {
@@ -696,7 +668,7 @@ void main() {
             shownParts: shown,
           ),
         };
-        rows = _nested(posts, treePosts: tree, parts: placed);
+        rows = _nested(posts, parts: placed);
       }
       return rows;
     }
@@ -718,7 +690,7 @@ void main() {
     });
 
     test('nothing listed before moves', () {
-      final List<ThreadRow> before = _nested(read, treePosts: tree);
+      final List<ThreadRow> before = _nested(read);
       final List<ThreadRow> rows = arrive([
         [
           Post(board: 'g', no: 5, com: _quoting([3])),
@@ -770,17 +742,9 @@ void main() {
       final List<Post> withReply = [...read, reply];
 
       // Folded, or hidden: its replies wouldn't show.
-      final List<ThreadRow> folded = _nested(
-        read,
-        treePosts: tree,
-        collapsed: {'4'},
-      );
+      final List<ThreadRow> folded = _nested(read, collapsed: {'4'});
       expect(placed(withReply, folded), {5: 1});
-      final List<ThreadRow> hidden = _nested(
-        read,
-        treePosts: tree,
-        hidden: {4},
-      );
+      final List<ThreadRow> hidden = _nested(read, hidden: {4});
       expect(placed(withReply, hidden), {5: 1});
 
       // A preview of a post in full further up: its replies are listed
@@ -791,15 +755,11 @@ void main() {
         Post(board: 'g', no: 3, com: _quoting([1])),
         Post(board: 'g', no: 4, com: _quoting([2, 3]), tim: 1, ext: '.jpg'),
       ];
-      final List<ThreadRow> before = _nested(quoted, treePosts: tree);
+      final List<ThreadRow> before = _nested(quoted);
       expect(before.last.path, '3/4');
       expect(before.last.isPreview, isTrue);
       final List<Post> after = [...quoted, reply];
-      final List<ThreadRow> rows = _nested(
-        after,
-        treePosts: tree,
-        parts: placed(after, before),
-      );
+      final List<ThreadRow> rows = _nested(after, parts: placed(after, before));
       expect(
         rows.take(before.length).map((r) => r.path),
         before.map((r) => r.path),

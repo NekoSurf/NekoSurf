@@ -6,6 +6,7 @@ class ThreadMemory {
     this.newestPost,
     this.firstNewestPost,
     this.knownReplies,
+    this.bottomAfter,
     Set<int>? unseen,
     Set<String>? folded,
     Map<int, int>? primaryParents,
@@ -29,6 +30,7 @@ class ThreadMemory {
       newestPost: json['newest'] as int?,
       firstNewestPost: json['firstNewest'] as int?,
       knownReplies: json['replies'] as int?,
+      bottomAfter: json['below'] as int?,
       unseen: (json['unseen'] as List<dynamic>?)?.cast<int>().toSet(),
       folded: (json['folded'] as List<dynamic>?)?.cast<String>().toSet(),
       primaryParents: (json['primary'] as Map<String, dynamic>?)?.map(
@@ -54,6 +56,15 @@ class ThreadMemory {
 
   /// How many replies the thread had when it was last loaded.
   int? knownReplies;
+
+  /// The posts after this one are listed below the thread, rather than in
+  /// it: at first, those that came after the first read; null in records
+  /// from before, which have all in the thread. It only moves on, to the newest post noted
+  /// before, when a thread opens with something new to list there and
+  /// everything there before has been read (see
+  /// [WatchedPostsProvider.openThread]), so the list keeps its shape till
+  /// then, and the reader's place in it.
+  int? bottomAfter;
 
   /// Posts that haven't been on screen: those there when it was first read,
   /// other than the opening post, and those posted since.
@@ -85,6 +96,7 @@ class ThreadMemory {
       if (newestPost != null) 'newest': newestPost,
       if (firstNewestPost != null) 'firstNewest': firstNewestPost,
       if (knownReplies != null) 'replies': knownReplies,
+      if (bottomAfter != null) 'below': bottomAfter,
       'unseen': unseen.toList(),
       'folded': folded.toList(),
       'primary': <String, int>{
@@ -104,8 +116,9 @@ class ThreadMemory {
   /// What's known of the thread here and on another device ([other]), as
   /// one: a post's read if it's been read on either, as long as both had it;
   /// one only one of them had takes what that one says. The newest post is
-  /// the newer of the two, so it only goes forward. Where it was left, what's
-  /// folded and what's hidden come from the one changed last.
+  /// the newer of the two, so it only goes forward, as does what's listed
+  /// below the thread. Where it was left, what's folded and what's hidden
+  /// come from the one changed last.
   ThreadMemory mergedWith(ThreadMemory other) {
     // The same on each device, even when both changed at once, so they
     // come to the same.
@@ -142,6 +155,7 @@ class ThreadMemory {
           : (newestPost ?? 0) > (other.newestPost ?? 0)
           ? knownReplies ?? other.knownReplies
           : larger(knownReplies, other.knownReplies),
+      bottomAfter: larger(bottomAfter, other.bottomAfter),
       unseen: unseen,
       folded: Set<String>.of(newer.folded),
       primaryParents: Map<int, int>.of(newer.primaryParents),

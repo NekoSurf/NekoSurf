@@ -259,6 +259,94 @@ void main() {
       },
     );
 
+    group('what is listed below the thread', () {
+      List<int> upTo(int last) => <int>[for (int no = 1; no <= last; no++) no];
+
+      test('the first time, nothing: what comes while open is', () async {
+        SharedPreferences.setMockInitialValues({});
+        final WatchedPostsProvider watched = await watchedProvider();
+
+        expect(watched.openThread(1, upTo(10)), (
+          bottomAfter: null,
+          movedFrom: null,
+        ));
+        watched.noteThreadPosts(1, upTo(10));
+        watched.noteThreadPosts(1, upTo(12));
+        watched.markThreadSeen(1);
+
+        // Read, but nothing new since: still below.
+        expect(watched.openThread(1, upTo(12)), (
+          bottomAfter: 10,
+          movedFrom: null,
+        ));
+      });
+
+      test('stays as it is till all of it is read', () async {
+        SharedPreferences.setMockInitialValues({});
+        final WatchedPostsProvider watched = await watchedProvider();
+        watched.noteThreadPosts(1, upTo(10));
+        watched.markThreadSeen(1);
+
+        // 11 and 12 are new: listed below.
+        expect(watched.openThread(1, upTo(12)), (
+          bottomAfter: 10,
+          movedFrom: null,
+        ));
+        watched.noteThreadPosts(1, upTo(12));
+        watched.markPostsSeen(1, [11]);
+
+        // 12 isn't read: 13 joins them.
+        expect(watched.openThread(1, upTo(13)), (
+          bottomAfter: 10,
+          movedFrom: null,
+        ));
+        watched.noteThreadPosts(1, upTo(13));
+        watched.markPostsSeen(1, [12, 13]);
+
+        // All read, but nothing new: as it was.
+        expect(watched.openThread(1, upTo(13)), (
+          bottomAfter: 10,
+          movedFrom: null,
+        ));
+        // Something new: what was below moves into the thread.
+        expect(watched.openThread(1, upTo(14)), (
+          bottomAfter: 13,
+          movedFrom: 10,
+        ));
+        expect(watched.threadMemory(1)?.bottomAfter, 13);
+      });
+
+      test("posts that can't be read don't keep it from moving", () async {
+        SharedPreferences.setMockInitialValues({});
+        final WatchedPostsProvider watched = await watchedProvider();
+        watched.noteThreadPosts(1, upTo(10));
+        watched.markThreadSeen(1);
+        watched.openThread(1, upTo(12));
+        watched.noteThreadPosts(1, upTo(12));
+        watched.markPostsSeen(1, [11]);
+
+        // 12 is hidden.
+        expect(watched.openThread(1, upTo(13), unreadable: {12}), (
+          bottomAfter: 12,
+          movedFrom: 10,
+        ));
+      });
+
+      test('from before it was kept, all is in the thread', () async {
+        SharedPreferences.setMockInitialValues({
+          'threadMemory': json.encode(<String, dynamic>{
+            '1': ThreadMemory(newestPost: 10, unseen: {9, 10}).toJson(),
+          }),
+        });
+        final WatchedPostsProvider watched = await watchedProvider();
+
+        expect(watched.openThread(1, upTo(12)), (
+          bottomAfter: 10,
+          movedFrom: null,
+        ));
+      });
+    });
+
     test('posts after the newest known are new, until seen', () async {
       SharedPreferences.setMockInitialValues({});
       final WatchedPostsProvider watched = await watchedProvider();

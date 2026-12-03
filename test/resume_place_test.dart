@@ -22,6 +22,7 @@ List<ThreadRow> _rows(List<Post> posts, {Set<int> unread = const {}}) =>
   String? path,
   double? alignment,
   Set<int> unseen = const {},
+  int? movedFrom,
 }) => resumePlace(
   ThreadMemory(
     topPost: post,
@@ -31,6 +32,7 @@ List<ThreadRow> _rows(List<Post> posts, {Set<int> unread = const {}}) =>
   ),
   rows,
   belowHeader: 0.1,
+  movedFrom: movedFrom,
 );
 
 void main() {
@@ -74,7 +76,7 @@ void main() {
   });
 
   test('once what was at the bottom is read, opens at what is new', () {
-    // 4 was read, and 5 came since: 4 is in the thread now.
+    // 4 was read, and 5 came since: 4 moved into the thread as it opened.
     final List<ThreadRow> rows = _rows(more, unread: {5});
     expect(rows.where((r) => r.path == 'new:2/4'), isEmpty);
     final ({int row, double alignment})? place = _resume(
@@ -82,6 +84,7 @@ void main() {
       post: 4,
       path: 'new:2/4',
       alignment: 0,
+      movedFrom: 3,
     );
     // At 5, with the post it answers above it.
     expect(rows[place!.row].isContext, isTrue);
@@ -89,15 +92,30 @@ void main() {
     expect(place.alignment, 0.1);
   });
 
-  test('opens at the end when nothing new is unread', () {
+  test('opens at the end when none of what is new shows', () {
     final List<ThreadRow> rows = _rows(posts);
     final ({int row, double alignment})? place = _resume(
       rows,
       post: 4,
       path: 'new:2/4',
       alignment: 0,
+      movedFrom: 3,
     );
     expect(place?.row, rows.length - 1);
+  });
+
+  test('what was below moved into the thread, but the reader was in the '
+      'thread: opens where it was', () {
+    final List<ThreadRow> rows = _rows(more, unread: {5});
+    final ({int row, double alignment})? place = _resume(
+      rows,
+      post: 3,
+      path: '3',
+      alignment: 0.3,
+      movedFrom: 3,
+    );
+    expect(rows[place!.row].path, '3');
+    expect(place.alignment, 0.3);
   });
 
   test('left above a reply at the bottom, opens there the same', () {
@@ -122,8 +140,8 @@ void main() {
     expect(rows[place!.row].post.no, 2);
   });
 
-  test('one gone from the bottom opens at the first unread there', () {
-    // 5 was hidden since; 4 and 6 are still unread.
+  test('one gone from the bottom opens at the post before it', () {
+    // 5 was deleted since; 4 and 6 are still below the thread.
     final List<Post> withSix = <Post>[
       ...posts,
       Post(board: 'g', no: 6, com: _quoting(3)),
@@ -135,14 +153,16 @@ void main() {
       path: 'new:3/5',
       alignment: 0,
     );
-    expect(rows[place!.row].path, 'context:4');
+    expect(rows[place!.row].post.no, 4);
+    expect(rows[place.row].isPreview, isFalse);
   });
 
   test('nothing remembered opens at the top', () {
     expect(resumePlace(null, _rows(posts), belowHeader: 0.1), isNull);
   });
 
-  test('with the thread read, opens at what is new, not where it was', () {
+  test('with the thread read, still opens where it was, with what is new '
+      'below', () {
     final List<ThreadRow> rows = _rows(more, unread: {5});
     final ({int row, double alignment})? place = _resume(
       rows,
@@ -151,7 +171,8 @@ void main() {
       alignment: 0.3,
       unseen: {5},
     );
-    expect(rows[place!.row].contextOf, 5);
+    expect(rows[place!.row].path, '3');
+    expect(place.alignment, 0.3);
   });
 
   test('left partway through the thread, opens there', () {

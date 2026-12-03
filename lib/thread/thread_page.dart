@@ -74,6 +74,10 @@ class _ThreadPageState extends State<ThreadPage>
   Set<int>? _treePosts;
   Map<int, int> _parts = const <int, int>{};
 
+  /// What was below the thread, those after it, if it all moved into the
+  /// thread as it opened; see [WatchedPostsProvider.openThread].
+  int? _bottomMovedFrom;
+
   /// The parts a row of which has been on screen.
   final Set<int> _shownParts = <int>{};
 
@@ -439,22 +443,24 @@ class _ThreadPageState extends State<ThreadPage>
       listen: false,
     );
     final List<int> numbers = <int>[for (final Post post in posts) post.no];
-    // What was saved can be older than what's been read, here or on another
-    // device: only the thread as it is now says what's new.
-    if (fresh) {
-      watched.noteThreadPosts(
-        widget.thread,
-        numbers,
-        deleted: <int>{
-          for (final Post post in posts)
-            if (post.deleted) post.no,
-        },
-      );
-    }
     final Set<int>? tree = _treePosts;
+    // Posts that can't be read where they are, hidden or only below hidden
+    // ones, count as read as it opens.
+    Set<int> unreadable = const <int>{};
     if (tree == null) {
       if (posts.isNotEmpty) {
-        _parts = _openingParts(watched);
+        final Set<int> hidden = hiding.reasonsIn(posts).keys.toSet();
+        unreadable = <int>{
+          ...hidden,
+          ...postsOnlyBelow(hidden, posts, children: thread.replies),
+        };
+        // Before the posts are noted, to tell what's new since.
+        _parts = _openingParts(
+          watched,
+          numbers,
+          unreadable: unreadable,
+          fresh: fresh,
+        );
         _shownParts.clear();
         _treePosts = thread.places.keys.toSet();
       }
@@ -479,23 +485,58 @@ class _ThreadPageState extends State<ThreadPage>
         };
       }
     }
+    // What was saved can be older than what's been read, here or on another
+    // device: only the thread as it is now says what's new.
+    if (fresh) {
+      watched.noteThreadPosts(
+        widget.thread,
+        numbers,
+        deleted: <int>{
+          for (final Post post in posts)
+            if (post.deleted) post.no,
+        },
+      );
+      // New ones among them too.
+      watched.markPostsSeen(widget.thread, unreadable);
+    }
     rebuildRows();
   }
 
-  /// The parts of the thread as it opens: what's been read is the thread,
-  /// and what's new and unread is listed below it. Posts that can't be read
-  /// where they are, hidden or only below hidden ones, count as read, so
-  /// they don't stay down there.
-  Map<int, int> _openingParts(WatchedPostsProvider watched) {
-    final Set<int> hidden = hiding.reasonsIn(thread.posts).keys.toSet();
-    final Set<int> unreadable = <int>{
-      ...hidden,
-      ...postsOnlyBelow(hidden, thread.posts, children: thread.replies),
-    };
-    watched.markPostsSeen(widget.thread, unreadable);
+  /// The parts of the thread as it opens with [numbers]: the thread, and
+  /// below it what's new since everything there before was read, which
+  /// keeps its place there from one visit to the next till it's all been
+  /// read (see [WatchedPostsProvider.openThread]). Only the thread as 4chan
+  /// has it now, [fresh], tells what's new. Posts that can't be read where
+  /// they are, [unreadable], count as read, so they don't keep the rest
+  /// there.
+  Map<int, int> _openingParts(
+    WatchedPostsProvider watched,
+    List<int> numbers, {
+    required Set<int> unreadable,
+    required bool fresh,
+  }) {
+    final int? after;
+    if (fresh) {
+      final ({int? bottomAfter, int? movedFrom}) opened = watched.openThread(
+        widget.thread,
+        numbers,
+        unreadable: unreadable,
+      );
+      after = opened.bottomAfter;
+      _bottomMovedFrom = opened.movedFrom;
+    } else {
+      watched.markPostsSeen(widget.thread, unreadable);
+      after = watched.threadMemory(widget.thread)?.bottomAfter;
+    }
+    if (after == null) {
+      return const <int, int>{};
+    }
     return <int, int>{
-      for (final int post in watched.newPosts(widget.thread))
-        if (post != widget.thread && thread.places.containsKey(post)) post: 1,
+      for (final int post in numbers)
+        if (post > after &&
+            post != widget.thread &&
+            thread.places.containsKey(post))
+          post: 1,
     };
   }
 
@@ -503,7 +544,6 @@ class _ThreadPageState extends State<ThreadPage>
   List<ThreadRow> buildRows() => layOutRows(
     thread.posts,
     children: thread.replies,
-    treePosts: _treePosts,
     parts: _parts,
     opReplyCount: thread.replyCounts[widget.thread] ?? 0,
   );
@@ -704,7 +744,12 @@ class _ThreadPageState extends State<ThreadPage>
       context,
       listen: false,
     ).threadMemory(widget.thread);
-    final place = resumePlace(memory, rows, belowHeader: belowHeader);
+    final place = resumePlace(
+      memory,
+      rows,
+      belowHeader: belowHeader,
+      movedFrom: _bottomMovedFrom,
+    );
 
     // Still at the very top: the list starts there anyway.
     if (place != null && (place.row != 0 || place.alignment < 0)) {
