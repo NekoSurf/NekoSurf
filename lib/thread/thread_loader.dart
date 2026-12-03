@@ -61,7 +61,9 @@ class ThreadLoader extends ChangeNotifier {
     Future<ThreadUpdate> Function(String lastModified)? fetch,
     @visibleForTesting bool Function()? inForeground,
   }) : _fetch = fetch,
-       _inForeground = inForeground;
+       _inForeground = inForeground {
+    _lifecycle = AppLifecycleListener(onResume: _cameBack);
+  }
 
   final String board;
   final int thread;
@@ -117,7 +119,22 @@ class ThreadLoader extends ChangeNotifier {
   bool _disposed = false;
 
   /// Whether it's on screen: covered by another page, it's not checked.
-  bool visible = true;
+  bool get visible => _visible;
+  bool _visible = true;
+  set visible(bool value) {
+    if (value == _visible) {
+      return;
+    }
+    _visible = value;
+    if (value) {
+      _cameBack();
+    }
+  }
+
+  late final AppLifecycleListener _lifecycle;
+
+  /// A check came due while it was covered, or the app was away.
+  bool _missed = false;
 
   /// Shows the thread: the copy kept of it at once, if there is one, while
   /// 4chan is asked behind it; otherwise as 4chan has it. Fails if it can't
@@ -370,15 +387,29 @@ class ThreadLoader extends ChangeNotifier {
       return;
     }
     if (visible && _foreground) {
+      _missed = false;
       await update();
+    } else {
+      _missed = true;
     }
     _schedule();
+  }
+
+  /// On screen again, or back in the app: a check it missed meanwhile is
+  /// made now, rather than at the next.
+  void _cameBack() {
+    if (!_missed || _disposed || _stopped || !visible || !_foreground) {
+      return;
+    }
+    _timer?.cancel();
+    unawaited(_poll());
   }
 
   @override
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 }

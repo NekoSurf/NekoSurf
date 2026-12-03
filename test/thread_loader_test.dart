@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/chan/load_errors.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/thread_store.dart';
@@ -267,14 +268,65 @@ void main() {
       async.elapse(const Duration(minutes: 5));
       expect(asked, 1);
 
-      thread.visible = true;
       foreground = false;
+      thread.visible = true;
       async.elapse(const Duration(minutes: 5));
       expect(asked, 1);
 
       foreground = true;
       async.elapse(ThreadLoader.maxInterval);
       expect(asked, 2);
+      thread.dispose();
+    });
+  });
+
+  test('back on screen, or in the app, it asks what it missed at once', () {
+    fakeAsync((FakeAsync async) {
+      bool foreground = true;
+      int asked = 0;
+      final ThreadLoader thread = loader((_) {
+        asked++;
+        return (status: 304, posts: null, lastModified: 'a');
+      }, inForeground: () => foreground);
+      store.copies['g_1'] = (
+        posts: _posts(3),
+        savedAt: DateTime(2026, 12),
+        source: null,
+        lastModified: null,
+      );
+      thread.open();
+      async.flushMicrotasks();
+      expect(asked, 1);
+
+      // Covered only a moment: the next check comes when it would have.
+      thread.visible = false;
+      async.elapse(const Duration(seconds: 5));
+      thread.visible = true;
+      async.flushMicrotasks();
+      expect(asked, 1);
+
+      // Covered past a check.
+      thread.visible = false;
+      async.elapse(const Duration(minutes: 5));
+      thread.visible = true;
+      async.flushMicrotasks();
+      expect(asked, 2);
+
+      // Away from the app past a check.
+      foreground = false;
+      async.elapse(const Duration(minutes: 5));
+      expect(asked, 2);
+      foreground = true;
+      [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ].forEach(WidgetsBinding.instance.handleAppLifecycleStateChanged);
+      async.flushMicrotasks();
+      expect(asked, 3);
       thread.dispose();
     });
   });
