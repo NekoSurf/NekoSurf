@@ -994,6 +994,39 @@ void main() {
     },
   );
 
+  test("a bookmarked or saved thread's memory is kept, however old, even "
+      'once another device forgets it', () async {
+    final SharedPreferences prefs = await prefsWith({});
+    final a = await app(prefs);
+    await a.sync.turnOn();
+    a.watched.keepThreads(const {7});
+    final String longAgo = DateTime.now()
+        .subtract(const Duration(days: 30))
+        .toIso8601String();
+
+    // Read a month ago on the other device: taken, as it's kept here.
+    for (final int thread in [7, 8]) {
+      inbox.add({
+        ...change(SyncKind.threadMemory, '$thread', {
+          'newest': 20,
+          'unseen': <int>[15],
+          'lastRead': longAgo,
+          'changedAt': longAgo,
+        }),
+        'seq': ++seq,
+      });
+    }
+    await a.sync.processInbox();
+    expect(a.watched.unseenPosts(7), {15});
+    expect(a.watched.threadMemory(8), isNull);
+
+    // Forgotten there, as it isn't bookmarked or saved there: kept here.
+    inbox.add({...deletion(SyncKind.threadMemory, '7'), 'seq': ++seq});
+    await a.sync.processInbox();
+    expect(a.watched.unseenPosts(7), {15});
+    a.watched.dispose();
+  });
+
   test('an older record from another device brings nothing read back, and '
       'what it lacked goes back to it', () async {
     final SharedPreferences prefs = await prefsWith({});

@@ -406,9 +406,29 @@ void main() {
         'threadMemory': lastOpen(const Duration(days: 8)),
       });
       final WatchedPostsProvider watched = await watchedProvider();
+      // Not till it's known which threads are bookmarked or saved.
+      expect(watched.threadMemory(1), isNotNull);
 
+      watched.keepThreads(const {});
       expect(watched.threadMemory(1), isNull);
       expect(watched.newReplies(1, 5), isNull);
+    });
+
+    test('keeps a bookmarked or saved thread till it no longer is', () async {
+      SharedPreferences.setMockInitialValues({
+        'threadMemory': lastOpen(const Duration(days: 8)),
+      });
+      final WatchedPostsProvider watched = await watchedProvider();
+      watched.keepThreads(const {1});
+      expect(watched.newReplies(1, 5), 2);
+
+      // Still kept when the app is back.
+      watched.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await Future<void>.delayed(Duration.zero);
+      expect(watched.newReplies(1, 5), 2);
+
+      watched.keepThreads(const {2});
+      expect(watched.threadMemory(1), isNull);
     });
 
     test('keeps a thread opened recently, and being there renews it', () async {

@@ -48,8 +48,14 @@ class WatchedPostsProvider
 
   static const String _threadMemoryStorageKey = 'threadMemory';
 
-  /// How long what's known of a thread is kept after it was last read.
+  /// How long what's known of a thread is kept after it was last read,
+  /// unless it's one of [_keptThreads].
   static const Duration _keptFor = Duration(days: 7);
+
+  /// The threads bookmarked or saved for offline, whose memory is kept
+  /// however long ago they were read ([keepThreads]); null till that's
+  /// known, and till then none is forgotten.
+  Set<int>? _keptThreads;
   final Duration _saveDebounceDelay;
   final Duration _syncInterval;
 
@@ -338,12 +344,27 @@ class WatchedPostsProvider
     }),
   );
 
+  /// Keeps what's known of [threads] for as long as they're among them,
+  /// however long ago they were read, as they're bookmarked or saved for
+  /// offline; the others' is forgotten a week after they were last read.
+  void keepThreads(Set<int> threads) {
+    _keptThreads = threads;
+    unawaited(_clearOldWatchedPosts());
+  }
+
   Future<void> _clearOldWatchedPosts() async {
+    final Set<int>? kept = _keptThreads;
+    // Till it's known which are bookmarked or saved, theirs might go.
+    if (kept == null) {
+      return;
+    }
     final DateTime cutoffDate = DateTime.now().subtract(_keptFor);
 
     final List<int> old = <int>[
       for (final MapEntry<int, ThreadMemory> entry in _threadMemory.entries)
-        if (entry.value.lastRead.isBefore(cutoffDate)) entry.key,
+        if (entry.value.lastRead.isBefore(cutoffDate) &&
+            !kept.contains(entry.key))
+          entry.key,
     ];
     if (old.isNotEmpty) {
       old.forEach(_threadMemory.remove);
@@ -359,8 +380,9 @@ class WatchedPostsProvider
   @override
   Set<SyncKind> get syncKinds => const <SyncKind>{SyncKind.threadMemory};
 
-  /// What's remembered of a thread on another device replaces what's here,
-  /// if it changed there since, unless it's older than this device keeps.
+  /// What's remembered of a thread on another device is merged with what's
+  /// here, unless it's older than this device keeps it for. One that device
+  /// forgot stays here, if it's bookmarked or saved here.
   @override
   Future<void> applySync(List<SyncChange> changes) async {
     final DateTime cutoff = DateTime.now().subtract(_keptFor);
@@ -370,9 +392,12 @@ class WatchedPostsProvider
       if (thread == null) {
         continue;
       }
+      final bool kept = _keptThreads?.contains(thread) ?? false;
       if (change.deleted) {
-        changed |= _threadMemory.remove(thread) != null;
-        _changed.remove(thread);
+        if (!kept) {
+          changed |= _threadMemory.remove(thread) != null;
+          _changed.remove(thread);
+        }
         continue;
       }
       final ThreadMemory remote;
@@ -382,7 +407,7 @@ class WatchedPostsProvider
         continue;
       }
       final ThreadMemory? here = _threadMemory[thread];
-      if (remote.lastRead.isBefore(cutoff) && here == null) {
+      if (remote.lastRead.isBefore(cutoff) && here == null && !kept) {
         continue;
       }
       // Merged, so what's read on one device isn't unread again for the

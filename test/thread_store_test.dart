@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -6,7 +7,9 @@ import 'package:flutter_chan/bookmarks/bookmark.dart';
 import 'package:flutter_chan/bookmarks/bookmarks_model.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/history_model.dart';
+import 'package:flutter_chan/history/thread_memory.dart';
 import 'package:flutter_chan/history/thread_store.dart';
+import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/keep_thread_copies.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
@@ -185,13 +188,14 @@ void main() {
   });
 
   group('which copies are kept', () {
+    late SharedPreferences prefs;
     late BookmarksProvider bookmarks;
     late HistoryProvider history;
     late OfflineThreads offline;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
-      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      prefs = await SharedPreferences.getInstance();
       bookmarks = BookmarksProvider(prefs);
       history = HistoryProvider(prefs, SettingsProvider(prefs));
       offline = OfflineThreads(() async => Directory('${dir.path}/offline'));
@@ -261,6 +265,33 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 1500));
       expect(offline.isLoaded, isTrue);
       expect(files(), {'g_1.json', 'g_3.json'});
+    });
+
+    test("so is what's known of those bookmarked or saved", () async {
+      await prefs.setString(
+        'threadMemory',
+        json.encode(<String, dynamic>{
+          for (final int no in [1, 2])
+            '$no': ThreadMemory(
+              lastRead: DateTime.now().subtract(const Duration(days: 8)),
+            ).toJson(),
+        }),
+      );
+      final WatchedPostsProvider watched = WatchedPostsProvider(prefs);
+      addTearDown(watched.dispose);
+      await offline.load();
+      addTearDown(
+        keepThreadCopiesOf(
+          bookmarks,
+          history,
+          watched: watched,
+          store: copies,
+          offline: offline,
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(watched.threadMemory(1), isNotNull);
+      expect(watched.threadMemory(2), isNull);
     });
 
     test(

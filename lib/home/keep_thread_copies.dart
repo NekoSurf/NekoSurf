@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/bookmarks/bookmarks_model.dart';
 import 'package:flutter_chan/history/history_model.dart';
 import 'package:flutter_chan/history/thread_store.dart';
+import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:provider/provider.dart';
 
@@ -15,10 +16,13 @@ const Duration threadCopiesKeptFor = Duration(days: 7);
 /// Keeps the copies in [store] to the threads opened within [keptFor], and
 /// those bookmarked or saved for offline, now, whenever those change, and
 /// whenever the app is back. Clearing History deletes the copies of the
-/// threads that are neither, at once. Returns what stops it.
+/// threads that are neither, at once. What's known of the threads
+/// bookmarked or saved, in [watched], is kept as long as they are too.
+/// Returns what stops it.
 VoidCallback keepThreadCopiesOf(
   BookmarksProvider bookmarks,
   HistoryProvider history, {
+  WatchedPostsProvider? watched,
   ThreadStore? store,
   OfflineThreads? offline,
   Duration keptFor = threadCopiesKeptFor,
@@ -29,6 +33,13 @@ VoidCallback keepThreadCopiesOf(
   Set<String>? last;
   int cleared = history.timesCleared;
   bool clearing = false;
+
+  // Watched posts go by thread number.
+  void keepWatched(Set<String> keys) => watched?.keepThreads(<int>{
+    for (final String key in keys)
+      if (int.tryParse(key.substring(key.indexOf('/') + 1)) case final int no)
+        no,
+  });
 
   void tidy({bool aged = false}) {
     // Till it's known which threads are saved for offline, theirs might go.
@@ -44,6 +55,7 @@ VoidCallback keepThreadCopiesOf(
     if (clearing) {
       clearing = false;
       last = keys;
+      keepWatched(keys);
       unawaited(kept.tidy(keys));
       return;
     }
@@ -53,6 +65,7 @@ VoidCallback keepThreadCopiesOf(
       return;
     }
     last = keys;
+    keepWatched(keys);
     unawaited(kept.tidy(keys, openedWithin: keptFor));
   }
 
@@ -115,6 +128,7 @@ class _KeepThreadCopiesState extends State<KeepThreadCopies> {
     _stop = keepThreadCopiesOf(
       context.read<BookmarksProvider>(),
       context.read<HistoryProvider>(),
+      watched: context.read<WatchedPostsProvider>(),
     );
   }
 

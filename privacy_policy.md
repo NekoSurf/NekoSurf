@@ -51,7 +51,7 @@ Only when you choose them:
 ## Deleting your data
 
 - In **Settings → Storage**, clear the cache of images and videos, and remove threads saved for offline (also in Bookmarks → More → Saved for offline, or from the thread's menu).
-- On the **History** page, clear the threads you've visited, with the copies kept of the threads you haven't bookmarked or saved (a bookmarked or saved thread's copy goes when you remove the bookmark or the saved thread). Watched posts are forgotten a week after you last opened the thread.
+- On the **History** page, clear the threads you've visited, with the copies kept of the threads you haven't bookmarked or saved (a bookmarked or saved thread's copy goes when you remove the bookmark or the saved thread). Watched posts are forgotten a week after you last opened the thread, unless you've bookmarked it or saved it for offline: then they stay until you remove the bookmark or the saved thread.
 - In the **Saved tab**, delete what you've saved.
 - **Uninstalling** the app deletes everything it stored, except what you saved to Photos, your gallery or your download folder, on Android the Download/4Chan folder (if you kept saved files there), any backup files you kept, and what iCloud sync keeps in your iCloud account (delete it in NekoSurf's Settings or your iPhone's iCloud settings).
 

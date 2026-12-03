@@ -16,6 +16,7 @@
 ## What's fixed
 
 - Replies you'd read no longer come back as unread when a thread saved for offline opens
+- Bookmarked and saved threads keep which replies you've read and where you left off for as long as they stay bookmarked or saved, not just a week after you last opened them
 - A thread that's archived or closed while you read it now says so under its title, even when no new replies came
 - A thread saved for offline no longer misses the images and videos of replies that come in while it's being saved, and a save cut short as it starts carries on the next time you open the app
 - A new reply quoting an older post and a newer one stays with the newer one below the thread, instead of showing in full among what you'd read
