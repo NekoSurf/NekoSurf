@@ -8,7 +8,7 @@ import 'package:flutter_chan/bookmarks/bookmarks_model.dart';
 import 'package:flutter_chan/chan/http_client.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/history_model.dart';
-import 'package:flutter_chan/history/thread_copies.dart';
+import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
@@ -68,17 +68,17 @@ void main() {
   setUp(() async {
     served.clear();
     final OfflineThreads appOffline = OfflineThreads.instance;
-    final ThreadCopies appCopies = ThreadCopies.instance;
+    final ThreadStore appStore = ThreadStore.instance;
     final Directory files = dir.createTempSync();
     OfflineThreads.instance = OfflineThreads(
       () async => Directory('${files.path}/offline'),
     );
-    ThreadCopies.instance = ThreadCopies(
+    ThreadStore.instance = ThreadStore(
       () async => Directory('${files.path}/copies'),
     );
     addTearDown(() {
       OfflineThreads.instance = appOffline;
-      ThreadCopies.instance = appCopies;
+      ThreadStore.instance = appStore;
     });
 
     SharedPreferences.setMockInitialValues({});

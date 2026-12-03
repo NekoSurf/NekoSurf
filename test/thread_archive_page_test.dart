@@ -8,7 +8,7 @@ import 'package:flutter_chan/bookmarks/bookmarks_model.dart';
 import 'package:flutter_chan/chan/http_client.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/history_model.dart';
-import 'package:flutter_chan/history/thread_copies.dart';
+import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
@@ -57,17 +57,17 @@ void main() {
 
   setUp(() async {
     _archives.clear();
-    final ThreadCopies appCopies = ThreadCopies.instance;
+    final ThreadStore appStore = ThreadStore.instance;
     final OfflineThreads appOffline = OfflineThreads.instance;
     final Directory dir = files.createTempSync();
-    ThreadCopies.instance = ThreadCopies(
+    ThreadStore.instance = ThreadStore(
       () async => Directory('${dir.path}/copies'),
     );
     OfflineThreads.instance = OfflineThreads(
       () async => Directory('${dir.path}/offline'),
     );
     addTearDown(() {
-      ThreadCopies.instance = appCopies;
+      ThreadStore.instance = appStore;
       OfflineThreads.instance = appOffline;
     });
 

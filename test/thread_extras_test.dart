@@ -14,7 +14,7 @@ import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/post_text.dart';
 import 'package:flutter_chan/chan/thread_status.dart';
 import 'package:flutter_chan/history/history_model.dart';
-import 'package:flutter_chan/history/thread_copies.dart';
+import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/media/shared_media_viewer.dart';
@@ -764,10 +764,10 @@ void main() {
 
       setUp(() {
         dir = Directory.systemTemp.createTempSync('thread_page_copies');
-        final ThreadCopies before = ThreadCopies.instance;
-        ThreadCopies.instance = ThreadCopies(() async => dir);
+        final ThreadStore before = ThreadStore.instance;
+        ThreadStore.instance = ThreadStore(() async => dir);
         addTearDown(() {
-          ThreadCopies.instance = before;
+          ThreadStore.instance = before;
           dir.deleteSync(recursive: true);
         });
       });

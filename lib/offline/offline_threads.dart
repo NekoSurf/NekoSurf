@@ -5,14 +5,15 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_chan/chan/post.dart';
-import 'package:flutter_chan/history/thread_copies.dart';
+import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/saved/downloads.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// A thread saved for offline: its text, and its images and videos, each
-/// with its thumbnail, all in a folder of its own.
+/// A thread saved for offline: its images and videos, each with its
+/// thumbnail, in a folder of its own. Its text is in the [ThreadStore], kept
+/// for as long as it's saved.
 class OfflineThread {
   OfflineThread({
     required this.board,
@@ -115,8 +116,9 @@ class OfflineThreads extends ChangeNotifier {
 
   static const String _manifest = 'thread.json';
 
-  /// The thread's text, as [encodeThreadCopy] writes it.
-  static const String _text = 'posts.json';
+  /// Where versions before the [ThreadStore] kept the thread's text, as
+  /// [encodeThreadCopy] writes it.
+  static const String _oldText = 'posts.json';
 
   final Map<String, OfflineThread> _threads = <String, OfflineThread>{};
 
@@ -172,24 +174,6 @@ class OfflineThreads extends ChangeNotifier {
         (fileFor(post.fileUrl) == null || fileFor(post.thumbnailUrl) == null),
   );
 
-  /// The text of [board]'s [no] as it was last saved; null if there's none,
-  /// as for a thread saved before the text was kept with it.
-  Future<ThreadCopy?> text(String board, int no) async {
-    try {
-      final File file = File('${(await _folderOf(board, no)).path}/$_text');
-      if (!await file.exists()) {
-        return null;
-      }
-      return await compute(decodeThreadCopy, (
-        body: await file.readAsString(),
-        board: board,
-      ));
-    } catch (e) {
-      debugPrint('Could not read the text saved for offline: $e');
-      return null;
-    }
-  }
-
   Future<Directory> _folderOf(String board, int no) async =>
       Directory('${(await _root()).path}/${board}_$no');
 
@@ -199,8 +183,16 @@ class OfflineThreads extends ChangeNotifier {
   bool _loaded = false;
 
   /// Reads what was saved before, and carries on with saves cut short.
-  /// Meant for launch.
-  Future<void> load() async {
+  /// Meant for launch, and to try again if that failed.
+  Future<void> load() => _loading ??= _load().whenComplete(
+    () => _loading = null,
+  );
+  Future<void>? _loading;
+
+  Future<void> _load() async {
+    if (_loaded) {
+      return;
+    }
     try {
       await _read();
       _loaded = true;
@@ -216,7 +208,10 @@ class OfflineThreads extends ChangeNotifier {
   }
 
   Future<void> _resume(OfflineThread thread) async {
-    final ThreadCopy? saved = await text(thread.board, thread.no);
+    final ThreadCopy? saved = await ThreadStore.instance.read(
+      thread.board,
+      thread.no,
+    );
     if (saved != null && saved.posts.isNotEmpty) {
       await save(saved.posts, copiedAt: saved.savedAt, source: saved.source);
     }
@@ -255,11 +250,45 @@ class OfflineThreads extends ChangeNotifier {
             _saving.containsKey(thread.key)) {
           continue;
         }
+        await _moveOldText(entity, thread);
         _add(thread, entity);
       } catch (e) {
         // Kept as it is, files and all: maybe a later version can read it.
         debugPrint('Could not read ${manifest.path}: $e');
       }
+    }
+  }
+
+  /// Puts the text an older version kept in [thread]'s [folder] in the
+  /// [ThreadStore], unless it has a newer copy, and lets go of it.
+  Future<void> _moveOldText(Directory folder, OfflineThread thread) async {
+    final File old = File('${folder.path}/$_oldText');
+    try {
+      if (!await old.exists()) {
+        return;
+      }
+      final ThreadCopy text = await compute(decodeThreadCopy, (
+        body: await old.readAsString(),
+        board: thread.board,
+      ));
+      final ThreadCopy? kept = await ThreadStore.instance.read(
+        thread.board,
+        thread.no,
+      );
+      if (kept == null || kept.savedAt.isBefore(text.savedAt)) {
+        await ThreadStore.instance.keep(
+          thread.board,
+          thread.no,
+          text.posts,
+          savedAt: text.savedAt,
+          source: text.source,
+          saving: true,
+        );
+      }
+      await old.delete();
+    } catch (e) {
+      // Left for the next launch.
+      debugPrint('Could not move the text saved for offline: $e');
     }
   }
 
@@ -295,8 +324,8 @@ class OfflineThreads extends ChangeNotifier {
     }
   }
 
-  /// Saves the thread [posts] make up for offline: its text, and each image
-  /// and video with its thumbnail. Saved again, it adds what's new, tries
+  /// Saves the thread [posts] make up for offline: its text, in the
+  /// [ThreadStore], and each image and video with its thumbnail. Saved again, it adds what's new, tries
   /// what failed before and lets go of the files of posts no longer there.
   /// What's seen already is copied from the caches. [posts] loaded at
   /// [copiedAt], from the archive named [source], are kept as such.
@@ -330,19 +359,16 @@ class OfflineThreads extends ChangeNotifier {
     String? source,
   }) async {
     final String key = keyOf(op.board, op.no);
-    final DateTime savedAt = copiedAt ?? DateTime.now();
-    unawaited(
-      ThreadCopies.instance.keep(
-        op.board,
-        op.no,
-        posts,
-        savedAt: savedAt,
-        source: source,
-      ),
+    await ThreadStore.instance.keep(
+      op.board,
+      op.no,
+      posts,
+      savedAt: copiedAt ?? DateTime.now(),
+      source: source,
+      saving: true,
     );
     final Directory folder = await _folderOf(op.board, op.no);
     await folder.create(recursive: true);
-    await _writeText(folder, (posts: posts, savedAt: savedAt, source: source));
 
     final List<String> urls = <String>[
       for (final Post post in posts)
@@ -450,18 +476,6 @@ class OfflineThreads extends ChangeNotifier {
     ]);
     await _write(op, folder, files, failed: failed);
     return (saved: files.length, failed: failed);
-  }
-
-  Future<void> _writeText(Directory folder, ThreadCopy text) async {
-    try {
-      final String encoded = await compute(encodeThreadCopy, text);
-      final File file = File('${folder.path}/$_text');
-      final File partial = File('${file.path}.part');
-      await partial.writeAsString(encoded, flush: true);
-      await partial.rename(file.path);
-    } catch (e) {
-      debugPrint('Could not keep the text saved for offline: $e');
-    }
   }
 
   Future<void> _write(

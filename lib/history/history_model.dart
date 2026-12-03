@@ -232,9 +232,15 @@ class HistoryProvider with ChangeNotifier implements SyncTarget {
     await _saveThreads();
   }
 
+  /// Goes up each time the history is cleared, by hand or by turning it off,
+  /// rather than forgotten on leaving the app.
+  int get timesCleared => _timesCleared;
+  int _timesCleared = 0;
+
   Future<void> clear() async {
     _sync.removeAll(SyncKind.history, [for (final t in _threads) t.key]);
     _threads = [];
+    _timesCleared++;
     notifyListeners();
     await _prefs.remove(storageKey);
   }

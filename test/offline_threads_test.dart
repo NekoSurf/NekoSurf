@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/chan/http_client.dart';
 import 'package:flutter_chan/chan/post.dart';
-import 'package:flutter_chan/history/thread_copies.dart';
+import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
@@ -34,7 +34,7 @@ void main() {
 
   late Directory dir;
   late OfflineThreads offline;
-  late ThreadCopies before;
+  late ThreadStore before;
 
   setUp(() {
     asked.clear();
@@ -47,14 +47,14 @@ void main() {
           (MethodCall call) async => dir.path,
         );
     offline = OfflineThreads(() async => Directory('${dir.path}/offline'));
-    before = ThreadCopies.instance;
-    ThreadCopies.instance = ThreadCopies(
+    before = ThreadStore.instance;
+    ThreadStore.instance = ThreadStore(
       () async => Directory('${dir.path}/copies'),
     );
   });
 
   tearDown(() {
-    ThreadCopies.instance = before;
+    ThreadStore.instance = before;
     dir.deleteSync(recursive: true);
   });
 
@@ -89,7 +89,7 @@ void main() {
     expect(progress, contains(1.0));
     expect(offline.savingProgress('g', 1), isNull);
 
-    final ThreadCopy? copy = await ThreadCopies.instance.read('g', 1);
+    final ThreadCopy? copy = await ThreadStore.instance.read('g', 1);
     expect(copy!.posts.length, 3);
   });
 
@@ -148,9 +148,53 @@ void main() {
     expect(restarted.fileFor(image)!.existsSync(), isTrue);
     expect(old.existsSync(), isFalse);
     expect(fresh.existsSync(), isTrue);
-    // Its text is in its folder too.
-    final ThreadCopy? text = await restarted.text('g', 1);
+    // Its text is kept for it.
+    final ThreadCopy? text = await ThreadStore.instance.read('g', 1);
     expect(text!.posts.map((Post post) => post.no), [1, 2, 3]);
+    expect(File('${dir.path}/offline/g_1/posts.json').existsSync(), isFalse);
+  });
+
+  test('text an older version kept with the files moves over', () async {
+    await offline.save(thread);
+    // As an older version left it: newer text in the folder than kept.
+    File('${dir.path}/offline/g_1/posts.json').writeAsStringSync(
+      encodeThreadCopy((
+        posts: <Post>[
+          ...thread,
+          Post(board: 'g', no: 4, resto: 1),
+        ],
+        savedAt: DateTime.now().add(const Duration(minutes: 1)),
+        source: 'warosu',
+      )),
+    );
+
+    final OfflineThreads restarted = OfflineThreads(
+      () async => Directory('${dir.path}/offline'),
+    );
+    await restarted.load();
+
+    final ThreadCopy text = (await ThreadStore.instance.read('g', 1))!;
+    expect(text.posts.map((Post post) => post.no), [1, 2, 3, 4]);
+    expect(text.source, 'warosu');
+    expect(File('${dir.path}/offline/g_1/posts.json').existsSync(), isFalse);
+    expect(restarted.isSaved('g', 1), isTrue);
+  });
+
+  test('older text kept with the files gives way to the newer copy', () async {
+    await offline.save(thread);
+    File('${dir.path}/offline/g_1/posts.json').writeAsStringSync(
+      encodeThreadCopy((
+        posts: thread.take(1).toList(),
+        savedAt: DateTime(2026, 1, 1),
+        source: null,
+      )),
+    );
+
+    await OfflineThreads(() async => Directory('${dir.path}/offline')).load();
+
+    final ThreadCopy text = (await ThreadStore.instance.read('g', 1))!;
+    expect(text.posts.map((Post post) => post.no), [1, 2, 3]);
+    expect(File('${dir.path}/offline/g_1/posts.json').existsSync(), isFalse);
   });
 
   test('a saved thread it cannot read is kept, files and all', () async {
@@ -224,10 +268,9 @@ void main() {
   test('a copy saved keeps when it was loaded, and where from', () async {
     final DateTime loaded = DateTime(2026, 11, 1);
     await offline.save(thread, copiedAt: loaded, source: 'warosu');
-    final ThreadCopy copy = (await ThreadCopies.instance.read('g', 1))!;
+    final ThreadCopy copy = (await ThreadStore.instance.read('g', 1))!;
     expect(copy.savedAt, loaded);
     expect(copy.source, 'warosu');
-    expect((await offline.text('g', 1))!.source, 'warosu');
   });
 
   test('removing it deletes its files', () async {

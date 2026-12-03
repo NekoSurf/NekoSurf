@@ -6,15 +6,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/bookmarks/bookmark.dart';
 import 'package:flutter_chan/bookmarks/bookmark_button.dart';
-import 'package:flutter_chan/bookmarks/bookmarks_model.dart';
 import 'package:flutter_chan/chan/api.dart';
 import 'package:flutter_chan/chan/archives.dart';
 import 'package:flutter_chan/chan/load_errors.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/urls.dart' as urls;
 import 'package:flutter_chan/history/history_model.dart';
-import 'package:flutter_chan/history/thread_copies.dart';
 import 'package:flutter_chan/history/thread_memory.dart';
+import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
@@ -99,7 +98,7 @@ class _ThreadPageState extends State<ThreadPage>
   bool _isVisible = true;
 
   /// When the copy on show was kept, while the thread can't be loaded and its
-  /// last copy is shown in its place (see [ThreadCopies]).
+  /// last copy is shown in its place (see [ThreadStore]).
   DateTime? _copySavedAt;
 
   /// The archive the copy on show was read from, if it was (its name).
@@ -450,53 +449,29 @@ class _ThreadPageState extends State<ThreadPage>
     opReplyCount: thread.replyCounts[widget.thread] ?? 0,
   );
 
-  /// Keeps a copy of [posts] to show when the thread can't be loaded, if
-  /// it's bookmarked, saved for offline or history is on: what can be found
-  /// again later.
+  /// Keeps a copy of [posts] to show when the thread can't be loaded: every
+  /// thread opened keeps one for a week after it was last opened.
   void _keepCopy(List<Post> posts) {
     if (posts.isEmpty) {
       return;
     }
-    final bool bookmarked = Provider.of<BookmarksProvider>(
-      context,
-      listen: false,
-    ).isBookmarked(Bookmark.fromPost(posts.first));
-    final bool history = Provider.of<SettingsProvider>(
-      context,
-      listen: false,
-    ).trackHistory.value;
-    final bool offline = OfflineThreads.instance.isSaved(
+    unawaited(
+      ThreadStore.instance.keep(
+        widget.board,
+        widget.thread,
+        posts,
+        source: _archive?.name,
+      ),
+    );
+  }
+
+  /// The copy of the thread kept when it last loaded, if there's one.
+  Future<ThreadCopy?> _readCopy() async {
+    final ThreadCopy? copy = await ThreadStore.instance.read(
       widget.board,
       widget.thread,
     );
-    if (bookmarked || history || offline) {
-      unawaited(
-        ThreadCopies.instance.keep(
-          widget.board,
-          widget.thread,
-          posts,
-          source: _archive?.name,
-        ),
-      );
-    }
-  }
-
-  /// The newest copy of the thread: the one kept when it last loaded, or
-  /// what was saved for offline.
-  Future<ThreadCopy?> _readCopy() async {
-    final List<ThreadCopy?> copies = await Future.wait([
-      ThreadCopies.instance.read(widget.board, widget.thread),
-      OfflineThreads.instance.text(widget.board, widget.thread),
-    ]);
-    ThreadCopy? newest;
-    for (final ThreadCopy? copy in copies) {
-      if (copy != null &&
-          copy.posts.isNotEmpty &&
-          (newest == null || copy.savedAt.isAfter(newest.savedAt))) {
-        newest = copy;
-      }
-    }
-    return newest;
+    return copy == null || copy.posts.isEmpty ? null : copy;
   }
 
   void _showCopy(ThreadCopy copy, {required bool gone}) {
@@ -524,6 +499,8 @@ class _ThreadPageState extends State<ThreadPage>
   }
 
   Future<List<Post>> _load() async {
+    // Opened (again), so its copy is kept, for a while longer.
+    unawaited(ThreadStore.instance.touch(widget.board, widget.thread));
     // Saved for offline: shown at once, and brought up to date behind it,
     // rather than after waiting on a slow connection.
     if (OfflineThreads.instance.isSaved(widget.board, widget.thread)) {
