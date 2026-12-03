@@ -100,6 +100,7 @@ typedef _NextSave = ({
   DateTime? copiedAt,
   String? source,
   String? lastModified,
+  bool inBackground,
   Completer<OfflineSaveResult> done,
 });
 
@@ -144,6 +145,10 @@ class OfflineThreads extends ChangeNotifier {
   /// How far along each thread being saved is, from 0 to 1.
   final Map<String, double> _saving = <String, double>{};
 
+  /// Those of them being saved in the background, as an open thread's new
+  /// files are: how far along isn't shown.
+  final Set<String> _inBackground = <String>{};
+
   /// What to save once the save going on of each thread is done: it was
   /// asked to be saved again meanwhile, with these posts.
   final Map<String, _NextSave> _next = <String, _NextSave>{};
@@ -165,8 +170,12 @@ class OfflineThreads extends ChangeNotifier {
 
   bool isSaved(String board, int no) => _threads.containsKey(keyOf(board, no));
 
-  /// How far along saving [board]'s [no] is, from 0 to 1, while it's saved.
-  double? savingProgress(String board, int no) => _saving[keyOf(board, no)];
+  /// How far along saving [board]'s [no] is, from 0 to 1, while it's saved,
+  /// unless that's in the background.
+  double? savingProgress(String board, int no) {
+    final String key = keyOf(board, no);
+    return _inBackground.contains(key) ? null : _saving[key];
+  }
 
   /// The threads being saved now (`board/number`), listed or not yet.
   Iterable<String> get savingKeys => _saving.keys;
@@ -352,11 +361,16 @@ class OfflineThreads extends ChangeNotifier {
   /// or from 4chan as it was at [lastModified], are kept as such. Asked
   /// while it's being saved, it's saved again once that's done, with the
   /// posts asked last.
+  ///
+  /// [inBackground], as an open thread saves its new files, how far along
+  /// it is isn't shown, and the text, which the thread keeps itself as it
+  /// loads, isn't kept again.
   Future<OfflineSaveResult> save(
     List<Post> posts, {
     DateTime? copiedAt,
     String? source,
     String? lastModified,
+    bool inBackground = false,
   }) async {
     if (posts.isEmpty) {
       return (saved: 0, failed: 0);
@@ -364,18 +378,22 @@ class OfflineThreads extends ChangeNotifier {
     final Post op = posts.first;
     final String key = keyOf(op.board, op.no);
     if (_saving.containsKey(key)) {
-      final Completer<OfflineSaveResult> done =
-          _next[key]?.done ?? Completer<OfflineSaveResult>();
+      final _NextSave? waiting = _next[key];
       _next[key] = (
         posts: posts,
         copiedAt: copiedAt,
         source: source,
         lastModified: lastModified,
-        done: done,
+        // Asked for by the reader meanwhile, it shows.
+        inBackground: (waiting?.inBackground ?? true) && inBackground,
+        done: waiting?.done ?? Completer<OfflineSaveResult>(),
       );
-      return done.future;
+      return _next[key]!.done.future;
     }
     _saving[key] = 0;
+    if (inBackground) {
+      _inBackground.add(key);
+    }
     notifyListeners();
     try {
       return await _save(
@@ -384,9 +402,11 @@ class OfflineThreads extends ChangeNotifier {
         copiedAt: copiedAt,
         source: source,
         lastModified: lastModified,
+        keepText: !inBackground,
       );
     } finally {
       _saving.remove(key);
+      _inBackground.remove(key);
       final _NextSave? next = _next.remove(key);
       if (next != null) {
         // Marked as being saved again at once, so it doesn't look done.
@@ -396,6 +416,7 @@ class OfflineThreads extends ChangeNotifier {
             copiedAt: next.copiedAt,
             source: next.source,
             lastModified: next.lastModified,
+            inBackground: next.inBackground,
           ).then(next.done.complete, onError: next.done.completeError),
         );
       }
@@ -409,17 +430,20 @@ class OfflineThreads extends ChangeNotifier {
     DateTime? copiedAt,
     String? source,
     String? lastModified,
+    required bool keepText,
   }) async {
     final String key = keyOf(op.board, op.no);
-    await ThreadStore.instance.keep(
-      op.board,
-      op.no,
-      posts,
-      savedAt: copiedAt ?? DateTime.now(),
-      source: source,
-      lastModified: lastModified,
-      saving: true,
-    );
+    if (keepText) {
+      await ThreadStore.instance.keep(
+        op.board,
+        op.no,
+        posts,
+        savedAt: copiedAt ?? DateTime.now(),
+        source: source,
+        lastModified: lastModified,
+        saving: true,
+      );
+    }
     final Directory folder = await _folderOf(op.board, op.no);
     await folder.create(recursive: true);
 
@@ -477,7 +501,7 @@ class OfflineThreads extends ChangeNotifier {
     // How far along each file being downloaded is.
     final Map<String, double> partly = <String, double>{};
     void report() {
-      if (!_saving.containsKey(key)) {
+      if (!_saving.containsKey(key) || _inBackground.contains(key)) {
         return;
       }
       final double progress = urls.isEmpty

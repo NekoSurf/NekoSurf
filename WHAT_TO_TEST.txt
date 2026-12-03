@@ -20,6 +20,7 @@ WHAT'S FIXED
 • A thread that's archived or closed while you read it now says so under its title, even when no new replies came
 • Coming back to a thread from the fullscreen viewer, its gallery or another app checks for new replies right away if a check came due meanwhile, instead of up to a minute later
 • A thread saved for offline no longer misses the images and videos of replies that come in while it's being saved, and a save cut short as it starts carries on the next time you open the app
+• While you read a thread saved for offline, saving the images and videos of new replies no longer shows “Saving for offline” under its title each time
 • A new reply quoting an older post and a newer one stays with the newer one below the thread, instead of showing in full among what you'd read
 • Hidden posts, and replies only to them, no longer stay below the thread as unread, and a hidden post no longer shows above a new reply to it
 • Folding a post counts the replies folded away with it as read

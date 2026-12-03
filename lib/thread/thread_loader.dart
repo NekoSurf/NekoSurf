@@ -330,8 +330,9 @@ class ThreadLoader extends ChangeNotifier {
     _saveNewFiles(before, posts);
   }
 
-  /// A thread saved for offline saves the files it hasn't yet: of posts
-  /// that came since, or that failed before.
+  /// A thread saved for offline saves the files it hasn't yet, of posts
+  /// that came since or that failed before, in the background: its text is
+  /// kept already.
   void _saveNewFiles(List<Post> before, List<Post> posts) {
     final OfflineThreads offline = OfflineThreads.instance;
     if (before.isEmpty ||
@@ -344,6 +345,7 @@ class ThreadLoader extends ChangeNotifier {
         posts,
         source: _archive?.name,
         lastModified: _archive == null ? _lastModified : null,
+        inBackground: true,
       ),
     );
   }

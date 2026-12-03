@@ -280,6 +280,51 @@ void main() {
     expect(offline.savingProgress('g', 1), isNull);
   });
 
+  test('in the background, it shows no progress and leaves the text', () async {
+    await offline.save(thread);
+    final List<double?> progress = <double?>[];
+    offline.addListener(() => progress.add(offline.savingProgress('g', 1)));
+    final List<Post> more = <Post>[
+      ...thread,
+      Post(board: 'g', no: 4, resto: 1, tim: 400, ext: '.png'),
+    ];
+
+    expect(await offline.save(more, inBackground: true), (saved: 6, failed: 0));
+    expect(offline.fileFor('https://i.4cdn.org/g/400.png'), isNotNull);
+    expect(progress, isNotEmpty);
+    expect(progress, everyElement(isNull));
+    // The open thread keeps its text as it loads.
+    expect((await ThreadStore.instance.read('g', 1))!.posts.length, 3);
+  });
+
+  test('saved by the reader after one in the background, it shows', () async {
+    final Completer<void> hold = Completer<void>();
+    held = hold.future;
+    final List<double?> progress = <double?>[];
+    offline.addListener(() => progress.add(offline.savingProgress('g', 1)));
+    final Future<OfflineSaveResult> first = offline.save(
+      thread,
+      inBackground: true,
+    );
+    final Future<OfflineSaveResult> second = offline.save(thread);
+    final Future<OfflineSaveResult> third = offline.save(
+      thread,
+      inBackground: true,
+    );
+    expect(offline.savingProgress('g', 1), isNull);
+    hold.complete();
+
+    await first;
+    // Only the reader's: from where it starts, after the one in the
+    // background.
+    expect(progress.first, isNull);
+    expect(progress.skipWhile((p) => p == null).first, 0.0);
+    expect(await second, (saved: 4, failed: 0));
+    expect(await third, (saved: 4, failed: 0));
+    expect(progress, contains(1.0));
+    expect((await ThreadStore.instance.read('g', 1))!.posts.length, 3);
+  });
+
   test('files saved from 4chan are found from an archive', () async {
     await offline.save(thread);
     final Post archived = Post(
