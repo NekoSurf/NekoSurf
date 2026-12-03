@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B329/Runner.ipa",
+          "size": 32626821,
+          "version": "0.13.1",
+          "buildVersion": "329",
+          "date": "2026-12-03T17:11:46+00:00",
+          "localizedDescription": "Threads you open are kept for a week and open at once, with only unread replies waiting below them and deleted posts kept, marked Deleted; you can choose how big images are in threads, open threads beside Bookmarks on a phone on its side, and turn the phone without losing your place.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B327/Runner.ipa",
           "size": 32602606,
           "version": "0.13.1",
