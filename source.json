@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B330/Runner.ipa",
+          "size": 32624514,
+          "version": "0.13.1",
+          "buildVersion": "330",
+          "date": "2026-12-03T22:34:30+00:00",
+          "localizedDescription": "Threads open where you left them without jumping, new replies stay together below the thread until you've read them, and only threads saved for offline are kept on the phone.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B329/Runner.ipa",
           "size": 32626821,
           "version": "0.13.1",
