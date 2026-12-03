@@ -184,9 +184,8 @@ class OfflineThreads extends ChangeNotifier {
 
   /// Reads what was saved before, and carries on with saves cut short.
   /// Meant for launch, and to try again if that failed.
-  Future<void> load() => _loading ??= _load().whenComplete(
-    () => _loading = null,
-  );
+  Future<void> load() =>
+      _loading ??= _load().whenComplete(() => _loading = null);
   Future<void>? _loading;
 
   Future<void> _load() async {
@@ -213,7 +212,12 @@ class OfflineThreads extends ChangeNotifier {
       thread.no,
     );
     if (saved != null && saved.posts.isNotEmpty) {
-      await save(saved.posts, copiedAt: saved.savedAt, source: saved.source);
+      await save(
+        saved.posts,
+        copiedAt: saved.savedAt,
+        source: saved.source,
+        lastModified: saved.lastModified,
+      );
     }
   }
 
@@ -282,6 +286,7 @@ class OfflineThreads extends ChangeNotifier {
           text.posts,
           savedAt: text.savedAt,
           source: text.source,
+          lastModified: text.lastModified,
           saving: true,
         );
       }
@@ -328,11 +333,13 @@ class OfflineThreads extends ChangeNotifier {
   /// [ThreadStore], and each image and video with its thumbnail. Saved again, it adds what's new, tries
   /// what failed before and lets go of the files of posts no longer there.
   /// What's seen already is copied from the caches. [posts] loaded at
-  /// [copiedAt], from the archive named [source], are kept as such.
+  /// [copiedAt], from the archive named [source] or from 4chan as it was at
+  /// [lastModified], are kept as such.
   Future<OfflineSaveResult> save(
     List<Post> posts, {
     DateTime? copiedAt,
     String? source,
+    String? lastModified,
   }) async {
     if (posts.isEmpty) {
       return (saved: 0, failed: 0);
@@ -345,7 +352,13 @@ class OfflineThreads extends ChangeNotifier {
     _saving[key] = 0;
     notifyListeners();
     try {
-      return await _save(op, posts, copiedAt: copiedAt, source: source);
+      return await _save(
+        op,
+        posts,
+        copiedAt: copiedAt,
+        source: source,
+        lastModified: lastModified,
+      );
     } finally {
       _saving.remove(key);
       notifyListeners();
@@ -357,6 +370,7 @@ class OfflineThreads extends ChangeNotifier {
     List<Post> posts, {
     DateTime? copiedAt,
     String? source,
+    String? lastModified,
   }) async {
     final String key = keyOf(op.board, op.no);
     await ThreadStore.instance.keep(
@@ -365,6 +379,7 @@ class OfflineThreads extends ChangeNotifier {
       posts,
       savedAt: copiedAt ?? DateTime.now(),
       source: source,
+      lastModified: lastModified,
       saving: true,
     );
     final Directory folder = await _folderOf(op.board, op.no);

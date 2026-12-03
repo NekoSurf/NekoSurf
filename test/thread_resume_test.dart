@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,7 @@ import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
+import 'package:flutter_chan/thread/thread_rows_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -25,6 +27,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   // The posts 4chan has for the thread, as each visit finds it.
   final List<Map<String, Object>> served = <Map<String, Object>>[];
+
+  // While set, 4chan doesn't answer till it's done.
+  Completer<void>? held;
 
   void post(int no, {int? answers}) {
     final String quote = answers == null
@@ -52,10 +57,13 @@ void main() {
     // httpClient is made on first use, here, around this one.
     http.runWithClient(
       () => httpClient,
-      () => MockClient(
-        (http.Request request) async =>
-            http.Response(jsonEncode(<String, Object>{'posts': served}), 200),
-      ),
+      () => MockClient((http.Request request) async {
+        await held?.future;
+        return http.Response(
+          jsonEncode(<String, Object>{'posts': served}),
+          200,
+        );
+      }),
     );
   });
 
@@ -67,6 +75,7 @@ void main() {
 
   setUp(() async {
     served.clear();
+    held = null;
     final OfflineThreads appOffline = OfflineThreads.instance;
     final ThreadStore appStore = ThreadStore.instance;
     final Directory files = dir.createTempSync();
@@ -123,6 +132,10 @@ void main() {
 
   Future<void> open(WidgetTester tester) async {
     await tester.pumpWidget(app());
+    // Its copy is read from a file, and 4chan asked behind it.
+    for (int i = 0; i < 5 && find.text('Title').evaluate().isEmpty; i++) {
+      await settle(tester);
+    }
     await settle(tester);
     expect(find.text('Title'), findsWidgets);
   }
@@ -207,6 +220,69 @@ void main() {
 
     await open(tester);
     expect(place(), left);
+    await leave(tester);
+  });
+
+  testWidgets('where the reader went in the copy stays as 4chan answers', (
+    tester,
+  ) async {
+    for (int no = 1; no <= 20; no++) {
+      post(no, answers: no == 1 ? null : 1);
+    }
+    await open(tester);
+    await readToTheEnd(tester);
+    // Only in the header: the opening post is off screen.
+    expect(find.text('Title'), findsOneWidget);
+    await leave(tester);
+
+    // Opened from its copy, at the end, while 4chan takes its time.
+    for (int no = 21; no <= 25; no++) {
+      post(no, answers: 2);
+    }
+    held = Completer<void>();
+    await open(tester);
+    expect(find.text('Title'), findsOneWidget);
+
+    // Gone to the top, and 4chan answers on the way.
+    (tester.state(find.byType(ThreadPage)) as ThreadRowsList).scrollToRow(
+      0,
+      alignment: 0,
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    held!.complete();
+    for (int i = 0; i < 5 && watched.threadMemory(1)?.newestPost != 25; i++) {
+      await settle(tester);
+    }
+    expect(watched.threadMemory(1)?.newestPost, 25);
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Title'), findsNWidgets(2));
+    expect(place(), '1');
+    await leave(tester);
+  });
+
+  testWidgets('an older copy brings nothing read back as new', (tester) async {
+    // Kept when 20 posts were there; read to 30 since, as on another device.
+    await tester.runAsync(
+      () => ThreadStore.instance.keep('g', 1, <Post>[
+        Post(board: 'g', no: 1, sub: 'Title'),
+        for (int no = 2; no <= 20; no++) Post(board: 'g', no: no, resto: 1),
+      ]),
+    );
+    watched.noteThreadPosts(1, <int>[for (int no = 1; no <= 30; no++) no]);
+    watched.markThreadSeen(1);
+    for (int no = 1; no <= 35; no++) {
+      post(no, answers: no == 1 ? null : 1);
+    }
+
+    await open(tester);
+    for (int i = 0; i < 5 && watched.threadMemory(1)?.newestPost != 35; i++) {
+      await settle(tester);
+    }
+
+    expect(watched.threadMemory(1)?.newestPost, 35);
+    expect(watched.unseenPosts(1).where((int no) => no <= 30), isEmpty);
+    expect(watched.newPosts(1), everyElement(greaterThan(30)));
     await leave(tester);
   });
 }

@@ -89,6 +89,22 @@ void main() {
     expect(files(), {'g_1.json'});
   });
 
+  test('keeps when 4chan last changed it, and where it came from', () async {
+    await copies.keep(
+      'g',
+      1,
+      [Post(board: 'g', no: 1)],
+      source: 'warosu',
+      lastModified: 'Thu, 03 Dec 2026 10:00:00 GMT',
+    );
+    final ThreadCopy copy = (await copies.read('g', 1))!;
+    expect(copy.source, 'warosu');
+    expect(copy.lastModified, 'Thu, 03 Dec 2026 10:00:00 GMT');
+
+    await copies.keep('g', 1, [Post(board: 'g', no: 1)]);
+    expect((await copies.read('g', 1))!.lastModified, isNull);
+  });
+
   test('a copy that cannot be read is as good as none', () async {
     File('${dir.path}/g_1.json').writeAsStringSync('{"posts": [');
     expect(await copies.read('g', 1), isNull);

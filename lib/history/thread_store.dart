@@ -7,8 +7,15 @@ import 'package:flutter_chan/chan/post.dart';
 import 'package:path_provider/path_provider.dart';
 
 /// A thread as it was when it last loaded, and the archive it came from,
-/// if it was read from one (its [ThreadArchive.name]).
-typedef ThreadCopy = ({List<Post> posts, DateTime savedAt, String? source});
+/// if it was read from one (its [ThreadArchive.name]); [lastModified] is
+/// when 4chan last changed it then (its Last-Modified header), to ask only
+/// for what changed since.
+typedef ThreadCopy = ({
+  List<Post> posts,
+  DateTime savedAt,
+  String? source,
+  String? lastModified,
+});
 
 /// The text of each thread as it last loaded, one file each, so it can still
 /// be read without a connection, or once 4chan has deleted it. Images and
@@ -48,8 +55,8 @@ class ThreadStore {
 
   /// Keeps [posts] as [board]'s [thread], in place of the copy before: as
   /// they are now, or as they were at [savedAt] when that's when they were
-  /// loaded; from the archive named [source], if they came from one. Counts
-  /// as opening it ([touch]).
+  /// loaded; from the archive named [source], if they came from one, or
+  /// from 4chan as it was at [lastModified]. Counts as opening it ([touch]).
   ///
   /// Not if History's been cleared since it was opened, unless it's
   /// [saving] it for offline.
@@ -59,6 +66,7 @@ class ThreadStore {
     List<Post> posts, {
     DateTime? savedAt,
     String? source,
+    String? lastModified,
     bool saving = false,
   }) {
     final String name = _fileName(board, thread);
@@ -74,6 +82,7 @@ class ThreadStore {
         posts: posts,
         savedAt: savedAt ?? DateTime.now(),
         source: source,
+        lastModified: lastModified,
       ));
       // Whole or not at all: a copy cut short can't be read.
       final File partial = File('${file.path}.part');
@@ -212,6 +221,7 @@ class ThreadStore {
 String encodeThreadCopy(ThreadCopy copy) => json.encode(<String, dynamic>{
   'saved': copy.savedAt.millisecondsSinceEpoch,
   'source': ?copy.source,
+  'modified': ?copy.lastModified,
   'posts': <Map<String, dynamic>>[
     for (final Post post in copy.posts) post.toJson(),
   ],
@@ -228,5 +238,6 @@ ThreadCopy decodeThreadCopy(({String body, String board}) file) {
     ],
     savedAt: DateTime.fromMillisecondsSinceEpoch(decoded['saved'] as int),
     source: decoded['source'] as String?,
+    lastModified: decoded['modified'] as String?,
   );
 }

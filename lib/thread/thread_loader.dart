@@ -1,0 +1,357 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_chan/chan/api.dart';
+import 'package:flutter_chan/chan/archives.dart';
+import 'package:flutter_chan/chan/load_errors.dart';
+import 'package:flutter_chan/chan/post.dart';
+import 'package:flutter_chan/history/thread_store.dart';
+import 'package:flutter_chan/offline/offline_threads.dart';
+
+/// Hears of each lot of posts to show: [fresh] if they came from 4chan or an
+/// archive just now, rather than from the copy kept when it last loaded.
+typedef ThreadPostsListener =
+    void Function(List<Post> posts, {required bool fresh});
+
+/// How 4chan answered a check for what's changed.
+typedef ThreadUpdate = ({int status, List<Post>? posts, String? lastModified});
+
+/// Loads a thread and keeps it up to date while it's open: the copy kept when
+/// it last loaded first, if there is one, then the thread as 4chan has it,
+/// and then whatever changes, every so often while it's on screen. What
+/// loads is kept as the thread's copy ([ThreadStore]), and a thread saved for
+/// offline saves the files of new posts too.
+///
+/// What's read in a thread is only ever told from [onPosts]'s fresh posts:
+/// a copy can be older than what was read, here or on another device.
+class ThreadLoader extends ChangeNotifier {
+  ThreadLoader({
+    required this.board,
+    required this.thread,
+    required this.onPosts,
+    @visibleForTesting
+    Future<ThreadUpdate> Function(String lastModified)? fetch,
+    @visibleForTesting bool Function()? inForeground,
+  }) : _fetch = fetch,
+       _inForeground = inForeground;
+
+  final String board;
+  final int thread;
+  final ThreadPostsListener onPosts;
+  final Future<ThreadUpdate> Function(String lastModified)? _fetch;
+  final bool Function()? _inForeground;
+
+  // 4chan's API rules ask for at least 10s between requests for a thread;
+  // idle threads back off to a minute.
+  static const Duration minInterval = Duration(seconds: 15);
+  static const Duration maxInterval = Duration(seconds: 60);
+
+  /// The posts on show, oldest first; empty till something's loaded.
+  List<Post> get posts => _posts;
+  List<Post> _posts = const <Post>[];
+
+  /// When the copy on show was kept, while it's shown in place of the thread
+  /// as 4chan has it, which hasn't loaded (yet).
+  DateTime? get copySavedAt => _copySavedAt;
+  DateTime? _copySavedAt;
+
+  /// While the copy on show is there only till 4chan answers the first time.
+  bool get isCatchingUp => _catchingUp;
+  bool _catchingUp = false;
+
+  /// The archive the copy on show was read from, if it was (its name).
+  String? get copySource => _copySource;
+  String? _copySource;
+
+  /// The archive the deleted thread on show came from.
+  ThreadArchive? get archive => _archive;
+  ThreadArchive? _archive;
+
+  /// Where the posts on show came from, to keep with what's saved of them.
+  String? get source => _archive?.name ?? _copySource;
+
+  /// When 4chan last changed the posts on show, as its Last-Modified header
+  /// gave it; null if they came from an archive, or it isn't known.
+  String? get lastModified => _archive == null ? _lastModified : null;
+
+  /// 4chan no longer has it.
+  bool get isGone => _isGone;
+  bool _isGone = false;
+
+  /// Whether the thread can still change: not archived, closed or gone.
+  bool get isLive => !_stopped;
+
+  Timer? _timer;
+  Duration _interval = minInterval;
+  String? _lastModified;
+  bool _stopped = false;
+  bool _refreshing = false;
+  bool _disposed = false;
+
+  /// Whether it's on screen: covered by another page, it's not checked.
+  bool visible = true;
+
+  /// Shows the thread: the copy kept of it at once, if there is one, while
+  /// 4chan is asked behind it; otherwise as 4chan has it. Fails if it can't
+  /// show anything: [ThreadNotFound] if 4chan deleted it.
+  Future<List<Post>> open() async {
+    _timer?.cancel();
+    _archive = null;
+    _isGone = false;
+    _stopped = false;
+    _lastModified = null;
+    _catchingUp = false;
+    // Opened (again), so its copy is kept, for a while longer.
+    unawaited(ThreadStore.instance.touch(board, thread));
+    final ThreadCopy? copy = await ThreadStore.instance.read(board, thread);
+    if (_disposed) {
+      return const <Post>[];
+    }
+    if (copy != null && copy.posts.isNotEmpty) {
+      _copySavedAt = copy.savedAt;
+      _copySource = copy.source;
+      // 4chan is asked what's changed since, which an archived thread
+      // hasn't: it's asked once, to be sure.
+      _lastModified = copy.lastModified;
+      _stopped = !_isLiveIn(copy.posts);
+      _catchingUp = true;
+      _show(copy.posts, fresh: false);
+      unawaited(_updateBehindCopy());
+      return copy.posts;
+    }
+
+    final ThreadUpdate answer = await _ask();
+    if (_disposed) {
+      return const <Post>[];
+    }
+    final List<Post>? posts = answer.posts;
+    if (answer.status == 404) {
+      throw const ThreadNotFound();
+    }
+    if (answer.status != 200 || posts == null || posts.isEmpty) {
+      throw ApiException(answer.status, 'thread');
+    }
+    _lastModified = answer.lastModified;
+    _stopped = !_isLiveIn(posts);
+    _applyFresh(posts);
+    _schedule();
+    return posts;
+  }
+
+  Future<void> _updateBehindCopy() async {
+    await update();
+    if (_disposed) {
+      return;
+    }
+    _catchingUp = false;
+    notifyListeners();
+    _schedule();
+  }
+
+  Future<ThreadUpdate> _ask() {
+    final Future<ThreadUpdate> Function(String lastModified)? fetch = _fetch;
+    final String? since = _lastModified;
+    if (fetch != null) {
+      return fetch(since ?? '');
+    }
+    return fetchThreadUpdate(board, thread, lastModified: since);
+  }
+
+  /// Asks 4chan what's changed. Returns how many posts arrived; null if it
+  /// couldn't tell. Asked again while it's asking, it waits for that answer,
+  /// so an older one can't come last.
+  Future<int?> update() =>
+      _updating ??= _update().whenComplete(() => _updating = null);
+  Future<int?>? _updating;
+
+  Future<int?> _update() async {
+    if (_isGone || _archive != null) {
+      return 0;
+    }
+    // What's on show is the thread as 4chan had it then.
+    final String? since = _lastModified;
+    try {
+      final ThreadUpdate answer = await _ask();
+      if (_disposed) {
+        return null;
+      }
+
+      if (answer.status == 404) {
+        _isGone = true;
+        _stopped = true;
+        notifyListeners();
+        return 0;
+      }
+
+      final List<Post>? posts = answer.posts;
+      if (posts == null || posts.isEmpty) {
+        _backOff();
+        if (answer.status != 304) {
+          return null;
+        }
+        // The copy on show is the thread as it is now.
+        _lastModified = answer.lastModified ?? since;
+        if (_copySavedAt != null) {
+          _copySavedAt = null;
+          _copySource = null;
+          _show(_posts, fresh: true);
+          _saveNewFiles(_posts, _posts);
+        }
+        return 0;
+      }
+      // From before what's on show: a server that hadn't caught up yet.
+      if (_isBefore(answer.lastModified, since)) {
+        _backOff();
+        return 0;
+      }
+      _lastModified = answer.lastModified;
+      final Set<int> shown = <int>{for (final Post post in _posts) post.no};
+      final int added = posts.where((Post p) => !shown.contains(p.no)).length;
+      if (added == 0) {
+        _backOff();
+      } else {
+        _interval = minInterval;
+      }
+      _stopped = !_isLiveIn(posts);
+      // Whatever changed, even with nothing new: a post's text, a file
+      // deleted, or the thread archived or closed.
+      _applyFresh(posts);
+      return added;
+    } catch (_) {
+      _backOff();
+      return null;
+    }
+  }
+
+  /// Whether [lastModified] is before [than], both as 4chan's headers give
+  /// them; false if either isn't known.
+  static bool _isBefore(String? lastModified, String? than) {
+    if (lastModified == null || than == null) {
+      return false;
+    }
+    try {
+      return HttpDate.parse(lastModified).isBefore(HttpDate.parse(than));
+    } on FormatException {
+      return false;
+    } on HttpException {
+      return false;
+    }
+  }
+
+  /// Checks now, rather than at the next check; null if it couldn't tell.
+  /// Returns how many posts arrived.
+  Future<int?> refresh() async {
+    if (_refreshing || _posts.isEmpty) {
+      return 0;
+    }
+    _refreshing = true;
+    _timer?.cancel();
+    final int? added = await update();
+    _refreshing = false;
+    _schedule();
+    return added;
+  }
+
+  /// Shows the deleted thread as [archive] has it, with what's on show.
+  void showArchived(List<Post> archived, ThreadArchive archive) {
+    _timer?.cancel();
+    _stopped = true;
+    _isGone = true;
+    _archive = archive;
+    _applyFresh(mergeArchivedPosts(_posts, archived));
+  }
+
+  void _applyFresh(List<Post> posts) {
+    final List<Post> before = _posts;
+    _copySavedAt = null;
+    _copySource = null;
+    _show(posts, fresh: true);
+    unawaited(
+      ThreadStore.instance.keep(
+        board,
+        thread,
+        posts,
+        source: _archive?.name,
+        lastModified: _archive == null ? _lastModified : null,
+      ),
+    );
+    _saveNewFiles(before, posts);
+  }
+
+  /// A thread saved for offline saves the files of posts that came since.
+  void _saveNewFiles(List<Post> before, List<Post> posts) {
+    final OfflineThreads offline = OfflineThreads.instance;
+    if (before.isEmpty ||
+        !offline.isSaved(board, thread) ||
+        offline.savingProgress(board, thread) != null) {
+      return;
+    }
+    final Set<int> known = <int>{for (final Post post in before) post.no};
+    final List<Post> arrived = <Post>[
+      for (final Post post in posts)
+        if (!known.contains(post.no)) post,
+    ];
+    if (offline.lacksFilesOf(arrived)) {
+      unawaited(
+        offline.save(
+          posts,
+          source: _archive?.name,
+          lastModified: _archive == null ? _lastModified : null,
+        ),
+      );
+    }
+  }
+
+  void _show(List<Post> posts, {required bool fresh}) {
+    _posts = posts;
+    onPosts(posts, fresh: fresh);
+    notifyListeners();
+  }
+
+  /// Archived and closed threads can't get new posts.
+  static bool _isLiveIn(List<Post> posts) =>
+      posts.isNotEmpty &&
+      (posts.first.archived ?? 0) != 1 &&
+      (posts.first.closed ?? 0) != 1;
+
+  void _backOff() {
+    _interval = Duration(
+      seconds: min(_interval.inSeconds * 2, maxInterval.inSeconds),
+    );
+  }
+
+  /// How long till the next check.
+  @visibleForTesting
+  Duration get interval => _interval;
+
+  void _schedule() {
+    _timer?.cancel();
+    if (_stopped || _disposed) {
+      return;
+    }
+    _timer = Timer(_interval, _poll);
+  }
+
+  bool get _foreground =>
+      _inForeground?.call() ??
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  Future<void> _poll() async {
+    if (_disposed || _stopped) {
+      return;
+    }
+    if (visible && _foreground) {
+      await update();
+    }
+    _schedule();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    super.dispose();
+  }
+}

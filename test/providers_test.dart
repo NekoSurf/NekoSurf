@@ -272,6 +272,34 @@ void main() {
       expect(watched.newPosts(1), {5});
     });
 
+    test('fewer posts than before never bring read ones back', () async {
+      SharedPreferences.setMockInitialValues({});
+      final WatchedPostsProvider watched = await watchedProvider();
+
+      watched.noteThreadPosts(1, [for (int i = 1; i <= 30; i++) i]);
+      watched.markThreadSeen(1);
+      // An older list of the thread, as in a copy.
+      watched.noteThreadPosts(1, [for (int i = 1; i <= 20; i++) i]);
+      watched.noteThreadPosts(1, [for (int i = 1; i <= 35; i++) i]);
+
+      expect(watched.unseenPosts(1), {31, 32, 33, 34, 35});
+      expect(watched.newPosts(1), {31, 32, 33, 34, 35});
+    });
+
+    test('an answer behind the newest leaves newer posts unread', () async {
+      SharedPreferences.setMockInitialValues({});
+      final WatchedPostsProvider watched = await watchedProvider();
+
+      watched.noteThreadPosts(1, [1, 2, 3]);
+      watched.noteThreadPosts(1, [1, 2, 3, 4, 5]);
+      // From a server that hadn't caught up yet.
+      watched.noteThreadPosts(1, [1, 2, 3, 4]);
+      expect(watched.newPosts(1), {4, 5});
+
+      watched.noteThreadPosts(1, [1, 2, 3, 4, 5]);
+      expect(watched.newPosts(1), {4, 5});
+    });
+
     test('marking a thread read clears what was left unread', () async {
       SharedPreferences.setMockInitialValues({});
       final WatchedPostsProvider watched = await watchedProvider();

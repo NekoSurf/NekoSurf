@@ -165,6 +165,7 @@ void main() {
         ],
         savedAt: DateTime.now().add(const Duration(minutes: 1)),
         source: 'warosu',
+        lastModified: null,
       )),
     );
 
@@ -187,6 +188,7 @@ void main() {
         posts: thread.take(1).toList(),
         savedAt: DateTime(2026, 1, 1),
         source: null,
+        lastModified: null,
       )),
     );
 

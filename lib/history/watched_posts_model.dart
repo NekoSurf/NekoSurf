@@ -181,24 +181,32 @@ class WatchedPostsProvider
       ..changedAt = DateTime.now();
   }
 
-  /// Takes note of the [posts] in [thread], oldest first. The first time,
-  /// all but the opening post are unseen till they've been on screen, but
-  /// none is new; after that, those posted since are unseen and new.
+  /// Takes note of the [posts] in [thread], oldest first, as 4chan has them
+  /// now (not an older copy). The first time, all but the opening post are
+  /// unseen till they've been on screen, but none is new; after that, those
+  /// posted since the newest noted are unseen and new. What's noted only
+  /// goes forward: posts noted before, here or on another device, never
+  /// come back as new, and unseen ones newer than these, noted on another
+  /// device or from a later answer, stay unseen.
   void noteThreadPosts(int thread, List<int> posts) {
     if (posts.isEmpty) {
       return;
     }
     final ThreadMemory memory = _memoryOf(thread);
     final int? newest = memory.newestPost;
+    final int last = posts.reduce(max);
     if (newest == null) {
       memory.unseen.addAll(posts.skip(1));
-      memory.firstNewestPost = posts.reduce(max);
+      memory.firstNewestPost = last;
     } else {
       memory.unseen.addAll(posts.where((int post) => post > newest));
     }
-    // Deleted posts can't be seen any more.
-    memory.unseen.retainAll(posts);
-    memory.newestPost = posts.reduce(max);
+    // Gone from among them before they were shown, so never to be read.
+    final Set<int> listed = posts.toSet();
+    memory.unseen.removeWhere(
+      (int post) => post < last && !listed.contains(post),
+    );
+    memory.newestPost = max(newest ?? 0, last);
     memory.knownReplies = posts.length - 1;
     memory.lastRead = DateTime.now();
     _schedulePersist();

@@ -160,7 +160,11 @@ void main() {
     _archives.clear();
     await tester.pumpWidget(app(ThreadPage(post: Post(board: 'g', no: 100))));
     await waitUntil(tester, () => find.text('A reply').evaluate().isNotEmpty);
-    expect(find.text('Deleted · from b4k'), findsOneWidget);
+    // Once 4chan has answered that it's still gone.
+    await waitUntil(
+      tester,
+      () => find.text('Deleted · from b4k').evaluate().isNotEmpty,
+    );
     await finish(tester);
   });
 

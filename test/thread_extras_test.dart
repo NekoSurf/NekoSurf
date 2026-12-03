@@ -227,6 +227,17 @@ void main() {
       settings = SettingsProvider(prefs);
       watched = WatchedPostsProvider(prefs);
       addTearDown(watched.dispose);
+      // Each thread opens from its copy, if one's kept: none of one test's
+      // are left for the next.
+      final Directory copies = Directory.systemTemp.createTempSync(
+        'thread_extras_copies',
+      );
+      final ThreadStore appStore = ThreadStore.instance;
+      ThreadStore.instance = ThreadStore(() async => copies);
+      addTearDown(() {
+        ThreadStore.instance = appStore;
+        copies.deleteSync(recursive: true);
+      });
     });
 
     Widget app(Widget home) => MultiProvider(
@@ -830,7 +841,8 @@ void main() {
           ),
         );
         await waitFor(tester, find.text('A reply'));
-        expect(find.text('Deleted · copy from just now'), findsOneWidget);
+        // Once 4chan has answered that it's gone.
+        await waitFor(tester, find.text('Deleted · copy from just now'));
         await finish(tester);
       });
 

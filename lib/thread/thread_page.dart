@@ -3,17 +3,16 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/bookmarks/bookmark.dart';
 import 'package:flutter_chan/bookmarks/bookmark_button.dart';
-import 'package:flutter_chan/chan/api.dart';
 import 'package:flutter_chan/chan/archives.dart';
 import 'package:flutter_chan/chan/load_errors.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/urls.dart' as urls;
 import 'package:flutter_chan/history/history_model.dart';
 import 'package:flutter_chan/history/thread_memory.dart';
-import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
@@ -21,6 +20,7 @@ import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/resume_place.dart';
 import 'package:flutter_chan/thread/thread_gallery_page.dart';
+import 'package:flutter_chan/thread/thread_loader.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_rows.dart';
 import 'package:flutter_chan/thread/thread_rows_list.dart';
@@ -80,32 +80,25 @@ class _ThreadPageState extends State<ThreadPage>
   bool _isListShown = false;
   bool _recordedHistory = false;
 
+  /// The copy kept when it last loaded is on show, till 4chan answers.
+  bool _showingCopy = false;
+
+  /// The reader has scrolled since it opened, or moved it with a tap.
+  bool _readerMoved = false;
+
   /// Told when the thread's left, as context can't be used in dispose.
   late final WatchedPostsProvider _watched;
   Timer? _preloadDebounce;
   final Set<int> _preloadedThumbnailIds = <int>{};
 
-  // Live updates. 4chan's API rules ask for at least 10s between requests
-  // for a thread; idle threads back off to a minute.
-  static const Duration _liveMinInterval = Duration(seconds: 15);
-  static const Duration _liveMaxInterval = Duration(seconds: 60);
-  Timer? _liveTimer;
-  Duration _liveInterval = _liveMinInterval;
-  String? _lastModified;
-  bool _liveStopped = false;
-  bool _isGone = false;
-  bool _isRefreshing = false;
-  bool _isVisible = true;
+  /// Loads the thread, and keeps it up to date while it's open.
+  late final ThreadLoader _loader = ThreadLoader(
+    board: widget.board,
+    thread: widget.thread,
+    onPosts: _onPosts,
+  )..addListener(_loaderChanged);
 
-  /// When the copy on show was kept, while the thread can't be loaded and its
-  /// last copy is shown in its place (see [ThreadStore]).
-  DateTime? _copySavedAt;
-
-  /// The archive the copy on show was read from, if it was (its name).
-  String? _copySource;
-
-  /// The archive the deleted thread on show came from (see [_lookInArchives]).
-  ThreadArchive? _archive;
+  bool get _isGone => _loader.isGone;
   bool _lookingInArchives = false;
 
   /// The archives asked so far, which don't have it or showed it (hosts).
@@ -146,7 +139,8 @@ class _ThreadPageState extends State<ThreadPage>
   /// archive not asked yet keeps its board.
   bool get _canLookInArchives => _archivesToAsk.isNotEmpty;
 
-  String get _lookInArchivesTitle => _archive == null && _copySource == null
+  String get _lookInArchivesTitle =>
+      _loader.archive == null && _loader.copySource == null
       ? 'Look in archives'
       : 'Look in other archives';
 
@@ -173,7 +167,7 @@ class _ThreadPageState extends State<ThreadPage>
       ),
     );
     final List<ThreadArchive> asking = _archivesToAsk;
-    final bool others = _archive != null || _copySource != null;
+    final bool others = _loader.archive != null || _loader.copySource != null;
     // Archives behind a check that couldn't be read, as when it's cancelled.
     final List<String> unchecked = <String>[];
     String? failed;
@@ -208,20 +202,13 @@ class _ThreadPageState extends State<ThreadPage>
       } else {
         _askedArchives.add(found.archive.host);
         final bool wasShown = thread.posts.isNotEmpty;
-        _liveTimer?.cancel();
-        _liveStopped = true;
-        final List<Post> posts = mergeArchivedPosts(thread.posts, found.posts);
-        setState(() {
-          _archive = found.archive;
-          _copySource = null;
-          _setPosts(posts);
-          _isGone = true;
-          // From the error page; a list already on show stays as it is.
-          if (!wasShown) {
-            _loaded = Future<List<Post>>.value(posts);
-          }
-        });
-        _recordHistory(posts.first);
+        _loader.showArchived(found.posts, found.archive);
+        // From the error page; a list already on show stays as it is.
+        if (!wasShown) {
+          setState(() {
+            _loaded = Future<List<Post>>.value(_loader.posts);
+          });
+        }
       }
     } on ArchivesUnreachable {
       failed = unchecked.isNotEmpty && unchecked.length == asking.length
@@ -279,9 +266,6 @@ class _ThreadPageState extends State<ThreadPage>
     }
   }
 
-  /// Where the posts on show came from, to keep with what's saved of them.
-  String? get _source => _archive?.name ?? _copySource;
-
   Future<void> _saveOffline() async {
     if (thread.posts.isEmpty) {
       return;
@@ -289,8 +273,9 @@ class _ThreadPageState extends State<ThreadPage>
     final OfflineSaveResult result = await OfflineThreads.instance.save(
       thread.posts,
       // A copy on show stays dated when it was loaded.
-      copiedAt: _copySavedAt,
-      source: _source,
+      copiedAt: _loader.copySavedAt,
+      source: _loader.source,
+      lastModified: _loader.lastModified,
     );
     if (!mounted) {
       return;
@@ -373,7 +358,9 @@ class _ThreadPageState extends State<ThreadPage>
     itemPositionsListener.itemPositions.removeListener(_rememberPlace);
     _preloadDebounce?.cancel();
     _preloadDebounce = null;
-    _liveTimer?.cancel();
+    _loader
+      ..removeListener(_loaderChanged)
+      ..dispose();
     _archiveBrowser?.dispose();
     super.dispose();
   }
@@ -382,7 +369,7 @@ class _ThreadPageState extends State<ThreadPage>
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Covered by the media viewer or gallery: no need to poll meanwhile.
-    _isVisible = TickerMode.valuesOf(context).enabled;
+    _loader.visible = TickerMode.valuesOf(context).enabled;
   }
 
   void _settleList() {
@@ -397,6 +384,9 @@ class _ThreadPageState extends State<ThreadPage>
   void onAutoScrollEnded() => _rememberPlace();
 
   @override
+  void onReaderMoved() => _readerMoved = true;
+
+  @override
   void onFoldsChanged() {
     Provider.of<WatchedPostsProvider>(context, listen: false).rememberFolds(
       widget.thread,
@@ -405,12 +395,50 @@ class _ThreadPageState extends State<ThreadPage>
     );
   }
 
-  void _setPosts(List<Post> posts, {bool fromCopy = false}) {
-    if (!fromCopy) {
-      _copySavedAt = null;
-      _copySource = null;
-      _keepCopy(posts);
+  /// Lists [posts]: the copy kept when it last loaded, or, if [fresh], the
+  /// thread as 4chan or an archive has it now.
+  void _onPosts(List<Post> posts, {required bool fresh}) {
+    if (!mounted) {
+      return;
     }
+    // 4chan answered before the reader went anywhere in the copy: it opens
+    // as it would have with the thread as it is now, at what's new in it.
+    final bool reopen = fresh && _showingCopy && !_readerMoved;
+    _showingCopy = !fresh;
+    if (reopen) {
+      _treePosts = null;
+    }
+    setState(() => _setPosts(posts, fresh: fresh));
+    if (reopen && _didRestorePlace) {
+      isListSettled = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _restorePlace();
+        }
+      });
+    }
+    if (posts.isNotEmpty) {
+      _recordHistory(posts.first);
+    }
+    if (!fresh) {
+      // Its archive has been asked: the others are left to try.
+      for (final ThreadArchive archive in threadArchives) {
+        if (archive.name == _loader.copySource) {
+          _askedArchives.add(archive.host);
+        }
+      }
+    }
+    _schedulePreloadRefresh();
+  }
+
+  /// Gone from 4chan, archived or closed: the header says so.
+  void _loaderChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _setPosts(List<Post> posts, {required bool fresh}) {
     final int? known = thread.posts.isEmpty
         ? null
         : thread.posts.map((Post post) => post.no).reduce(max);
@@ -436,7 +464,11 @@ class _ThreadPageState extends State<ThreadPage>
       // What came while it's open goes below what's listed so far.
       _batches = watched.sealBatch(widget.thread, known);
     }
-    watched.noteThreadPosts(widget.thread, numbers);
+    // A copy can be older than what's been read, here or on another device:
+    // only the thread as it is now says what's new.
+    if (fresh) {
+      watched.noteThreadPosts(widget.thread, numbers);
+    }
     rebuildRows();
   }
 
@@ -449,189 +481,21 @@ class _ThreadPageState extends State<ThreadPage>
     opReplyCount: thread.replyCounts[widget.thread] ?? 0,
   );
 
-  /// Keeps a copy of [posts] to show when the thread can't be loaded: every
-  /// thread opened keeps one for a week after it was last opened.
-  void _keepCopy(List<Post> posts) {
-    if (posts.isEmpty) {
-      return;
-    }
-    unawaited(
-      ThreadStore.instance.keep(
-        widget.board,
-        widget.thread,
-        posts,
-        source: _archive?.name,
-      ),
-    );
-  }
-
-  /// The copy of the thread kept when it last loaded, if there's one.
-  Future<ThreadCopy?> _readCopy() async {
-    final ThreadCopy? copy = await ThreadStore.instance.read(
-      widget.board,
-      widget.thread,
-    );
-    return copy == null || copy.posts.isEmpty ? null : copy;
-  }
-
-  void _showCopy(ThreadCopy copy, {required bool gone}) {
-    setState(() {
-      _setPosts(copy.posts, fromCopy: true);
-      _copySavedAt = copy.savedAt;
-      _copySource = copy.source;
-      _isGone = gone;
-      // Its archive has been asked: the others are left to try.
-      for (final ThreadArchive archive in threadArchives) {
-        if (archive.name == copy.source) {
-          _askedArchives.add(archive.host);
-        }
-      }
-    });
-    _recordHistory(copy.posts.first);
-  }
-
   void loadThread() {
     setState(() {
-      _archive = null;
       _askedArchives.clear();
-      _loaded = _load();
+      _loaded = _loader.open();
     });
-  }
-
-  Future<List<Post>> _load() async {
-    // Opened (again), so its copy is kept, for a while longer.
-    unawaited(ThreadStore.instance.touch(widget.board, widget.thread));
-    // Saved for offline: shown at once, and brought up to date behind it,
-    // rather than after waiting on a slow connection.
-    if (OfflineThreads.instance.isSaved(widget.board, widget.thread)) {
-      final ThreadCopy? copy = await _readCopy();
-      if (copy != null && mounted) {
-        _showCopy(copy, gone: false);
-        unawaited(_updateBehindCopy());
-        return copy.posts;
-      }
-    }
-    final List<Post> posts;
-    try {
-      posts = await fetchThread(widget.board, widget.thread);
-    } catch (error) {
-      final ThreadCopy? copy = await _readCopy();
-      if (copy == null || !mounted) {
-        rethrow;
-      }
-      final bool gone = error is ThreadNotFound;
-      _showCopy(copy, gone: gone);
-      // Offline, it's loaded once the connection is back.
-      _liveStopped = gone;
-      if (!gone) {
-        _scheduleLiveUpdate();
-      }
-      return copy.posts;
-    }
-    if (!mounted) {
-      return posts;
-    }
-    // The header, outside the FutureBuilder, says if it's archived.
-    setState(() => _setPosts(posts));
-    if (posts.isNotEmpty) {
-      _recordHistory(posts.first);
-    }
-    if (_isLive(posts)) {
-      _scheduleLiveUpdate();
-    }
-    return posts;
-  }
-
-  /// Swaps the saved copy on show for the thread as it is now, once 4chan
-  /// answers; offline, it keeps trying, like a live thread.
-  Future<void> _updateBehindCopy() async {
-    await _update();
-    if (mounted && !_isGone) {
-      _scheduleLiveUpdate();
-    }
-  }
-
-  /// Archived and closed threads can't get new posts.
-  bool _isLive(List<Post> posts) =>
-      posts.isNotEmpty &&
-      (posts.first.archived ?? 0) != 1 &&
-      (posts.first.closed ?? 0) != 1;
-
-  void _scheduleLiveUpdate() {
-    _liveTimer?.cancel();
-    if (_liveStopped || !mounted) {
-      return;
-    }
-    _liveTimer = Timer(_liveInterval, _pollThread);
-  }
-
-  void _backOff() {
-    _liveInterval = Duration(
-      seconds: min(_liveInterval.inSeconds * 2, _liveMaxInterval.inSeconds),
-    );
-  }
-
-  Future<void> _pollThread() async {
-    if (!mounted || _liveStopped) {
-      return;
-    }
-    final bool foreground =
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    if (!_isVisible || !foreground) {
-      _scheduleLiveUpdate();
-      return;
-    }
-
-    await _update();
-    _scheduleLiveUpdate();
-  }
-
-  /// Asks 4chan what's changed. Returns how many posts arrived; null if it
-  /// couldn't tell.
-  Future<int?> _update() async {
-    try {
-      final update = await fetchThreadUpdate(
-        widget.board,
-        widget.thread,
-        lastModified: _lastModified,
-      );
-      if (!mounted) {
-        return null;
-      }
-      _lastModified = update.lastModified;
-
-      if (update.status == 404) {
-        setState(() => _isGone = true);
-        _liveStopped = true;
-        return 0;
-      }
-
-      final List<Post>? posts = update.posts;
-      if (posts == null || posts.isEmpty) {
-        _backOff();
-        return update.status == 304 ? 0 : null;
-      }
-      final int added = _applyUpdate(posts);
-      _liveStopped = !_isLive(posts);
-      return added;
-    } catch (_) {
-      _backOff();
-      return null;
-    }
   }
 
   Future<void> _refresh() async {
-    if (_isRefreshing || thread.posts.isEmpty) {
+    if (thread.posts.isEmpty) {
       return;
     }
-    _isRefreshing = true;
-    _liveTimer?.cancel();
-    final int? added = await _update();
-    _isRefreshing = false;
+    final int? added = await _loader.refresh();
     if (!mounted) {
       return;
     }
-    _scheduleLiveUpdate();
     showToast(
       context,
       added == null
@@ -659,13 +523,15 @@ class _ThreadPageState extends State<ThreadPage>
 
   /// What's become of the thread, if it isn't live any more.
   String? get _threadStatus {
-    final ThreadArchive? archive = _archive;
+    final ThreadArchive? archive = _loader.archive;
     if (archive != null) {
       return 'Deleted · from ${archive.name}';
     }
-    final DateTime? copySavedAt = _copySavedAt;
-    if (copySavedAt != null) {
-      final String? source = _copySource;
+    final DateTime? copySavedAt = _loader.copySavedAt;
+    // Asking 4chan behind it, which mostly answers at once: it's only worth
+    // a word once it hasn't.
+    if (copySavedAt != null && !_loader.isCatchingUp) {
+      final String? source = _loader.copySource;
       if (source != null) {
         return _isGone
             ? 'Deleted · from $source'
@@ -705,40 +571,6 @@ class _ThreadPageState extends State<ThreadPage>
       return '${ago.inHours} h ago';
     }
     return ago.inDays == 1 ? '1 day ago' : '${ago.inDays} days ago';
-  }
-
-  /// Swaps in the refreshed posts. New ones are appended below, so the list
-  /// doesn't move.
-  int _applyUpdate(List<Post> posts) {
-    final List<Post> arrived = <Post>[
-      for (final Post post in posts)
-        if (!thread.places.containsKey(post.no)) post,
-    ];
-    final int added = arrived.length;
-    // Saved for offline: the new posts' files are saved too.
-    if (_offline.saved &&
-        _offline.saving == null &&
-        OfflineThreads.instance.lacksFilesOf(arrived)) {
-      unawaited(OfflineThreads.instance.save(posts));
-    }
-
-    if (added == 0) {
-      _backOff();
-    } else {
-      _liveInterval = _liveMinInterval;
-    }
-    // The copy that was shown is swapped for the thread as it is now.
-    if (added == 0 &&
-        posts.length == thread.posts.length &&
-        _copySavedAt == null) {
-      return 0;
-    }
-
-    setState(() {
-      _setPosts(posts);
-    });
-    _schedulePreloadRefresh();
-    return added;
   }
 
   ({Set<int> ids, List<Post> posts}) _collectPreloadWindow() {
@@ -1036,8 +868,16 @@ class _ThreadPageState extends State<ThreadPage>
                           ignoring: !_isListShown,
                           child: Opacity(
                             opacity: _isListShown ? 1 : 0,
-                            child: buildRowList(
-                              preloadVideos: _preloadVideoPostIds,
+                            child: NotificationListener<UserScrollNotification>(
+                              onNotification: (UserScrollNotification n) {
+                                if (n.direction != ScrollDirection.idle) {
+                                  _readerMoved = true;
+                                }
+                                return false;
+                              },
+                              child: buildRowList(
+                                preloadVideos: _preloadVideoPostIds,
+                              ),
                             ),
                           ),
                         ),
