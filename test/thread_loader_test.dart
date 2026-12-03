@@ -16,7 +16,6 @@ class _MemoryStore extends ThreadStore {
   _MemoryStore() : super(() async => Directory.systemTemp);
 
   final Map<String, ThreadCopy> copies = <String, ThreadCopy>{};
-  final List<String> touched = <String>[];
 
   @override
   Future<void> keep(
@@ -26,7 +25,6 @@ class _MemoryStore extends ThreadStore {
     DateTime? savedAt,
     String? source,
     String? lastModified,
-    bool saving = false,
   }) async {
     copies['${board}_$thread'] = (
       posts: posts,
@@ -39,10 +37,26 @@ class _MemoryStore extends ThreadStore {
   @override
   Future<ThreadCopy?> read(String board, int thread) async =>
       copies['${board}_$thread'];
+}
+
+/// Threads saved for offline, by whether the one asked about is, with all
+/// their files.
+class _Saved extends OfflineThreads {
+  _Saved() : super(() async => Directory.systemTemp);
+
+  bool saved = false;
+
+  /// Whether it's known which threads are saved.
+  bool loaded = true;
 
   @override
-  Future<void> touch(String board, int thread) async =>
-      touched.add('${board}_$thread');
+  bool isSaved(String board, int no) => saved;
+
+  @override
+  bool get isLoaded => loaded;
+
+  @override
+  bool lacksFilesOf(List<Post> posts) => false;
 }
 
 /// 4chan's Last-Modified header for [minute] past ten.
@@ -58,16 +72,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late _MemoryStore store;
+  late _Saved offline;
   late ThreadStore appStore;
   late OfflineThreads appOffline;
+
+  /// [posts] saved for offline, and what 4chan said of them then.
+  void save(List<Post> posts, {String? lastModified}) {
+    offline.saved = true;
+    store.copies['g_1'] = (
+      posts: posts,
+      savedAt: DateTime(2026, 12),
+      source: null,
+      lastModified: lastModified,
+    );
+  }
 
   setUp(() {
     appStore = ThreadStore.instance;
     appOffline = OfflineThreads.instance;
     store = _MemoryStore();
     ThreadStore.instance = store;
-    // Nothing's saved for offline.
-    OfflineThreads.instance = OfflineThreads(() async => Directory.systemTemp);
+    // Nothing's saved for offline, till a test says so.
+    offline = _Saved();
+    OfflineThreads.instance = offline;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('plugins.flutter.io/path_provider'),
@@ -96,35 +123,36 @@ void main() {
     inForeground: inForeground ?? () => true,
   );
 
-  test('a kept copy shows at once, then the thread as it is now', () {
+  test('a saved thread waits for 4chan too, shown once, with what 4chan '
+      'deleted since', () {
     fakeAsync((FakeAsync async) {
-      store.copies['g_1'] = (
-        posts: _posts(20),
-        savedAt: DateTime(2026, 12),
-        source: null,
-        lastModified: null,
-      );
+      save(_posts(20));
       final Completer<ThreadUpdate> answer = Completer<ThreadUpdate>();
       final ThreadLoader thread = loader((_) => answer.future);
 
       thread.open();
       async.flushMicrotasks();
-      expect(heard, [(newest: 20, fresh: false)]);
-      expect(thread.copySavedAt, DateTime(2026, 12));
-      expect(thread.isCatchingUp, isTrue);
-      expect(store.touched, ['g_1']);
+      expect(heard, isEmpty);
 
-      answer.complete((status: 200, posts: _posts(35), lastModified: 'a'));
+      answer.complete((
+        status: 200,
+        posts: <Post>[
+          for (final Post post in _posts(35))
+            if (post.no != 5) post,
+        ],
+        lastModified: 'a',
+      ));
       async.flushMicrotasks();
-      expect(heard.last, (newest: 35, fresh: true));
+      expect(heard, [(newest: 35, fresh: true)]);
+      expect(thread.posts.length, 35);
+      expect(thread.posts[4].deleted, isTrue);
       expect(thread.copySavedAt, isNull);
-      expect(thread.isCatchingUp, isFalse);
       expect(store.copies['g_1']!.posts.last.no, 35);
       thread.dispose();
     });
   });
 
-  test('without a copy, it waits for 4chan', () async {
+  test('it waits for 4chan', () async {
     final ThreadLoader thread = loader(
       (_) => (status: 200, posts: _posts(3), lastModified: 'a'),
     );
@@ -134,7 +162,69 @@ void main() {
     thread.dispose();
   });
 
-  test('without a copy, a deleted thread is an error', () async {
+  test(
+    'a thread not saved for offline keeps no copy, and shows none',
+    () async {
+      final ThreadLoader thread = loader(
+        (_) => (status: 200, posts: _posts(3), lastModified: 'a'),
+      );
+      await thread.open();
+      await pumpEventQueue();
+      expect(store.copies, isEmpty);
+      thread.dispose();
+
+      // One an older version kept.
+      store.copies['g_1'] = (
+        posts: _posts(5),
+        savedAt: DateTime(2026, 12),
+        source: null,
+        lastModified: null,
+      );
+      final ThreadLoader offline = loader(
+        (_) => throw const SocketException('offline'),
+      );
+      await expectLater(offline.open(), throwsA(isA<SocketException>()));
+      expect(heard, [(newest: 3, fresh: true)]);
+      offline.dispose();
+    },
+  );
+
+  test('till it is known which threads are saved, one with its text kept '
+      'may be one: it shows it offline, and keeps it up to date', () async {
+    offline.loaded = false;
+    store.copies['g_1'] = (
+      posts: _posts(5),
+      savedAt: DateTime(2026, 12),
+      source: null,
+      lastModified: null,
+    );
+    final ThreadLoader away = loader(
+      (_) => throw const SocketException('offline'),
+    );
+    await away.open();
+    expect(heard, [(newest: 5, fresh: false)]);
+    away.dispose();
+
+    final ThreadLoader back = loader(
+      (_) => (status: 200, posts: _posts(7), lastModified: 'a'),
+    );
+    await back.open();
+    await pumpEventQueue();
+    expect(store.copies['g_1']!.posts.last.no, 7);
+    back.dispose();
+
+    // One without: none is kept.
+    store.copies.clear();
+    final ThreadLoader other = loader(
+      (_) => (status: 200, posts: _posts(3), lastModified: 'a'),
+    );
+    await other.open();
+    await pumpEventQueue();
+    expect(store.copies, isEmpty);
+    other.dispose();
+  });
+
+  test('a deleted thread is an error', () async {
     final ThreadLoader thread = loader(
       (_) => (status: 404, posts: null, lastModified: null),
     );
@@ -142,14 +232,9 @@ void main() {
     thread.dispose();
   });
 
-  test('offline, the copy stays and it tries again', () {
+  test('offline, a saved thread shows what was saved, and tries again', () {
     fakeAsync((FakeAsync async) {
-      store.copies['g_1'] = (
-        posts: _posts(5),
-        savedAt: DateTime(2026, 12),
-        source: null,
-        lastModified: null,
-      );
+      save(_posts(5));
       int asked = 0;
       final ThreadLoader thread = loader((_) {
         asked++;
@@ -158,8 +243,7 @@ void main() {
       thread.open();
       async.flushMicrotasks();
       expect(asked, 1);
-      expect(thread.isCatchingUp, isFalse);
-      // Still the copy, which the header now speaks of.
+      // What was saved, which the header speaks of.
       expect(thread.copySavedAt, isNotNull);
       expect(heard, [(newest: 5, fresh: false)]);
 
@@ -202,14 +286,9 @@ void main() {
     });
   });
 
-  test('deleted from 4chan, what was shown stays', () {
+  test('deleted from 4chan, a saved thread shows what was saved', () {
     fakeAsync((FakeAsync async) {
-      store.copies['g_1'] = (
-        posts: _posts(5),
-        savedAt: DateTime(2026, 12),
-        source: null,
-        lastModified: null,
-      );
+      save(_posts(5));
       final ThreadLoader thread = loader(
         (_) => (status: 404, posts: null, lastModified: null),
       );
@@ -252,14 +331,10 @@ void main() {
       int asked = 0;
       final ThreadLoader thread = loader((_) {
         asked++;
-        return (status: 304, posts: null, lastModified: 'a');
+        return asked == 1
+            ? (status: 200, posts: _posts(3), lastModified: 'a')
+            : (status: 304, posts: null, lastModified: 'a');
       }, inForeground: () => foreground);
-      store.copies['g_1'] = (
-        posts: _posts(3),
-        savedAt: DateTime(2026, 12),
-        source: null,
-        lastModified: null,
-      );
       thread.open();
       async.flushMicrotasks();
       expect(asked, 1);
@@ -273,8 +348,9 @@ void main() {
       async.elapse(const Duration(minutes: 5));
       expect(asked, 1);
 
+      // Back in the app, at the next check.
       foreground = true;
-      async.elapse(ThreadLoader.maxInterval);
+      async.elapse(ThreadLoader.minInterval);
       expect(asked, 2);
       thread.dispose();
     });
@@ -286,14 +362,10 @@ void main() {
       int asked = 0;
       final ThreadLoader thread = loader((_) {
         asked++;
-        return (status: 304, posts: null, lastModified: 'a');
+        return asked == 1
+            ? (status: 200, posts: _posts(3), lastModified: 'a')
+            : (status: 304, posts: null, lastModified: 'a');
       }, inForeground: () => foreground);
-      store.copies['g_1'] = (
-        posts: _posts(3),
-        savedAt: DateTime(2026, 12),
-        source: null,
-        lastModified: null,
-      );
       thread.open();
       async.flushMicrotasks();
       expect(asked, 1);
@@ -332,63 +404,65 @@ void main() {
   });
 
   group('asking what changed', () {
-    test('since the copy, which is the thread as it is if nothing has', () {
-      fakeAsync((FakeAsync async) {
-        store.copies['g_1'] = (
-          posts: _posts(5),
-          savedAt: DateTime(2026, 12),
-          source: null,
-          lastModified: _at(1),
-        );
-        final List<String> asked = <String>[];
-        final ThreadLoader thread = loader((String since) {
-          asked.add(since);
-          return (status: 304, posts: null, lastModified: _at(1));
-        });
-        thread.open();
-        async.flushMicrotasks();
+    test(
+      'since what was saved, which is the thread as it is if nothing has',
+      () {
+        fakeAsync((FakeAsync async) {
+          save(_posts(5), lastModified: _at(1));
+          final List<String> asked = <String>[];
+          final ThreadLoader thread = loader((String since) {
+            asked.add(since);
+            if (asked.length == 1) {
+              throw const SocketException('offline');
+            }
+            return (status: 304, posts: null, lastModified: _at(1));
+          });
+          thread.open();
+          async.flushMicrotasks();
+          expect(heard, [(newest: 5, fresh: false)]);
 
-        expect(asked, [_at(1)]);
-        expect(heard, [(newest: 5, fresh: false), (newest: 5, fresh: true)]);
-        expect(thread.copySavedAt, isNull);
-        expect(thread.lastModified, _at(1));
-        thread.dispose();
-      });
-    });
+          // Back online.
+          async.elapse(const Duration(seconds: 30));
+          expect(asked, ['', _at(1)]);
+          expect(heard, [(newest: 5, fresh: false), (newest: 5, fresh: true)]);
+          expect(thread.copySavedAt, isNull);
+          expect(thread.lastModified, _at(1));
+          thread.dispose();
+        });
+      },
+    );
 
     test('an answer from before what is on show is left out', () {
       fakeAsync((FakeAsync async) {
-        store.copies['g_1'] = (
-          posts: _posts(6),
-          savedAt: DateTime(2026, 12),
-          source: null,
-          lastModified: _at(2),
-        );
-        final ThreadLoader thread = loader(
-          (_) => (status: 200, posts: _posts(4), lastModified: _at(1)),
-        );
+        int asked = 0;
+        final ThreadLoader thread = loader((_) {
+          asked++;
+          return asked == 1
+              ? (status: 200, posts: _posts(6), lastModified: _at(2))
+              : (status: 200, posts: _posts(4), lastModified: _at(1));
+        });
         thread.open();
         async.flushMicrotasks();
+        async.elapse(ThreadLoader.minInterval);
 
-        expect(heard, [(newest: 6, fresh: false)]);
+        expect(asked, 2);
+        expect(heard, [(newest: 6, fresh: true)]);
         expect(thread.posts.length, 6);
-        expect(store.copies['g_1']!.lastModified, _at(2));
+        expect(thread.lastModified, _at(2));
         thread.dispose();
       });
     });
 
-    test('a copy of an archived thread is only asked once', () {
+    test('an archived thread is only asked once', () {
       fakeAsync((FakeAsync async) {
-        store.copies['g_1'] = (
-          posts: _posts(5, archived: 1),
-          savedAt: DateTime(2026, 12),
-          source: null,
-          lastModified: _at(1),
-        );
         int asked = 0;
         final ThreadLoader thread = loader((_) {
           asked++;
-          return (status: 304, posts: null, lastModified: _at(1));
+          return (
+            status: 200,
+            posts: _posts(5, archived: 1),
+            lastModified: _at(1),
+          );
         });
         thread.open();
         async.elapse(const Duration(minutes: 5));
@@ -398,7 +472,8 @@ void main() {
       });
     });
 
-    test('is kept with the copy', () async {
+    test('is kept with what is saved', () async {
+      save(_posts(2));
       final ThreadLoader thread = loader(
         (_) => (status: 200, posts: _posts(3), lastModified: _at(4)),
       );
@@ -503,6 +578,7 @@ void main() {
 
     test('while it is open, stay on show', () {
       fakeAsync((FakeAsync async) {
+        save(_posts(5));
         int asked = 0;
         final ThreadLoader thread = loader((_) {
           asked++;

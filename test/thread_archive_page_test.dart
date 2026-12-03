@@ -146,7 +146,7 @@ void main() {
     await waitUntil(tester, () => find.text('A reply').evaluate().isNotEmpty);
     expect(find.text('First words'), findsOneWidget);
     expect(find.text('Deleted · from b4k'), findsOneWidget);
-    // Found again in the history, and kept to open next time.
+    // Found again in the history.
     expect(
       Provider.of<HistoryProvider>(
         tester.element(find.text('A reply')),
@@ -156,19 +156,21 @@ void main() {
     );
     await finish(tester);
 
-    // Opened again, it says where it came from.
+    // Not saved for offline, nothing's kept of it: opened again, it's
+    // looked for again.
     _archives.clear();
     await tester.pumpWidget(app(ThreadPage(post: Post(board: 'g', no: 100))));
-    await waitUntil(tester, () => find.text('A reply').evaluate().isNotEmpty);
-    // Once 4chan has answered that it's still gone.
     await waitUntil(
       tester,
-      () => find.text('Deleted · from b4k').evaluate().isNotEmpty,
+      () => find.text('Look in archives').evaluate().isNotEmpty,
     );
+    expect(find.text('A reply'), findsNothing);
     await finish(tester);
   });
 
-  testWidgets('a thread saved for offline shows at once', (tester) async {
+  testWidgets('a thread saved for offline shows once 4chan deleted it', (
+    tester,
+  ) async {
     // Real files, off the test's clock.
     await tester.runAsync(
       () => OfflineThreads.instance.save(<Post>[
@@ -178,11 +180,7 @@ void main() {
     );
     await tester.pumpWidget(app(ThreadPage(post: Post(board: 'g', no: 100))));
     await waitUntil(tester, () => find.text('A reply').evaluate().isNotEmpty);
-    // Then 4chan says it's gone.
-    await waitUntil(
-      tester,
-      () => find.textContaining('Deleted · copy from').evaluate().isNotEmpty,
-    );
+    expect(find.textContaining('Deleted · copy from'), findsOneWidget);
     await finish(tester);
   });
 

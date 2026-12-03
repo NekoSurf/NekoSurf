@@ -3,7 +3,6 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/bookmarks/bookmark.dart';
 import 'package:flutter_chan/bookmarks/bookmark_button.dart';
@@ -82,16 +81,6 @@ class _ThreadPageState extends State<ThreadPage>
   bool _didRestorePlace = false;
   bool _isListShown = false;
   bool _recordedHistory = false;
-
-  /// The copy kept when it last loaded is on show, till 4chan answers.
-  bool _showingCopy = false;
-
-  /// The reader has scrolled since it opened, or moved it with a tap.
-  bool _readerMoved = false;
-
-  /// Laid out again as 4chan answered, it's on its way back to the place
-  /// remembered: what's on screen meanwhile isn't where the reader is.
-  bool _reopening = false;
 
   /// Told when the thread's left, as context can't be used in dispose.
   late final WatchedPostsProvider _watched;
@@ -303,7 +292,7 @@ class _ThreadPageState extends State<ThreadPage>
   }
 
   void _rememberPlace() {
-    if (rows.isEmpty || _reopening) {
+    if (rows.isEmpty) {
       return;
     }
     if (isListSettled) {
@@ -400,9 +389,6 @@ class _ThreadPageState extends State<ThreadPage>
   void onAutoScrollEnded() => _rememberPlace();
 
   @override
-  void onReaderMoved() => _readerMoved = true;
-
-  @override
   void onFoldsChanged() {
     Provider.of<WatchedPostsProvider>(context, listen: false).rememberFolds(
       widget.thread,
@@ -411,32 +397,13 @@ class _ThreadPageState extends State<ThreadPage>
     );
   }
 
-  /// Lists [posts]: the copy kept when it last loaded, or, if [fresh], the
-  /// thread as 4chan or an archive has it now.
+  /// Lists [posts]: if [fresh], the thread as 4chan or an archive has it now,
+  /// or else what was saved for offline, when 4chan couldn't be asked.
   void _onPosts(List<Post> posts, {required bool fresh}) {
     if (!mounted) {
       return;
     }
-    // 4chan answered before the reader went anywhere in the copy: it opens
-    // as it would have with the thread as it is now, at what's new in it.
-    final bool reopen = fresh && _showingCopy && !_readerMoved;
-    _showingCopy = !fresh;
-    if (reopen) {
-      _treePosts = null;
-    }
     setState(() => _setPosts(posts, fresh: fresh));
-    if (reopen && _didRestorePlace) {
-      _reopening = true;
-      // Nor is it read.
-      isListSettled = false;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _reopening = false;
-        if (mounted) {
-          isListSettled = false;
-          _restorePlace();
-        }
-      });
-    }
     if (posts.isNotEmpty) {
       _recordHistory(posts.first);
     }
@@ -472,8 +439,8 @@ class _ThreadPageState extends State<ThreadPage>
       listen: false,
     );
     final List<int> numbers = <int>[for (final Post post in posts) post.no];
-    // A copy can be older than what's been read, here or on another device:
-    // only the thread as it is now says what's new.
+    // What was saved can be older than what's been read, here or on another
+    // device: only the thread as it is now says what's new.
     if (fresh) {
       watched.noteThreadPosts(
         widget.thread,
@@ -587,10 +554,9 @@ class _ThreadPageState extends State<ThreadPage>
     if (archive != null) {
       return 'Deleted · from ${archive.name}';
     }
+    // What was saved for offline, as 4chan couldn't be asked.
     final DateTime? copySavedAt = _loader.copySavedAt;
-    // Asking 4chan behind it, which mostly answers at once: it's only worth
-    // a word once it hasn't.
-    if (copySavedAt != null && !_loader.isCatchingUp) {
+    if (copySavedAt != null) {
       final String? source = _loader.copySource;
       if (source != null) {
         return _isGone
@@ -928,16 +894,8 @@ class _ThreadPageState extends State<ThreadPage>
                           ignoring: !_isListShown,
                           child: Opacity(
                             opacity: _isListShown ? 1 : 0,
-                            child: NotificationListener<UserScrollNotification>(
-                              onNotification: (UserScrollNotification n) {
-                                if (n.direction != ScrollDirection.idle) {
-                                  _readerMoved = true;
-                                }
-                                return false;
-                              },
-                              child: buildRowList(
-                                preloadVideos: _preloadVideoPostIds,
-                              ),
+                            child: buildRowList(
+                              preloadVideos: _preloadVideoPostIds,
                             ),
                           ),
                         ),

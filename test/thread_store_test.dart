@@ -6,13 +6,11 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/bookmarks/bookmark.dart';
 import 'package:flutter_chan/bookmarks/bookmarks_model.dart';
 import 'package:flutter_chan/chan/post.dart';
-import 'package:flutter_chan/history/history_model.dart';
 import 'package:flutter_chan/history/thread_memory.dart';
 import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/keep_thread_copies.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
-import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,129 +111,83 @@ void main() {
     expect(await copies.read('g', 1), isNull);
   });
 
-  // As if it was last opened [ago].
-  void openedAgo(String name, Duration ago) => File(
-    '${dir.path}/$name',
-  ).setLastModifiedSync(DateTime.now().subtract(ago));
-
-  test(
-    'tidying keeps the threads asked for, and those opened lately',
-    () async {
-      await copies.keep('g', 1, [Post(board: 'g', no: 1)]);
-      await copies.keep('g', 2, [Post(board: 'g', no: 2)]);
-      await copies.keep('v', 1, [Post(board: 'v', no: 1)]);
-      await copies.keep('v', 2, [Post(board: 'v', no: 2)]);
-      openedAgo('g_1.json', const Duration(days: 8));
-      openedAgo('g_2.json', const Duration(days: 8));
-      openedAgo('v_1.json', const Duration(days: 2));
-
-      await copies.tidy({'g/2', 'a/5'}, openedWithin: const Duration(days: 7));
-      expect(files(), {'g_2.json', 'v_1.json', 'v_2.json'});
-
-      // Without a time, only those asked for stay.
-      await copies.tidy({'g/2'});
-      expect(files(), {'g_2.json'});
-    },
-  );
-
-  test('opening a thread again keeps its copy a while longer', () async {
+  test('tidying keeps only the threads asked for', () async {
     await copies.keep('g', 1, [Post(board: 'g', no: 1)]);
-    openedAgo('g_1.json', const Duration(days: 8));
-    await copies.touch('g', 1);
-    // Nothing to touch: nothing's made.
-    await copies.touch('g', 2);
+    await copies.keep('g', 2, [Post(board: 'g', no: 2)]);
+    await copies.keep('v', 1, [Post(board: 'v', no: 1)]);
 
-    await copies.tidy(const {}, openedWithin: const Duration(days: 7));
-    expect(files(), {'g_1.json'});
+    await copies.tidy({'g/2', 'a/5'});
+    expect(files(), {'g_2.json'});
   });
 
-  test(
-    'one open as History is cleared is kept again once opened again',
-    () async {
-      for (final int no in [1, 2, 3, 4]) {
-        await copies.touch('g', no);
-        await copies.keep('g', no, [Post(board: 'g', no: no)]);
-      }
-      // Cleared, with 4 bookmarked; all are still open.
-      await copies.tidy({'g/4'});
-      expect(files(), {'g_4.json'});
-
-      // What 4chan says of them meanwhile isn't kept, but for 4's.
-      for (final int no in [1, 2, 3, 4]) {
-        await copies.keep('g', no, [Post(board: 'g', no: no)]);
-      }
-      expect(files(), {'g_4.json'});
-
-      // Saved for offline, opened again, or bookmarked, it is.
-      await copies.keep('g', 1, [Post(board: 'g', no: 1)], saving: true);
-      await copies.touch('g', 2);
-      await copies.keep('g', 2, [Post(board: 'g', no: 2)]);
-      await copies.tidy({
-        'g/1',
-        'g/3',
-        'g/4',
-      }, openedWithin: const Duration(days: 7));
-      await copies.keep('g', 3, [Post(board: 'g', no: 3)]);
-      expect(files(), {'g_1.json', 'g_2.json', 'g_3.json', 'g_4.json'});
-    },
-  );
+  test('a thread kept while it tidies stays', () async {
+    await copies.keep('g', 1, [Post(board: 'g', no: 1)]);
+    await copies.keep('g', 2, [Post(board: 'g', no: 2)]);
+    // Saved for offline just as it starts, after it was told what to keep.
+    final Future<void> tidied = copies.tidy(const {});
+    await copies.keep('g', 2, [Post(board: 'g', no: 2)]);
+    await tidied;
+    expect(files(), {'g_2.json'});
+  });
 
   test('copies cut short as they were written go when it tidies', () async {
     await copies.keep('g', 1, [Post(board: 'g', no: 1)]);
     File('${dir.path}/g_2.json.part').writeAsStringSync('{"posts": [');
-    await copies.tidy(const {}, openedWithin: const Duration(days: 7));
+    await copies.tidy({'g/1'});
     expect(files(), {'g_1.json'});
   });
 
   group('which copies are kept', () {
     late SharedPreferences prefs;
     late BookmarksProvider bookmarks;
-    late HistoryProvider history;
     late OfflineThreads offline;
 
     setUp(() async {
       SharedPreferences.setMockInitialValues({});
       prefs = await SharedPreferences.getInstance();
       bookmarks = BookmarksProvider(prefs);
-      history = HistoryProvider(prefs, SettingsProvider(prefs));
       offline = OfflineThreads(() async => Directory('${dir.path}/offline'));
-      for (final int no in [1, 2, 3, 4]) {
+      // Copies kept by versions before of every thread opened: 1 is
+      // bookmarked, 2 and 3 were only opened; none is saved for offline.
+      for (final int no in [1, 2, 3]) {
         await copies.keep('g', no, [Post(board: 'g', no: no)]);
       }
-      // 1 is bookmarked, 2 is in History, 3 and 4 were only opened, 4 long
-      // ago; none is saved for offline.
       await bookmarks.addBookmark(Bookmark.fromPost(Post(board: 'g', no: 1)));
-      await history.recordThread(Post(board: 'g', no: 2));
-      for (final int no in [1, 2, 4]) {
-        openedAgo('g_$no.json', const Duration(days: 8));
-      }
     });
 
-    void start() => addTearDown(
-      keepThreadCopiesOf(bookmarks, history, store: copies, offline: offline),
+    void start({WatchedPostsProvider? watched}) => addTearDown(
+      keepThreadCopiesOf(
+        bookmarks,
+        watched: watched,
+        store: copies,
+        offline: offline,
+      ),
     );
 
-    test('those opened in the last week, bookmarked or saved', () async {
+    test('only those saved for offline', () async {
       start();
       // Nothing goes till it's known which threads are saved for offline.
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(files(), {'g_1.json', 'g_2.json', 'g_3.json', 'g_4.json'});
+      expect(files(), {'g_1.json', 'g_2.json', 'g_3.json'});
 
       await offline.load();
       await Future<void>.delayed(const Duration(milliseconds: 1500));
-      // In History, but not opened for a week: gone.
-      expect(files(), {'g_1.json', 'g_3.json'});
+      // Bookmarked, but not saved: gone too.
+      expect(files(), isEmpty);
     });
 
-    test('clearing History takes the rest with it, right away', () async {
+    test('and saved threads this version cannot read', () async {
+      // Saved by a later version, say.
+      final Directory saved = Directory.systemTemp.createTempSync('offline');
+      addTearDown(() => saved.deleteSync(recursive: true));
+      File('${saved.path}/g_2/thread.json')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"board": 2}');
+      offline = OfflineThreads(() async => saved);
       await offline.load();
       start();
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(files(), {'g_1.json', 'g_3.json'});
-
-      await history.clear();
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(files(), {'g_1.json'});
+      expect(files(), {'g_2.json'});
     });
 
     test('saved threads that could not be read are tried again', () async {
@@ -251,7 +203,7 @@ void main() {
       expect(offline.isLoaded, isFalse);
       start();
       await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(files(), {'g_1.json', 'g_2.json', 'g_3.json', 'g_4.json'});
+      expect(files(), {'g_1.json', 'g_2.json', 'g_3.json'});
 
       there = true;
       [
@@ -264,10 +216,10 @@ void main() {
       ].forEach(WidgetsBinding.instance.handleAppLifecycleStateChanged);
       await Future<void>.delayed(const Duration(milliseconds: 1500));
       expect(offline.isLoaded, isTrue);
-      expect(files(), {'g_1.json', 'g_3.json'});
+      expect(files(), isEmpty);
     });
 
-    test("so is what's known of those bookmarked or saved", () async {
+    test("what's known of those bookmarked or saved stays", () async {
       await prefs.setString(
         'threadMemory',
         json.encode(<String, dynamic>{
@@ -280,30 +232,10 @@ void main() {
       final WatchedPostsProvider watched = WatchedPostsProvider(prefs);
       addTearDown(watched.dispose);
       await offline.load();
-      addTearDown(
-        keepThreadCopiesOf(
-          bookmarks,
-          history,
-          watched: watched,
-          store: copies,
-          offline: offline,
-        ),
-      );
+      start(watched: watched);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(watched.threadMemory(1), isNotNull);
       expect(watched.threadMemory(2), isNull);
     });
-
-    test(
-      'leaving the app with History kept for the session keeps them',
-      () async {
-        await offline.load();
-        start();
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        history.forgetSession();
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        expect(files(), {'g_1.json', 'g_3.json'});
-      },
-    );
   });
 }

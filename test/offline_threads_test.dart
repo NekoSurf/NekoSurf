@@ -218,6 +218,8 @@ void main() {
     await restarted.load();
     expect(restarted.threads, isEmpty);
     expect(File('${dir.path}/offline/g_1/100.jpg').existsSync(), isTrue);
+    // So its text is kept too.
+    expect(restarted.unreadableKeys, ['g/1']);
   });
 
   test('a save cut short carries on at the next launch', () async {

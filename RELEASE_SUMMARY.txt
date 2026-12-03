@@ -1,0 +1,1 @@
+Threads open where you left them without jumping, and only threads saved for offline are kept on the phone.

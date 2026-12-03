@@ -19,6 +19,7 @@ import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/media/shared_media_viewer.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
+import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/quoted_post_page.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
@@ -227,8 +228,8 @@ void main() {
       settings = SettingsProvider(prefs);
       watched = WatchedPostsProvider(prefs);
       addTearDown(watched.dispose);
-      // Each thread opens from its copy, if one's kept: none of one test's
-      // are left for the next.
+      // What's saved of a thread is kept on the phone: none of one test's
+      // is left for the next.
       final Directory copies = Directory.systemTemp.createTempSync(
         'thread_extras_copies',
       );
@@ -775,10 +776,17 @@ void main() {
 
       setUp(() {
         dir = Directory.systemTemp.createTempSync('thread_page_copies');
-        final ThreadStore before = ThreadStore.instance;
-        ThreadStore.instance = ThreadStore(() async => dir);
+        final ThreadStore store = ThreadStore.instance;
+        final OfflineThreads offline = OfflineThreads.instance;
+        ThreadStore.instance = ThreadStore(
+          () async => Directory('${dir.path}/copies'),
+        );
+        OfflineThreads.instance = OfflineThreads(
+          () async => Directory('${dir.path}/offline'),
+        );
         addTearDown(() {
-          ThreadStore.instance = before;
+          ThreadStore.instance = store;
+          OfflineThreads.instance = offline;
           dir.deleteSync(recursive: true);
         });
       });
@@ -802,47 +810,60 @@ void main() {
         );
         await tester.pumpWidget(app(ThreadPage(post: Post(board: 'g', no: 1))));
         await waitFor(tester, find.text('A reply'));
-        // The copy is written in the background.
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 300)),
         );
         await tester.pumpWidget(const SizedBox());
       }
 
-      testWidgets('shows the copy kept when it was read, offline', (
+      Future<void> saveIt(WidgetTester tester) => tester.runAsync(
+        () => OfflineThreads.instance.save(<Post>[
+          Post(board: 'g', no: 1, sub: 'Title', com: 'Words'),
+          Post(board: 'g', no: 2, resto: 1, com: 'A reply'),
+        ]),
+      );
+
+      Future<void> openAgain(WidgetTester tester) => tester.pumpWidget(
+        app(
+          ThreadPage(
+            key: UniqueKey(),
+            post: Post(board: 'g', no: 1),
+          ),
+        ),
+      );
+
+      testWidgets('read before but not saved, nothing of it is kept', (
         tester,
       ) async {
         await readOnce(tester);
 
         answer = (_) => throw const SocketException('offline');
-        await tester.pumpWidget(
-          app(
-            ThreadPage(
-              key: UniqueKey(),
-              post: Post(board: 'g', no: 1),
-            ),
-          ),
-        );
+        await openAgain(tester);
+        await waitFor(tester, find.text('Loading failed'));
+        expect(find.text('A reply'), findsNothing);
+        await finish(tester);
+      });
+
+      testWidgets('saved for offline, shows what was saved, offline', (
+        tester,
+      ) async {
+        await saveIt(tester);
+
+        answer = (_) => throw const SocketException('offline');
+        await openAgain(tester);
         await waitFor(tester, find.text('A reply'));
         expect(find.text('Showing a copy from just now'), findsOneWidget);
         await finish(tester);
       });
 
-      testWidgets('shows the copy once 4chan has deleted it', (tester) async {
-        await readOnce(tester);
+      testWidgets('saved for offline, shows what was saved once 4chan has '
+          'deleted it', (tester) async {
+        await saveIt(tester);
 
         answer = (_) => http.Response('', 404);
-        await tester.pumpWidget(
-          app(
-            ThreadPage(
-              key: UniqueKey(),
-              post: Post(board: 'g', no: 1),
-            ),
-          ),
-        );
+        await openAgain(tester);
         await waitFor(tester, find.text('A reply'));
-        // Once 4chan has answered that it's gone.
-        await waitFor(tester, find.text('Deleted · copy from just now'));
+        expect(find.text('Deleted · copy from just now'), findsOneWidget);
         await finish(tester);
       });
 

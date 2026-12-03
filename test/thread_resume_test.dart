@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/board/favorite_model.dart';
@@ -16,7 +17,6 @@ import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
 import 'package:flutter_chan/thread/thread_rows.dart';
-import 'package:flutter_chan/thread/thread_rows_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -260,48 +260,47 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('where the reader went in the copy stays as 4chan answers', (
+  testWidgets('a saved thread waits for 4chan, then opens at what is new', (
     tester,
   ) async {
     for (int no = 1; no <= 20; no++) {
       post(no, answers: no == 1 ? null : 1);
     }
     await open(tester);
+    await tester.runAsync(
+      () => OfflineThreads.instance.save(<Post>[
+        for (final Map<String, Object> answer in served)
+          Post.fromJson(answer, 'g'),
+      ]),
+    );
     await readToTheEnd(tester);
-    // Only in the header: the opening post is off screen.
-    expect(find.text('Title'), findsOneWidget);
     await leave(tester);
 
-    // Opened from its copy, at the end, while 4chan takes its time.
     for (int no = 21; no <= 25; no++) {
       post(no, answers: 2);
     }
     held = Completer<void>();
-    await open(tester);
-    expect(find.text('Title'), findsOneWidget);
+    await tester.pumpWidget(app());
+    await settle(tester);
+    // What was saved isn't shown while 4chan takes its time.
+    expect(find.text('Title'), findsNothing);
+    expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
 
-    // Gone to the top, and 4chan answers on the way.
-    (tester.state(find.byType(ThreadPage)) as ThreadRowsList).scrollToRow(
-      0,
-      alignment: 0,
-    );
-    await tester.pump(const Duration(milliseconds: 50));
     held!.complete();
-    for (int i = 0; i < 5 && watched.threadMemory(1)?.newestPost != 25; i++) {
+    for (int i = 0; i < 5 && find.text('Title').evaluate().isEmpty; i++) {
       await settle(tester);
     }
     expect(watched.threadMemory(1)?.newestPost, 25);
-    await tester.pump(const Duration(seconds: 1));
-
-    expect(find.text('Title'), findsNWidgets(2));
-    expect(place(), '1');
+    expect(place(), 'context:21');
     await leave(tester);
   });
 
-  testWidgets('an older copy brings nothing read back as new', (tester) async {
-    // Kept when 20 posts were there; read to 30 since, as on another device.
+  testWidgets('an older saved copy brings nothing read back as new', (
+    tester,
+  ) async {
+    // Saved when 20 posts were there; read to 30 since, as on another device.
     await tester.runAsync(
-      () => ThreadStore.instance.keep('g', 1, <Post>[
+      () => OfflineThreads.instance.save(<Post>[
         Post(board: 'g', no: 1, sub: 'Title'),
         for (int no = 2; no <= 20; no++) Post(board: 'g', no: no, resto: 1),
       ]),

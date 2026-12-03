@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
@@ -21,7 +20,6 @@ class StorageSettings extends StatefulWidget {
 class _StorageSettingsState extends State<StorageSettings> {
   /// What cached videos and images take up; null until measured.
   int? _cacheSize;
-  int? _copiesSize;
 
   bool _visible = false;
 
@@ -41,20 +39,15 @@ class _StorageSettingsState extends State<StorageSettings> {
     final List<int> sizes = await Future.wait([
       VideoServer.instance.cacheSize(),
       imageCacheSize(),
-      ThreadStore.instance.size(),
     ]);
     if (mounted) {
-      setState(() {
-        _cacheSize = sizes[0] + sizes[1];
-        _copiesSize = sizes[2];
-      });
+      setState(() => _cacheSize = sizes[0] + sizes[1]);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final int? cacheSize = _cacheSize;
-    final int? copiesSize = _copiesSize;
 
     return SettingsGroup(
       title: 'Storage',
@@ -86,16 +79,6 @@ class _StorageSettingsState extends State<StorageSettings> {
               onTap: () => openOfflineThreads(context),
             );
           },
-        ),
-        SettingsRow(
-          icon: CupertinoIcons.doc_text_fill,
-          color: const Color(0xFF94A3B8),
-          title: 'Copies of threads',
-          subtitle:
-              'The text of the threads you opened in the last week, '
-              "bookmarked or saved, to read them offline or once they're "
-              'deleted. Clearing History removes the rest.',
-          value: copiesSize == null ? null : formatStorageSize(copiesSize),
         ),
         _ClearRow(
           icon: CupertinoIcons.trash_fill,

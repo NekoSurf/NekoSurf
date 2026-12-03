@@ -17,14 +17,10 @@ typedef ThreadCopy = ({
   String? lastModified,
 });
 
-/// The text of each thread as it last loaded, one file each, so it can still
-/// be read without a connection, or once 4chan has deleted it. Images and
-/// videos aren't kept here: a thread saved for offline keeps those
-/// ([OfflineThreads]), and the caches have the rest while they last.
-///
-/// Every thread opened keeps its copy for a while after it was last opened
-/// ([touch]); which are kept longer, and when they go, is up to [tidy]'s
-/// caller.
+/// The text of each thread saved for offline, as it last loaded, one file
+/// each, so it can still be read without a connection, or once 4chan has
+/// deleted it. Its images and videos are kept with the rest of what's saved
+/// ([OfflineThreads]). Which are kept is up to [tidy]'s caller.
 class ThreadStore {
   ThreadStore(this._directory);
 
@@ -41,12 +37,9 @@ class ThreadStore {
   /// last.
   final Map<String, Future<void>> _writing = <String, Future<void>>{};
 
-  /// The threads opened since the app started ([touch]).
-  final Set<String> _opened = <String>{};
-
-  /// Those of them that History was cleared of: one still open isn't kept
-  /// again till it's opened again, unless it's saved for offline.
-  final Set<String> _forgotten = <String>{};
+  /// For each [tidy] going on, the copies kept since it started: a thread
+  /// saved meanwhile isn't in what it was told to keep.
+  final List<Set<String>> _keptWhileTidying = <Set<String>>[];
 
   static String _fileName(String board, int thread) => '${board}_$thread.json';
 
@@ -56,10 +49,7 @@ class ThreadStore {
   /// Keeps [posts] as [board]'s [thread], in place of the copy before: as
   /// they are now, or as they were at [savedAt] when that's when they were
   /// loaded; from the archive named [source], if they came from one, or
-  /// from 4chan as it was at [lastModified]. Counts as opening it ([touch]).
-  ///
-  /// Not if History's been cleared since it was opened, unless it's
-  /// [saving] it for offline.
+  /// from 4chan as it was at [lastModified].
   Future<void> keep(
     String board,
     int thread,
@@ -67,14 +57,12 @@ class ThreadStore {
     DateTime? savedAt,
     String? source,
     String? lastModified,
-    bool saving = false,
   }) {
-    final String name = _fileName(board, thread);
-    if (saving) {
-      _forgotten.remove(name);
-    }
-    if (posts.isEmpty || _forgotten.contains(name)) {
+    if (posts.isEmpty) {
       return Future<void>.value();
+    }
+    for (final Set<String> kept in _keptWhileTidying) {
+      kept.add(_fileName(board, thread));
     }
     return _after(board, thread, (File file) async {
       await file.parent.create(recursive: true);
@@ -88,19 +76,6 @@ class ThreadStore {
       final File partial = File('${file.path}.part');
       await partial.writeAsString(encoded, flush: true);
       await partial.rename(file.path);
-    });
-  }
-
-  /// Notes that [board]'s [thread] was opened just now, so its copy is kept
-  /// a while longer, or kept at all if it has none yet.
-  Future<void> touch(String board, int thread) {
-    final String name = _fileName(board, thread);
-    _opened.add(name);
-    _forgotten.remove(name);
-    return _after(board, thread, (File file) async {
-      if (await file.exists()) {
-        await file.setLastModified(DateTime.now());
-      }
     });
   }
 
@@ -149,46 +124,20 @@ class ThreadStore {
     }
   }
 
-  /// What the copies take up, in bytes.
-  Future<int> size() async {
-    try {
-      final Directory dir = await _directory();
-      if (!await dir.exists()) {
-        return 0;
-      }
-      int total = 0;
-      await for (final FileSystemEntity entity in dir.list()) {
-        if (entity is File) {
-          total += await entity.length();
-        }
-      }
-      return total;
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  /// Deletes the copies of all threads but [keep] (`board/number`) that
-  /// weren't opened within [openedWithin]: all of them, without it, as when
-  /// History is cleared, and those open now aren't kept again till they're
-  /// opened again. Copies cut short as they were written go too.
-  Future<void> tidy(
-    Set<String> keep, {
-    Duration openedWithin = Duration.zero,
-  }) async {
+  /// Deletes the copies of all threads but [keep] (`board/number`), as those
+  /// of threads opened before, which versions before kept for a while too.
+  /// Copies cut short as they were written go too, and those kept meanwhile
+  /// stay.
+  Future<void> tidy(Set<String> keep) async {
     final Set<String> kept = <String>{
       for (final String key in keep) '${key.replaceFirst('/', '_')}.json',
     };
-    if (openedWithin == Duration.zero) {
-      _forgotten.addAll(_opened);
-    }
-    _forgotten.removeAll(kept);
+    _keptWhileTidying.add(kept);
     try {
       final Directory dir = await _directory();
       if (!await dir.exists()) {
         return;
       }
-      final DateTime before = DateTime.now().subtract(openedWithin);
       await for (final FileSystemEntity entity in dir.list()) {
         final String name = entity.uri.pathSegments.last;
         if (entity is File && name.endsWith('.json.part')) {
@@ -203,16 +152,16 @@ class ThreadStore {
         if (entity is! File || !name.endsWith('.json') || kept.contains(name)) {
           continue;
         }
-        // A copy being written is finished first, and only then looked at.
+        // A copy being written is finished first.
         await _writing[name];
-        if (openedWithin > Duration.zero &&
-            (await entity.lastModified()).isAfter(before)) {
-          continue;
+        if (!kept.contains(name)) {
+          await entity.delete();
         }
-        await entity.delete();
       }
     } catch (e) {
       debugPrint('Could not tidy up the copies of threads: $e');
+    } finally {
+      _keptWhileTidying.remove(kept);
     }
   }
 }

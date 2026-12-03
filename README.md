@@ -43,7 +43,7 @@
 - Threads read like comments: replies nested under the post they answer, and folded away with a tap; or a flat list in the order they were posted, if you prefer
 - Hold a post to hide it, or a poster's posts by their ID, name, tripcode or country, and filter replies by keyword or regex
 - Tap a poster's ID to see all their posts in the thread
-- Bookmarks that show when a thread is archived or deleted, and the threads you opened in the last week, bookmarked or saved still open offline or once they're deleted, as they last loaded
+- Bookmarks that show when a thread is archived or deleted
 - Look for a deleted thread in the archives that keep its board, like Desuarchive, 4plebs, warosu or archived.moe, to read it after it's gone from 4chan, and turn off any archive you'd rather not have asked
 - Threads can open where you left off, with what you haven't read counted, a button to jump to the next unread post (or to mark them all as read in one go) and new replies marked until you've seen them, and a history keeps the ones you visited
 - Swipe right anywhere on a page to go back
@@ -54,7 +54,7 @@
 - A fullscreen gallery to swipe through a thread's images and videos, zoom, scrub, change the speed and hold a video to fast-forward
 - A grid of a thread's media that you can narrow to only images or only videos
 - Save to the Saved tab, and sort it into lists like Wallpapers or Cats; or save to Photos, or share, several at once, with a ring showing how far along each is; on Android, into a folder you choose, with a folder per thread
-- Save a whole thread for offline, with all its images and videos, to read later without a connection
+- Save a whole thread for offline, with all its images and videos, to read later without a connection or once it's deleted
 - Search for an image or video on Google, Google Lens, Yandex, Bing, SauceNAO, IQDB, TinEye or trace.moe, or find the same file in 4chan's archives; for a video, search the frame it's showing
 - Turn on iCloud sync to keep your saved media, bookmarks, history, favorite boards, filters and settings the same on your iPhone and iPad, and get them back after reinstalling; or back them up to a file
 

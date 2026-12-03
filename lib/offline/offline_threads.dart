@@ -180,6 +180,12 @@ class OfflineThreads extends ChangeNotifier {
   /// The threads being saved now (`board/number`), listed or not yet.
   Iterable<String> get savingKeys => _saving.keys;
 
+  /// Saved threads whose list of what's in them couldn't be read
+  /// (`board/number`): their files are kept as they are, and so is their
+  /// text, as a later version may read them.
+  Iterable<String> get unreadableKeys => _unreadable;
+  final Set<String> _unreadable = <String>{};
+
   /// The saved copy of what's at [url], on 4chan or an archive, if a saved
   /// thread has it.
   File? fileFor(String url) {
@@ -207,9 +213,8 @@ class OfflineThreads extends ChangeNotifier {
 
   /// Reads what was saved before, and carries on with saves cut short.
   /// Meant for launch, and to try again if that failed.
-  Future<void> load() => _loading ??= _load().whenComplete(
-    () => _loading = null,
-  );
+  Future<void> load() =>
+      _loading ??= _load().whenComplete(() => _loading = null);
   Future<void>? _loading;
 
   Future<void> _load() async {
@@ -250,6 +255,7 @@ class OfflineThreads extends ChangeNotifier {
   static const Duration _unlistedGrace = Duration(days: 1);
 
   Future<void> _read() async {
+    _unreadable.clear();
     final Directory root = await _root();
     if (!await root.exists()) {
       return;
@@ -283,6 +289,12 @@ class OfflineThreads extends ChangeNotifier {
       } catch (e) {
         // Kept as it is, files and all: maybe a later version can read it.
         debugPrint('Could not read ${manifest.path}: $e');
+        // Its folder is named board_number.
+        _unreadable.add(
+          entity.uri.pathSegments
+              .lastWhere((String segment) => segment.isNotEmpty)
+              .replaceFirst('_', '/'),
+        );
       }
     }
   }
@@ -311,7 +323,6 @@ class OfflineThreads extends ChangeNotifier {
           savedAt: text.savedAt,
           source: text.source,
           lastModified: text.lastModified,
-          saving: true,
         );
       }
       await old.delete();
@@ -441,7 +452,6 @@ class OfflineThreads extends ChangeNotifier {
         savedAt: copiedAt ?? DateTime.now(),
         source: source,
         lastModified: lastModified,
-        saving: true,
       );
     }
     final Directory folder = await _folderOf(op.board, op.no);

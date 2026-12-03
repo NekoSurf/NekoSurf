@@ -131,7 +131,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   void _hideAgain(ThreadRow row) => _setRevealed(row, revealed: false);
 
   void _setRevealed(ThreadRow row, {required bool revealed}) {
-    onReaderMoved();
     final double? edge = _headerEdge(row.path);
     setState(() {
       if (revealed) {
@@ -155,10 +154,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
 
   /// What's folded, or where a post shows in full, has changed.
   void onFoldsChanged() {}
-
-  /// The reader has taken the list somewhere, or changed what's in it, with
-  /// a tap or a key rather than by scrolling it.
-  void onReaderMoved() {}
 
   ThreadPosts get thread;
 
@@ -297,7 +292,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   }
 
   void _toggleRow(String path) {
-    onReaderMoved();
     final double? edge = _headerEdge(path);
     final bool folding = !collapsedRows.contains(path);
     setState(() {
@@ -320,7 +314,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   }
 
   void _showInFullHere(ThreadRow row) {
-    onReaderMoved();
     final double? edge = _headerEdge(row.path);
     setState(() {
       primaryParents[row.post.no] = row.inFullAt ?? row.parent;
@@ -567,7 +560,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   }
 
   void _goToRow(ThreadRow target, double alignment) {
-    onReaderMoved();
     final int? index = _rowByPath[target.path];
     if (index != null && !rows[index].collapsed) {
       scrollToRow(index, alignment: alignment);
@@ -683,7 +675,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     if (!itemScrollController.isAttached || rows.isEmpty) {
       return;
     }
-    onReaderMoved();
     final ItemPosition? shown = itemPositionsListener.itemPositions.value
         .where((ItemPosition position) => position.index == row)
         .firstOrNull;

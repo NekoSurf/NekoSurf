@@ -11,7 +11,7 @@ import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 
 /// Hears of each lot of posts to show: [fresh] if they came from 4chan or an
-/// archive just now, rather than from the copy kept when it last loaded.
+/// archive just now, rather than from what was saved for offline.
 typedef ThreadPostsListener =
     void Function(List<Post> posts, {required bool fresh});
 
@@ -44,14 +44,14 @@ List<Post> mergeFreshPosts(
     ..sort((Post a, Post b) => a.no.compareTo(b.no));
 }
 
-/// Loads a thread and keeps it up to date while it's open: the copy kept when
-/// it last loaded first, if there is one, then the thread as 4chan has it,
-/// and then whatever changes, every so often while it's on screen. What
-/// loads is kept as the thread's copy ([ThreadStore]), and a thread saved for
-/// offline saves the files of new posts too.
+/// Loads a thread as 4chan has it, and keeps it up to date while it's open:
+/// whatever changes, every so often while it's on screen. A thread saved for
+/// offline keeps what loads ([ThreadStore]) and the files of new posts, and
+/// shows what was saved when 4chan can't be reached or has deleted it.
 ///
 /// What's read in a thread is only ever told from [onPosts]'s fresh posts:
-/// a copy can be older than what was read, here or on another device.
+/// what was saved can be older than what was read, here or on another
+/// device.
 class ThreadLoader extends ChangeNotifier {
   ThreadLoader({
     required this.board,
@@ -80,16 +80,12 @@ class ThreadLoader extends ChangeNotifier {
   List<Post> get posts => _posts;
   List<Post> _posts = const <Post>[];
 
-  /// When the copy on show was kept, while it's shown in place of the thread
-  /// as 4chan has it, which hasn't loaded (yet).
+  /// When what's on show was saved, while it's shown in place of the thread
+  /// as 4chan has it, which couldn't be loaded.
   DateTime? get copySavedAt => _copySavedAt;
   DateTime? _copySavedAt;
 
-  /// While the copy on show is there only till 4chan answers the first time.
-  bool get isCatchingUp => _catchingUp;
-  bool _catchingUp = false;
-
-  /// The archive the copy on show was read from, if it was (its name).
+  /// The archive what's on show was saved from, if it was (its name).
   String? get copySource => _copySource;
   String? _copySource;
 
@@ -136,62 +132,82 @@ class ThreadLoader extends ChangeNotifier {
   /// A check came due while it was covered, or the app was away.
   bool _missed = false;
 
-  /// Shows the thread: the copy kept of it at once, if there is one, while
-  /// 4chan is asked behind it; otherwise as 4chan has it. Fails if it can't
-  /// show anything: [ThreadNotFound] if 4chan deleted it.
+  /// Shows the thread as 4chan has it, once it's loaded. A thread saved for
+  /// offline keeps the posts 4chan has deleted since, and shows what was
+  /// saved if 4chan can't be reached or has deleted it, till 4chan answers.
+  /// Fails if it can't show anything: [ThreadNotFound] if 4chan deleted it.
   Future<List<Post>> open() async {
     _timer?.cancel();
     _archive = null;
     _isGone = false;
     _stopped = false;
     _lastModified = null;
-    _catchingUp = false;
-    // Opened (again), so its copy is kept, for a while longer.
-    unawaited(ThreadStore.instance.touch(board, thread));
-    final ThreadCopy? copy = await ThreadStore.instance.read(board, thread);
+    _copySavedAt = null;
+    _copySource = null;
+    _keptBefore = false;
+    // Read meanwhile, rather than after. Till it's known which threads are
+    // saved, as at launch, a thread with its text kept may be one.
+    final Future<ThreadCopy?> saved = _mayBeSaved
+        ? ThreadStore.instance.read(board, thread)
+        : Future<ThreadCopy?>.value();
+    ThreadUpdate? answer;
+    Object? failure;
+    StackTrace? failedAt;
+    try {
+      answer = await _ask();
+    } catch (error, stack) {
+      failure = error;
+      failedAt = stack;
+    }
+    final ThreadCopy? copy = await saved;
     if (_disposed) {
       return const <Post>[];
     }
-    if (copy != null && copy.posts.isNotEmpty) {
-      _copySavedAt = copy.savedAt;
-      _copySource = copy.source;
-      // 4chan is asked what's changed since, which an archived thread
-      // hasn't: it's asked once, to be sure.
-      _lastModified = copy.lastModified;
-      _stopped = !_isLiveIn(copy.posts);
-      _catchingUp = true;
-      _show(copy.posts, fresh: false);
-      unawaited(_updateBehindCopy());
-      return copy.posts;
+    _keptBefore = copy != null && copy.posts.isNotEmpty;
+    final List<Post>? posts = answer?.posts;
+    if (answer != null &&
+        answer.status == 200 &&
+        posts != null &&
+        posts.isNotEmpty) {
+      _lastModified = answer.lastModified;
+      _stopped = !_isLiveIn(posts);
+      _applyFresh(copy == null ? posts : mergeFreshPosts(copy.posts, posts));
+      _schedule();
+      return _posts;
     }
 
-    final ThreadUpdate answer = await _ask();
-    if (_disposed) {
-      return const <Post>[];
+    final bool gone = answer?.status == 404;
+    if (copy == null || copy.posts.isEmpty) {
+      if (gone) {
+        throw const ThreadNotFound();
+      }
+      if (failure != null) {
+        Error.throwWithStackTrace(failure, failedAt ?? StackTrace.current);
+      }
+      throw ApiException(answer?.status ?? 0, 'thread');
     }
-    final List<Post>? posts = answer.posts;
-    if (answer.status == 404) {
-      throw const ThreadNotFound();
-    }
-    if (answer.status != 200 || posts == null || posts.isEmpty) {
-      throw ApiException(answer.status, 'thread');
-    }
-    _lastModified = answer.lastModified;
-    _stopped = !_isLiveIn(posts);
-    _applyFresh(posts);
+    // What was saved, till 4chan answers: offline, it's asked again like a
+    // live thread is, what's changed since it was saved.
+    _copySavedAt = copy.savedAt;
+    _copySource = copy.source;
+    _lastModified = copy.lastModified;
+    _isGone = gone;
+    _stopped = gone || !_isLiveIn(copy.posts);
+    _backOff();
+    _show(copy.posts, fresh: false);
     _schedule();
-    return posts;
+    return copy.posts;
   }
 
-  Future<void> _updateBehindCopy() async {
-    await update();
-    if (_disposed) {
-      return;
-    }
-    _catchingUp = false;
-    notifyListeners();
-    _schedule();
-  }
+  /// Whether the thread is saved for offline, or may be, as it isn't known
+  /// yet which are.
+  bool get _mayBeSaved =>
+      OfflineThreads.instance.isSaved(board, thread) ||
+      !OfflineThreads.instance.isLoaded;
+
+  /// It had its text kept as it opened: while it isn't known yet which
+  /// threads are saved for offline, it's kept up to date, as it may be one.
+  bool _keptBefore = false;
 
   Future<ThreadUpdate> _ask() {
     final Future<ThreadUpdate> Function(String lastModified)? fetch = _fetch;
@@ -234,7 +250,7 @@ class ThreadLoader extends ChangeNotifier {
         if (answer.status != 304) {
           return null;
         }
-        // The copy on show is the thread as it is now.
+        // What was saved, on show, is the thread as it is now.
         _lastModified = answer.lastModified ?? since;
         if (_copySavedAt != null) {
           _copySavedAt = null;
@@ -318,15 +334,19 @@ class ThreadLoader extends ChangeNotifier {
     _copySavedAt = null;
     _copySource = null;
     _show(posts, fresh: true);
-    unawaited(
-      ThreadStore.instance.keep(
-        board,
-        thread,
-        posts,
-        source: _archive?.name,
-        lastModified: _archive == null ? _lastModified : null,
-      ),
-    );
+    // Only a thread saved for offline keeps its text.
+    if (OfflineThreads.instance.isSaved(board, thread) ||
+        (_keptBefore && !OfflineThreads.instance.isLoaded)) {
+      unawaited(
+        ThreadStore.instance.keep(
+          board,
+          thread,
+          posts,
+          source: _archive?.name,
+          lastModified: _archive == null ? _lastModified : null,
+        ),
+      );
+    }
     _saveNewFiles(before, posts);
   }
 
