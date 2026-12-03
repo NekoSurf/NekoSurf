@@ -1,1 +1,0 @@
-Threads you open are kept for a week and open at once, with only unread replies waiting below them and deleted posts kept, marked Deleted; you can choose how big images are in threads, open threads beside Bookmarks on a phone on its side, and turn the phone without losing your place.
