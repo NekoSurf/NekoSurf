@@ -95,6 +95,14 @@ class OfflineThread {
 /// What saving a thread for offline came to.
 typedef OfflineSaveResult = ({int saved, int failed});
 
+typedef _NextSave = ({
+  List<Post> posts,
+  DateTime? copiedAt,
+  String? source,
+  String? lastModified,
+  Completer<OfflineSaveResult> done,
+});
+
 /// The threads saved for offline, kept in a folder each until they're
 /// removed, so they open with their images and videos without a connection.
 /// Images and videos are looked up here first ([fileFor]).
@@ -136,6 +144,10 @@ class OfflineThreads extends ChangeNotifier {
   /// How far along each thread being saved is, from 0 to 1.
   final Map<String, double> _saving = <String, double>{};
 
+  /// What to save once the save going on of each thread is done: it was
+  /// asked to be saved again meanwhile, with these posts.
+  final Map<String, _NextSave> _next = <String, _NextSave>{};
+
   /// Newest first.
   List<OfflineThread> get threads =>
       _threads.values.toList()..sort((a, b) => b.savedAt.compareTo(a.savedAt));
@@ -167,10 +179,12 @@ class OfflineThreads extends ChangeNotifier {
   }
 
   /// Whether some file of [posts] isn't saved yet, as for new posts in a
-  /// thread saved before they came.
+  /// thread saved before they came, or one that failed. A post 4chan deleted
+  /// can't have its files saved any more.
   bool lacksFilesOf(List<Post> posts) => posts.any(
     (Post post) =>
         post.hasFile &&
+        !post.deleted &&
         (fileFor(post.fileUrl) == null || fileFor(post.thumbnailUrl) == null),
   );
 
@@ -184,8 +198,9 @@ class OfflineThreads extends ChangeNotifier {
 
   /// Reads what was saved before, and carries on with saves cut short.
   /// Meant for launch, and to try again if that failed.
-  Future<void> load() =>
-      _loading ??= _load().whenComplete(() => _loading = null);
+  Future<void> load() => _loading ??= _load().whenComplete(
+    () => _loading = null,
+  );
   Future<void>? _loading;
 
   Future<void> _load() async {
@@ -330,11 +345,13 @@ class OfflineThreads extends ChangeNotifier {
   }
 
   /// Saves the thread [posts] make up for offline: its text, in the
-  /// [ThreadStore], and each image and video with its thumbnail. Saved again, it adds what's new, tries
-  /// what failed before and lets go of the files of posts no longer there.
-  /// What's seen already is copied from the caches. [posts] loaded at
-  /// [copiedAt], from the archive named [source] or from 4chan as it was at
-  /// [lastModified], are kept as such.
+  /// [ThreadStore], and each image and video with its thumbnail. Saved
+  /// again, it adds what's new, tries what failed before and lets go of the
+  /// files of posts no longer there. What's seen already is copied from the
+  /// caches. [posts] loaded at [copiedAt], from the archive named [source]
+  /// or from 4chan as it was at [lastModified], are kept as such. Asked
+  /// while it's being saved, it's saved again once that's done, with the
+  /// posts asked last.
   Future<OfflineSaveResult> save(
     List<Post> posts, {
     DateTime? copiedAt,
@@ -347,7 +364,16 @@ class OfflineThreads extends ChangeNotifier {
     final Post op = posts.first;
     final String key = keyOf(op.board, op.no);
     if (_saving.containsKey(key)) {
-      return (saved: 0, failed: 0);
+      final Completer<OfflineSaveResult> done =
+          _next[key]?.done ?? Completer<OfflineSaveResult>();
+      _next[key] = (
+        posts: posts,
+        copiedAt: copiedAt,
+        source: source,
+        lastModified: lastModified,
+        done: done,
+      );
+      return done.future;
     }
     _saving[key] = 0;
     notifyListeners();
@@ -361,6 +387,18 @@ class OfflineThreads extends ChangeNotifier {
       );
     } finally {
       _saving.remove(key);
+      final _NextSave? next = _next.remove(key);
+      if (next != null) {
+        // Marked as being saved again at once, so it doesn't look done.
+        unawaited(
+          save(
+            next.posts,
+            copiedAt: next.copiedAt,
+            source: next.source,
+            lastModified: next.lastModified,
+          ).then(next.done.complete, onError: next.done.completeError),
+        );
+      }
       notifyListeners();
     }
   }
@@ -426,6 +464,12 @@ class OfflineThreads extends ChangeNotifier {
       } else {
         left.add(url);
       }
+    }
+
+    // Listed before the first file comes, so a save cut short, even before
+    // that, carries on at the next launch.
+    if (left.isNotEmpty) {
+      await _write(op, folder, files, failed: left.length, unfinished: true);
     }
 
     int failed = 0;

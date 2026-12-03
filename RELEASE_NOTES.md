@@ -12,3 +12,4 @@
 
 - Replies you'd read no longer come back as unread when a thread saved for offline opens
 - A thread that's archived or closed while you read it now says so under its title, even when no new replies came
+- A thread saved for offline no longer misses the images and videos of replies that come in while it's being saved, and a save cut short as it starts carries on the next time you open the app

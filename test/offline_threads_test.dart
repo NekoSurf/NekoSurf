@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -17,6 +18,8 @@ void main() {
 
   final List<String> asked = <String>[];
   Set<String> failing = <String>{};
+  // Files wait for this, while it's there.
+  Future<void>? held;
 
   setUpAll(() {
     // httpClient is made on first use, here, around this one.
@@ -25,6 +28,7 @@ void main() {
       () => MockClient((http.Request request) async {
         final String url = request.url.toString();
         asked.add(url);
+        await held;
         return failing.contains(url)
             ? http.Response('', 404)
             : http.Response('bytes of $url', 200);
@@ -39,6 +43,7 @@ void main() {
   setUp(() {
     asked.clear();
     failing = <String>{};
+    held = null;
     dir = Directory.systemTemp.createTempSync('offline_threads_test');
     // The caches ask where to keep their files.
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -232,6 +237,47 @@ void main() {
     expect(asked, [video]);
     expect(restarted.thread('g', 1)!.unfinished, isFalse);
     expect(restarted.fileFor(video), isNotNull);
+  });
+
+  test('a save cut short before its first file carries on too', () async {
+    final Completer<void> hold = Completer<void>();
+    held = hold.future;
+    final Future<OfflineSaveResult> saving = offline.save(thread);
+    for (int i = 0; i < 50 && asked.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+
+    // As if the app was closed now.
+    final OfflineThreads restarted = OfflineThreads(
+      () async => Directory('${dir.path}/offline'),
+    );
+    await restarted.load();
+    expect(restarted.thread('g', 1)?.unfinished, isTrue);
+
+    hold.complete();
+    await saving;
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(restarted.thread('g', 1)!.unfinished, isFalse);
+  });
+
+  test('asked again while saving, it saves the newest posts after', () async {
+    final Completer<void> hold = Completer<void>();
+    held = hold.future;
+    final Future<OfflineSaveResult> first = offline.save(thread);
+    final List<Post> more = <Post>[
+      ...thread,
+      Post(board: 'g', no: 4, resto: 1, tim: 400, ext: '.png'),
+    ];
+    final Future<OfflineSaveResult> second = offline.save(thread);
+    final Future<OfflineSaveResult> third = offline.save(more);
+    hold.complete();
+
+    expect(await first, (saved: 4, failed: 0));
+    // The two asked meanwhile are one more save, of the newest.
+    expect(await second, (saved: 6, failed: 0));
+    expect(await third, (saved: 6, failed: 0));
+    expect(offline.fileFor('https://i.4cdn.org/g/400.png'), isNotNull);
+    expect(offline.savingProgress('g', 1), isNull);
   });
 
   test('files saved from 4chan are found from an archive', () async {

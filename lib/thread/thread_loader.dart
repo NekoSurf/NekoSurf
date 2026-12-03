@@ -313,28 +313,22 @@ class ThreadLoader extends ChangeNotifier {
     _saveNewFiles(before, posts);
   }
 
-  /// A thread saved for offline saves the files of posts that came since.
+  /// A thread saved for offline saves the files it hasn't yet: of posts
+  /// that came since, or that failed before.
   void _saveNewFiles(List<Post> before, List<Post> posts) {
     final OfflineThreads offline = OfflineThreads.instance;
     if (before.isEmpty ||
         !offline.isSaved(board, thread) ||
-        offline.savingProgress(board, thread) != null) {
+        !offline.lacksFilesOf(posts)) {
       return;
     }
-    final Set<int> known = <int>{for (final Post post in before) post.no};
-    final List<Post> arrived = <Post>[
-      for (final Post post in posts)
-        if (!known.contains(post.no)) post,
-    ];
-    if (offline.lacksFilesOf(arrived)) {
-      unawaited(
-        offline.save(
-          posts,
-          source: _archive?.name,
-          lastModified: _archive == null ? _lastModified : null,
-        ),
-      );
-    }
+    unawaited(
+      offline.save(
+        posts,
+        source: _archive?.name,
+        lastModified: _archive == null ? _lastModified : null,
+      ),
+    );
   }
 
   void _show(List<Post> posts, {required bool fresh}) {
