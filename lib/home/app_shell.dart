@@ -15,6 +15,7 @@ import 'package:flutter_chan/ui/dash_dialogs.dart';
 import 'package:flutter_chan/ui/dash_header.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/keys.dart';
+import 'package:flutter_chan/ui/master_detail.dart';
 import 'package:flutter_chan/ui/status_bar_tap.dart';
 import 'package:flutter_chan/ui/window_size.dart';
 import 'package:provider/provider.dart';
@@ -29,7 +30,8 @@ class AppShell extends StatefulWidget {
 /// The app's tabs, in the tab bar's order.
 enum _Tab { boards, saved, bookmarks, settings }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell>
+    with SingleTickerProviderStateMixin {
   static const Map<_Tab, Widget> _pages = <_Tab, Widget>{
     _Tab.boards: Dashboard(),
     _Tab.saved: SavedTab(),
@@ -63,6 +65,49 @@ class _AppShellState extends State<AppShell> {
   final CloudSync _sync = CloudSync.instance;
   bool _showingAlert = false;
 
+  /// The tabs whose page has asked the sidebar to fold away, for a thread
+  /// beside its list (see [SideBarFold]). It's away while one of them is
+  /// shown, and back for the others, so they can be gone to.
+  final Set<_Tab> _sideBarAwayFor = <_Tab>{};
+
+  late final AnimationController _sideBarFolding = AnimationController(
+    vsync: this,
+    duration: MasterDetail.duration,
+  );
+
+  /// How far the sidebar's folded away, as the thread beside the list
+  /// comes in and goes.
+  late final CurvedAnimation _sideBarFolded = CurvedAnimation(
+    parent: _sideBarFolding,
+    curve: MasterDetail.curve,
+    reverseCurve: MasterDetail.curve.flipped,
+  );
+
+  /// Each tab's way to ask, the same each build.
+  late final Map<_Tab, FoldSideBar> _foldSideBarFor = {
+    for (final _Tab tab in _Tab.values)
+      tab: (bool away, {bool animate = true}) {
+        if (!mounted ||
+            (away ? !_sideBarAwayFor.add(tab) : !_sideBarAwayFor.remove(tab))) {
+          return;
+        }
+        _foldSideBar(animate: animate);
+      },
+  };
+
+  /// Folds the sidebar away for the tab shown, if it asked, or brings it
+  /// back; at once, without [animate], as when the phone turns.
+  void _foldSideBar({bool animate = true}) {
+    final bool away = _sideBarAwayFor.contains(_currentTab);
+    if (!animate) {
+      _sideBarFolding.value = away ? 1 : 0;
+    } else if (away) {
+      _sideBarFolding.forward();
+    } else {
+      _sideBarFolding.reverse();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +127,8 @@ class _AppShellState extends State<AppShell> {
     for (final ScrollController scroll in _scrolls.values) {
       scroll.dispose();
     }
+    _sideBarFolded.dispose();
+    _sideBarFolding.dispose();
     _sync.removeListener(_syncChanged);
     super.dispose();
   }
@@ -133,6 +180,7 @@ class _AppShellState extends State<AppShell> {
       _currentTab = tab;
       _builtTabs.add(tab);
     });
+    _foldSideBar();
     if (tab == _Tab.settings) {
       _sync.markNoticeSeen();
     }
@@ -156,11 +204,18 @@ class _AppShellState extends State<AppShell> {
     final _Tab current = shown.contains(_currentTab)
         ? _currentTab
         : _Tab.boards;
+    final bool atSide = dashTabsAtSide(context);
+    final double sideBarWidth =
+        kDashSideBarWidth + MediaQuery.paddingOf(context).left;
+    final EdgeInsets bleed = SideBleed.of(context);
 
     final Widget pages = ShowBoardsTab(
       show: () => _selectTab(_Tab.boards),
       child: IndexedStack(
         key: _pagesKey,
+        // Pages' tinted tops and headers reach the window's edges (see
+        // SideBleed).
+        clipBehavior: Clip.none,
         // Every tab keeps its place, shown in the tab bar or not: the stack
         // goes by position, so the others keep their state when Saved goes.
         index: current.index,
@@ -170,9 +225,14 @@ class _AppShellState extends State<AppShell> {
               enabled: tab == current,
               child: _builtTabs.contains(tab) && shown.contains(tab)
                   // A page's list scrolls with the controller it's given.
-                  ? PrimaryScrollController(
-                      controller: _scrolls[tab]!,
-                      child: _pages[tab]!,
+                  ? SideBarFold(
+                      width: atSide ? sideBarWidth : 0,
+                      folded: _sideBarFolded,
+                      fold: _foldSideBarFor[tab],
+                      child: PrimaryScrollController(
+                        controller: _scrolls[tab]!,
+                        child: _pages[tab]!,
+                      ),
                     )
                   : const SizedBox.shrink(),
             ),
@@ -218,41 +278,78 @@ class _AppShellState extends State<AppShell> {
           final int selected = shown.indexOf(current);
           void onSelected(int index) => _selectTab(shown[index]);
 
-          if (dashTabsAtSide(context)) {
-            return Row(
-              children: [
-                DashSideBar(
-                  tabs: tabs,
-                  selectedIndex: selected,
-                  onSelected: onSelected,
+          if (atSide) {
+            final MediaQueryData media = MediaQuery.of(context);
+            // Its background reaches the window's edge, across the strip
+            // beside it.
+            final Widget sideBar = MediaQuery(
+              data: media.copyWith(
+                padding: media.padding.copyWith(
+                  left: media.padding.left + bleed.left,
                 ),
-                Expanded(
-                  // The sidebar has the window's left edge.
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeLeft: true,
-                    child: PaneSize(
-                      child: DashTabBarScope(
-                        atBottom: false,
-                        child: Stack(
-                          children: [
-                            pages,
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: MediaQuery.paddingOf(context).bottom + 24,
-                              child: const Center(child: CloudSyncProgress()),
-                            ),
-                          ],
+              ),
+              child: DashSideBar(
+                tabs: tabs,
+                selectedIndex: selected,
+                onSelected: onSelected,
+              ),
+            );
+            return AnimatedBuilder(
+              animation: _sideBarFolded,
+              // The sidebar has the window's left edge.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeLeft: true,
+                child: PaneSize(
+                  child: DashTabBarScope(
+                    atBottom: false,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        pages,
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: MediaQuery.paddingOf(context).bottom + 24,
+                          child: const Center(child: CloudSyncProgress()),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
-              ],
+              ),
+              // Folding away, it slides out to the left, past the window's
+              // edge, and the page widens into its place. The page reaches
+              // under it to the edge, and shows there as it goes.
+              builder: (BuildContext context, Widget? content) {
+                final double folded = _sideBarFolded.value;
+                final double shown = sideBarWidth * (1 - folded);
+                final double sideBarRight = shown - bleed.left * folded;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: shown,
+                      top: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: content!,
+                    ),
+                    if (folded < 1)
+                      Positioned(
+                        left: sideBarRight - sideBarWidth - bleed.left,
+                        top: 0,
+                        bottom: 0,
+                        width: sideBarWidth + bleed.left,
+                        child: sideBar,
+                      ),
+                  ],
+                );
+              },
             );
           }
           return Stack(
+            clipBehavior: Clip.none,
             children: [
               pages,
               Positioned(

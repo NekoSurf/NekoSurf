@@ -13,9 +13,16 @@
 ### 🖼️ Smaller images in threads
 - Choose how big images and videos are in threads, in Settings → Threads → Image size: Large as before, Medium, or Small, which shows just a thumbnail beside the post's text and opens the full image when you tap it
 
+### 📱 Threads beside the list on more screens
+- On a phone on its side, a thread you open from Bookmarks opens beside the list when there's room for both, as it does from a board, History or Search; the tabs fold away while it's open and come back when you go back
+- Threads now open beside the list on 6.1-inch iPhones on their side, such as iPhone 15 and 16, and on an iPad mini upright
+
 ## What's fixed
 
 - Turning your phone no longer takes you back to the Boards tab, or reloads the board or thread you're reading
+- Opening a thread beside a list narrows the list at once, instead of rearranging its cards several times on the way
+- A thread beside the list no longer slides in again each time you turn your phone, as it moves over the list and back beside it
+- On a phone on its side, the tinted top of each page and its header reach the edges of the screen, instead of stopping beside the camera and the corners
 - Replies you'd read no longer come back as unread when a thread saved for offline opens
 - Bookmarked and saved threads keep which replies you've read and where you left off for as long as they stay bookmarked or saved, not just a week after you last opened them
 - A thread that's archived or closed while you read it now says so under its title, even when no new replies came

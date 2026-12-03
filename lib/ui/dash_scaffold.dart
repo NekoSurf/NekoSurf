@@ -80,6 +80,7 @@ class _DashScaffoldState extends State<DashScaffold> {
   Widget build(BuildContext context) {
     final double top = MediaQuery.paddingOf(context).top;
     final double bottom = MediaQuery.paddingOf(context).bottom;
+    final EdgeInsets bleed = SideBleed.of(context);
     final double barSpace =
         !widget.reserveTabBarSpace || !DashTabBarScope.atBottomOf(context)
         ? 0
@@ -93,13 +94,15 @@ class _DashScaffoldState extends State<DashScaffold> {
       child: Material(
         color: DashColors.page(context),
         child: Stack(
+          // The tinted top and the header reach the window's edges.
+          clipBehavior: Clip.none,
           children: [
             // The top of the page, tinted with the theme's colours and fading
             // into it, scrolling away with the list.
             Positioned(
               top: 0,
-              left: 0,
-              right: 0,
+              left: -bleed.left,
+              right: -bleed.right,
               height: top + kDashHeaderHeight + 320,
               child: IgnorePointer(
                 child: ValueListenableBuilder<double>(
@@ -149,8 +152,8 @@ class _DashScaffoldState extends State<DashScaffold> {
             ),
             Positioned(
               top: 0,
-              left: 0,
-              right: 0,
+              left: -bleed.left,
+              right: -bleed.right,
               child: DashHeader(
                 title: widget.title,
                 subtitle: widget.subtitle,
@@ -158,6 +161,7 @@ class _DashScaffoldState extends State<DashScaffold> {
                 showBack: ModalRoute.of(context)?.canPop ?? false,
                 actions: widget.actions,
                 elevated: _elevated || DashHeaderLine.alwaysOf(context),
+                bleed: bleed,
               ),
             ),
           ],
@@ -225,6 +229,7 @@ class DashBarScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
+    final EdgeInsets bleed = SideBleed.of(context);
 
     return StatusBarTap(
       onTap:
@@ -233,6 +238,8 @@ class DashBarScaffold extends StatelessWidget {
       child: Material(
         color: DashColors.page(context),
         child: Stack(
+          // The header reaches the window's edges.
+          clipBehavior: Clip.none,
           children: [
             // Children keep using paddingOf(context).top to clear the header.
             MediaQuery(
@@ -245,14 +252,15 @@ class DashBarScaffold extends StatelessWidget {
             ),
             Positioned(
               top: 0,
-              left: 0,
-              right: 0,
+              left: -bleed.left,
+              right: -bleed.right,
               child: DashHeader(
                 title: title,
                 subtitle: subtitle,
                 showBack: ModalRoute.of(context)?.canPop ?? false,
                 actions: actions,
                 elevated: true,
+                bleed: bleed,
               ),
             ),
           ],

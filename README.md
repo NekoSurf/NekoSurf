@@ -58,9 +58,9 @@
 - Search for an image or video on Google, Google Lens, Yandex, Bing, SauceNAO, IQDB, TinEye or trace.moe, or find the same file in 4chan's archives; for a video, search the frame it's showing
 - Turn on iCloud sync to keep your saved media, bookmarks, history, favorite boards, filters and settings the same on your iPhone and iPad, and get them back after reinstalling; or back them up to a file
 
-### 🖥️ On iPad, iPhone Duo and tablets
+### 🖥️ On iPad, iPhone Duo, tablets and phones on their side
 
-- In a wide window, the tabs move down the side, and threads open beside the board, bookmarks, history or search they're picked from, so you can read one and pick the next
+- In a wide window, the tabs move down the side, and threads open beside the board, bookmarks, history or search they're picked from, so you can read one and pick the next; on a phone on its side, the tabs fold away while a thread is open beside your bookmarks
 - Lists and threads keep to a column you can read, and a tall image fits on the screen
 - With a trackpad or mouse, right-click for the menu that holding opens; with a keyboard, the arrows or J and K go post by post, N jumps to the next unread post, Cmd+R refreshes, Cmd+F searches a board, Cmd+1 to Cmd+4 switch tabs, and Esc goes back
 

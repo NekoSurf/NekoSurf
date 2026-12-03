@@ -87,6 +87,7 @@ class DashHeader extends StatelessWidget {
     this.showBack = false,
     this.actions = const [],
     this.elevated = false,
+    this.bleed = EdgeInsets.zero,
   });
 
   final String title;
@@ -95,6 +96,10 @@ class DashHeader extends StatelessWidget {
   final bool showBack;
   final List<Widget> actions;
   final bool elevated;
+
+  /// How far it reaches past the page's sides, placed that far out (see
+  /// [SideBleed]): its background goes there, its title and buttons don't.
+  final EdgeInsets bleed;
 
   @override
   Widget build(BuildContext context) {
@@ -112,7 +117,12 @@ class DashHeader extends StatelessWidget {
           // DashScaffold.wash) runs on under it; frosted once scrolled.
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            padding: EdgeInsets.fromLTRB(16, top + 8, 12, 10),
+            padding: EdgeInsets.fromLTRB(
+              16 + bleed.left,
+              top + 8,
+              12 + bleed.right,
+              10,
+            ),
             decoration: BoxDecoration(
               color: DashColors.page(
                 context,

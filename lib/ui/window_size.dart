@@ -97,7 +97,9 @@ class PaneSize extends StatelessWidget {
 /// screens; iOS asks for room beside them all the way down.
 ///
 /// Pages only make room above and below themselves, so this takes care of
-/// the sides for them: inside it, the window has none to keep clear of.
+/// the sides for them: inside it, the window has none to keep clear of. A
+/// page's tinted top and header still reach the window's edges, across the
+/// strips (see [SideBleed]).
 class SideSafeArea extends StatelessWidget {
   const SideSafeArea({super.key, required this.child});
 
@@ -121,9 +123,50 @@ class SideSafeArea extends StatelessWidget {
           context: context,
           removeLeft: true,
           removeRight: true,
-          child: child,
+          child: SideBleed.beyond(context, padding, child: child),
         ),
       ),
     );
   }
+}
+
+/// How far past its box's sides a page's backgrounds reach, its tinted top
+/// and header, to meet the window's edges across the strips [SideSafeArea]
+/// leaves, as bars do on iOS. What's on them stays in the box.
+///
+/// A page beside another, as a thread beside its list, doesn't reach on
+/// that side. One beside the tabs' sidebar reaches under it, and shows
+/// there as the sidebar folds away.
+class SideBleed extends InheritedWidget {
+  const SideBleed({
+    super.key,
+    required this.left,
+    required this.right,
+    required super.child,
+  });
+
+  /// [child] reaching past [padding] as well as what's around it does.
+  SideBleed.beyond(
+    BuildContext context,
+    EdgeInsets padding, {
+    super.key,
+    required super.child,
+  }) : left = of(context).left + padding.left,
+       right = of(context).right + padding.right;
+
+  final double left;
+  final double right;
+
+  /// How far, at each side; nothing outside a [SideSafeArea].
+  static EdgeInsets of(BuildContext context) {
+    final SideBleed? bleed = context
+        .dependOnInheritedWidgetOfExactType<SideBleed>();
+    return bleed == null
+        ? EdgeInsets.zero
+        : EdgeInsets.only(left: bleed.left, right: bleed.right);
+  }
+
+  @override
+  bool updateShouldNotify(SideBleed oldWidget) =>
+      left != oldWidget.left || right != oldWidget.right;
 }

@@ -12,7 +12,20 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 /// keeps working. A page that needs sideways drags for itself, like the
 /// fullscreen viewer, should stay a plain route.
 class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
-  BackSwipePageRoute({required super.builder, super.settings});
+  BackSwipePageRoute({
+    required super.builder,
+    super.settings,
+    this.slideIn = true,
+  });
+
+  /// Whether it slides in when it opens. Without, it's there at once, as a
+  /// thread that moves beside its list or over it as the phone turns; it
+  /// still slides out when it's left.
+  final bool slideIn;
+
+  @override
+  Duration get transitionDuration =>
+      slideIn ? super.transitionDuration : Duration.zero;
 
   static const double _flingVelocity = 1; // Screen widths per second.
 
