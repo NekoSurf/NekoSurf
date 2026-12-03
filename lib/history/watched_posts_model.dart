@@ -187,8 +187,13 @@ class WatchedPostsProvider
   /// posted since the newest noted are unseen and new. What's noted only
   /// goes forward: posts noted before, here or on another device, never
   /// come back as new, and unseen ones newer than these, noted on another
-  /// device or from a later answer, stay unseen.
-  void noteThreadPosts(int thread, List<int> posts) {
+  /// device or from a later answer, stay unseen. Posts 4chan has [deleted]
+  /// are still listed, but don't count as unread, or as replies.
+  void noteThreadPosts(
+    int thread,
+    List<int> posts, {
+    Set<int> deleted = const <int>{},
+  }) {
     if (posts.isEmpty) {
       return;
     }
@@ -203,11 +208,12 @@ class WatchedPostsProvider
     }
     // Gone from among them before they were shown, so never to be read.
     final Set<int> listed = posts.toSet();
-    memory.unseen.removeWhere(
-      (int post) => post < last && !listed.contains(post),
-    );
+    memory.unseen
+      ..removeWhere((int post) => post < last && !listed.contains(post))
+      ..removeAll(deleted);
     memory.newestPost = max(newest ?? 0, last);
-    memory.knownReplies = posts.length - 1;
+    memory.knownReplies =
+        posts.length - 1 - posts.where(deleted.contains).length;
     memory.lastRead = DateTime.now();
     _schedulePersist();
     notifyListeners();

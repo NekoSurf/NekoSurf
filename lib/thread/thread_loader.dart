@@ -18,6 +18,32 @@ typedef ThreadPostsListener =
 /// How 4chan answered a check for what's changed.
 typedef ThreadUpdate = ({int status, List<Post>? posts, String? lastModified});
 
+/// The thread as 4chan has it now, [fresh], with the posts [shown] before
+/// that 4chan has since deleted, marked so, oldest first. Unless [fresh] is
+/// known to be [newer] than [shown], only those older than the newest it
+/// has: an answer that's behind can't have the newest.
+List<Post> mergeFreshPosts(
+  List<Post> shown,
+  List<Post> fresh, {
+  bool newer = false,
+}) {
+  if (shown.isEmpty || fresh.isEmpty) {
+    return fresh;
+  }
+  final Set<int> there = <int>{for (final Post post in fresh) post.no};
+  final int newest = fresh.map((Post post) => post.no).reduce(max);
+  final List<Post> gone = <Post>[
+    for (final Post post in shown)
+      if (!there.contains(post.no) && (newer || post.no < newest))
+        post.markedDeleted,
+  ];
+  if (gone.isEmpty) {
+    return fresh;
+  }
+  return <Post>[...fresh, ...gone]
+    ..sort((Post a, Post b) => a.no.compareTo(b.no));
+}
+
 /// Loads a thread and keeps it up to date while it's open: the copy kept when
 /// it last loaded first, if there is one, then the thread as 4chan has it,
 /// and then whatever changes, every so often while it's on screen. What
@@ -216,8 +242,15 @@ class ThreadLoader extends ChangeNotifier {
       }
       _stopped = !_isLiveIn(posts);
       // Whatever changed, even with nothing new: a post's text, a file
-      // deleted, or the thread archived or closed.
-      _applyFresh(posts);
+      // deleted, or the thread archived or closed. Posts deleted since stay,
+      // the newest too if 4chan said it's changed since what's on show.
+      _applyFresh(
+        mergeFreshPosts(
+          _posts,
+          posts,
+          newer: _isBefore(since, answer.lastModified),
+        ),
+      );
       return added;
     } catch (_) {
       _backOff();

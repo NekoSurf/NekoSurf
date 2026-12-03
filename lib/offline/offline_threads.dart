@@ -385,9 +385,17 @@ class OfflineThreads extends ChangeNotifier {
     final Directory folder = await _folderOf(op.board, op.no);
     await folder.create(recursive: true);
 
+    final Map<String, String> before =
+        _threads[key]?.files ?? const <String, String>{};
     final List<String> urls = <String>[
       for (final Post post in posts)
-        if (post.hasFile) ...[post.fileUrl, post.thumbnailUrl],
+        // Deleted from 4chan, a post's files are kept if they were saved,
+        // but can't be fetched any more.
+        if (post.hasFile &&
+            (!post.deleted || before.containsKey(post.fileUrl))) ...[
+          post.fileUrl,
+          post.thumbnailUrl,
+        ],
     ];
     final Set<String> wanted = urls.map(_nameOf).toSet();
     final Map<String, String> files = <String, String>{

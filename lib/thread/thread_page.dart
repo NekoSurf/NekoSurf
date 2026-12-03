@@ -467,7 +467,14 @@ class _ThreadPageState extends State<ThreadPage>
     // A copy can be older than what's been read, here or on another device:
     // only the thread as it is now says what's new.
     if (fresh) {
-      watched.noteThreadPosts(widget.thread, numbers);
+      watched.noteThreadPosts(
+        widget.thread,
+        numbers,
+        deleted: <int>{
+          for (final Post post in posts)
+            if (post.deleted) post.no,
+        },
+      );
     }
     rebuildRows();
   }

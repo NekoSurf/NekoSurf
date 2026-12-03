@@ -382,4 +382,98 @@ void main() {
       });
     });
   });
+
+  group('posts 4chan deleted', () {
+    test('stay, marked deleted, where they were', () {
+      final List<Post> merged = mergeFreshPosts(_posts(5), <Post>[
+        for (final Post post in _posts(6))
+          if (post.no != 3) post,
+      ]);
+      expect(merged.map((Post p) => p.no), [1, 2, 3, 4, 5, 6]);
+      expect(merged.where((Post p) => p.deleted).map((Post p) => p.no), [3]);
+    });
+
+    test('come back as they are if 4chan has them again', () {
+      final List<Post> merged = mergeFreshPosts(<Post>[
+        for (final Post post in _posts(4)) post.markedDeleted,
+      ], _posts(4));
+      expect(merged.where((Post p) => p.deleted), isEmpty);
+    });
+
+    test('newer than what 4chan answered are left out', () {
+      // An answer from before they were posted.
+      final List<Post> merged = mergeFreshPosts(_posts(6), _posts(4));
+      expect(merged.map((Post p) => p.no), [1, 2, 3, 4]);
+    });
+
+    test('the newest too, once 4chan says it changed since', () {
+      final List<Post> merged = mergeFreshPosts(
+        _posts(6),
+        _posts(5),
+        newer: true,
+      );
+      expect(merged.map((Post p) => p.no), [1, 2, 3, 4, 5, 6]);
+      expect(merged.last.deleted, isTrue);
+    });
+
+    test('the newest, while it is open', () {
+      fakeAsync((FakeAsync async) {
+        int asked = 0;
+        final ThreadLoader thread = loader((_) {
+          asked++;
+          return (
+            status: 200,
+            posts: _posts(asked == 1 ? 5 : 4),
+            lastModified: _at(asked),
+          );
+        });
+        thread.open();
+        async.flushMicrotasks();
+        async.elapse(ThreadLoader.minInterval);
+
+        expect(asked, 2);
+        expect(thread.posts.map((Post p) => p.no), [1, 2, 3, 4, 5]);
+        expect(thread.posts.last.deleted, isTrue);
+        thread.dispose();
+      });
+    });
+
+    test('are kept with the copy', () {
+      final Post post = Post(board: 'g', no: 2, com: 'Hi').markedDeleted;
+      final Post read = Post.fromJson(post.toJson(), 'g');
+      expect(read.deleted, isTrue);
+      expect(read.com, 'Hi');
+      expect(
+        Post.fromJson(Post(board: 'g', no: 2).toJson(), 'g').deleted,
+        isFalse,
+      );
+    });
+
+    test('while it is open, stay on show', () {
+      fakeAsync((FakeAsync async) {
+        int asked = 0;
+        final ThreadLoader thread = loader((_) {
+          asked++;
+          return (
+            status: 200,
+            posts: asked == 1
+                ? _posts(5)
+                : <Post>[
+                    for (final Post post in _posts(6))
+                      if (post.no != 2) post,
+                  ],
+            lastModified: '$asked',
+          );
+        });
+        thread.open();
+        async.flushMicrotasks();
+        async.elapse(ThreadLoader.minInterval);
+
+        expect(thread.posts.map((Post p) => p.no), [1, 2, 3, 4, 5, 6]);
+        expect(thread.posts[1].deleted, isTrue);
+        expect(store.copies['g_1']!.posts[1].deleted, isTrue);
+        thread.dispose();
+      });
+    });
+  });
 }

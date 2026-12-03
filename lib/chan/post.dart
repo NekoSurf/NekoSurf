@@ -34,6 +34,7 @@ class Post {
     this.filedeleted,
     this.archivedFileUrl,
     this.archivedThumbnailUrl,
+    this.deleted = false,
   });
 
   /// A post of [board], as 4chan's API describes it.
@@ -69,6 +70,7 @@ class Post {
     filedeleted: json['filedeleted'] as int?,
     archivedFileUrl: json['archived_file_url'] as String?,
     archivedThumbnailUrl: json['archived_thumbnail_url'] as String?,
+    deleted: json['deleted'] == 1,
   );
 
   /// A thread's opening post as it's remembered (bookmarks, history), which
@@ -131,7 +133,13 @@ class Post {
     'filedeleted': ?filedeleted,
     'archived_file_url': ?archivedFileUrl,
     'archived_thumbnail_url': ?archivedThumbnailUrl,
+    if (deleted) 'deleted': 1,
   };
+
+  /// The post as it was, now that 4chan has deleted it from the thread.
+  Post get markedDeleted => deleted
+      ? this
+      : Post.fromJson(<String, dynamic>{...toJson(), 'deleted': 1}, board);
 
   static const String _thumbnailSuffix = 's.jpg';
 
@@ -182,6 +190,10 @@ class Post {
   /// loaded from one (see fetchArchivedThread) rather than from 4chan.
   final String? archivedFileUrl;
   final String? archivedThumbnailUrl;
+
+  /// 4chan deleted it from the thread, which still has it as it last saw it
+  /// (see mergeFreshPosts).
+  final bool deleted;
 
   /// The upload ([tim]) if it's a spoiler, to cover it (see SpoilerCover).
   int? get spoilerUpload => spoiler == 1 ? tim : null;

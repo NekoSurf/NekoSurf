@@ -660,6 +660,14 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                               color: DashColors.danger,
                             ),
                           ),
+                        if (post.deleted)
+                          const TextSpan(
+                            text: '  Deleted',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontStyle: FontStyle.italic,
+                            ),
+                          ),
                         if (id != null) ...[
                           const TextSpan(text: '  '),
                           WidgetSpan(

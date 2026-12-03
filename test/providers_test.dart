@@ -300,6 +300,19 @@ void main() {
       expect(watched.newPosts(1), {4, 5});
     });
 
+    test("posts 4chan deleted aren't unread, or replies", () async {
+      SharedPreferences.setMockInitialValues({});
+      final WatchedPostsProvider watched = await watchedProvider();
+
+      watched.noteThreadPosts(1, [1, 2, 3]);
+      watched.noteThreadPosts(1, [1, 2, 3, 4, 5], deleted: {3, 5});
+
+      expect(watched.unseenPosts(1), {2, 4});
+      watched.markPostsSeen(1, [2, 4]);
+      // 4chan counts the replies it has: 2, 4 and one that's come since.
+      expect(watched.newReplies(1, 3), 1);
+    });
+
     test('marking a thread read clears what was left unread', () async {
       SharedPreferences.setMockInitialValues({});
       final WatchedPostsProvider watched = await watchedProvider();

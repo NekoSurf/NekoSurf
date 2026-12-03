@@ -267,6 +267,24 @@ void main() {
     expect(offline.thread('g', 1)!.mediaCount, 1);
   });
 
+  test('files of posts 4chan deleted stay, and are not fetched', () async {
+    failing = {video, videoThumb};
+    await offline.save(thread.take(1).toList());
+    asked.clear();
+    final Post gone = thread.first.markedDeleted;
+    final OfflineSaveResult result = await offline.save(<Post>[
+      gone,
+      thread[1],
+      // Deleted before its files were saved: they can't be any more.
+      thread[2].markedDeleted,
+    ]);
+
+    expect(asked, isEmpty);
+    expect(result, (saved: 2, failed: 0));
+    expect(offline.fileFor(image), isNotNull);
+    expect(offline.thread('g', 1)!.missing, 0);
+  });
+
   test('a copy saved keeps when it was loaded, and where from', () async {
     final DateTime loaded = DateTime(2026, 11, 1);
     await offline.save(thread, copiedAt: loaded, source: 'warosu');

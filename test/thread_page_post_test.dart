@@ -255,6 +255,36 @@ void main() {
     expect(find.text('File deleted'), findsOneWidget);
   });
 
+  testWidgets('a post 4chan deleted says so', (tester) async {
+    final Post post = Post(
+      board: 'g',
+      no: 2,
+      time: 1700000000,
+      com: 'Still here',
+    ).markedDeleted;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ThreadPagePost(
+            post: post,
+            thread: ThreadPosts(
+              board: 'g',
+              number: 1,
+              posts: [
+                Post(board: 'g', no: 1),
+                post,
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.textContaining('Deleted', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Still here', findRichText: true), findsWidgets);
+  });
+
   group('quotes', () {
     Future<void> pumpQuoting(WidgetTester tester, String com) async {
       final Post post = Post(board: 'g', no: 3, time: 1700000000, com: com);
