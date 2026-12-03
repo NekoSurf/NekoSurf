@@ -943,6 +943,7 @@ void main() {
       expect(watched.unseenPosts(7), {10, 11});
       Map<String, Object?> seen(Set<int> unseen, DateTime changedAt) =>
           change(SyncKind.threadMemory, '7', {
+            'newest': 11,
             'unseen': unseen.toList(),
             'lastRead': DateTime.now().toIso8601String(),
             'changedAt': changedAt.toIso8601String(),
@@ -952,7 +953,8 @@ void main() {
         'seq': ++seq,
       });
       await a.sync.processInbox();
-      expect(watched.unseenPosts(7), {10, 11});
+      // Read on the other device, even if it was a while ago.
+      expect(watched.unseenPosts(7), {11});
 
       inbox.add({
         ...seen(<int>{}, DateTime.now().add(const Duration(minutes: 1))),
@@ -991,6 +993,43 @@ void main() {
       expect(sent, isEmpty);
     },
   );
+
+  test('an older record from another device brings nothing read back, and '
+      'what it lacked goes back to it', () async {
+    final SharedPreferences prefs = await prefsWith({});
+    final a = await app(prefs);
+    await a.sync.turnOn();
+    a.watched.noteThreadPosts(7, [for (int no = 7; no <= 30; no++) no]);
+    a.watched.markThreadSeen(7);
+    a.watched.leftThread();
+    await pumpEventQueue();
+    sent.clear();
+
+    // Read only to 20 there, with 15 left, but changed since.
+    inbox.add({
+      ...change(SyncKind.threadMemory, '7', {
+        'newest': 20,
+        'unseen': <int>[15],
+        'topPost': 12,
+        'topPath': '12',
+        'lastRead': DateTime.now().toIso8601String(),
+        'changedAt': DateTime.now()
+            .add(const Duration(minutes: 1))
+            .toIso8601String(),
+      }),
+      'seq': ++seq,
+    });
+    await a.sync.processInbox();
+
+    expect(a.watched.unseenPosts(7), isEmpty);
+    expect(a.watched.threadMemory(7)?.newestPost, 30);
+    // Where it was left there is newer.
+    expect(a.watched.threadMemory(7)?.topPath, '12');
+    a.watched.leftThread();
+    await pumpEventQueue();
+    expect(sentIds(), contains(syncId(SyncKind.threadMemory, '7')));
+    a.watched.dispose();
+  });
 }
 
 /// A [SyncTarget] whose applying fails [failures] times, then works.

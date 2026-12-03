@@ -21,3 +21,4 @@ WHAT'S FIXED
 • A new reply quoting an older post and a newer one stays with the newer one below the thread, instead of showing in full among what you'd read
 • Hidden posts, and replies only to them, no longer stay below the thread as unread, and a hidden post no longer shows above a new reply to it
 • Folding a post counts the replies folded away with it as read
+• With iCloud sync, replies you've read on one device no longer come back as unread when the other device sends what it knows of the thread

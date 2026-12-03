@@ -1,1 +1,1 @@
-Choose how big images are in threads, down to a thumbnail beside the text that opens the full image when tapped.
+Threads you open are kept for a week and open at once, with only unread replies waiting below them and deleted posts kept, marked Deleted; and you can choose how big images are in threads.

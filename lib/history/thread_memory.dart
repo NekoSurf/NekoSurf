@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// What's remembered about a thread that's been open.
 class ThreadMemory {
   ThreadMemory({
@@ -98,4 +100,78 @@ class ThreadMemory {
       'changedAt': changedAt.toIso8601String(),
     };
   }
+
+  /// What's known of the thread here and on another device ([other]), as
+  /// one: a post's read if it's been read on either, as long as both had it;
+  /// one only one of them had takes what that one says. The newest post is
+  /// the newer of the two, so it only goes forward. Where it was left, what's
+  /// folded and what's hidden come from the one changed last.
+  ThreadMemory mergedWith(ThreadMemory other) {
+    // The same on each device, even when both changed at once, so they
+    // come to the same.
+    final ThreadMemory newer = other.changedAt.isAfter(changedAt)
+        ? other
+        : changedAt.isAfter(other.changedAt)
+        ? this
+        : _key(other).compareTo(_key(this)) > 0
+        ? other
+        : this;
+    bool knows(ThreadMemory memory, int post) =>
+        memory.newestPost != null && post <= memory.newestPost!;
+    final Set<int> unseen = <int>{
+      for (final int post in <int>{...this.unseen, ...other.unseen})
+        if (knows(this, post) && knows(other, post)
+            ? this.unseen.contains(post) && other.unseen.contains(post)
+            : knows(this, post)
+            ? this.unseen.contains(post)
+            : knows(other, post)
+            ? other.unseen.contains(post)
+            : this.unseen.contains(post) && other.unseen.contains(post))
+          post,
+    };
+    int? larger(int? a, int? b) => a == null ? b : (b == null || a > b ? a : b);
+    int? smaller(int? a, int? b) =>
+        a == null ? b : (b == null || a < b ? a : b);
+    final int? newest = larger(newestPost, other.newestPost);
+    return ThreadMemory(
+      newestPost: newest,
+      firstNewestPost: smaller(firstNewestPost, other.firstNewestPost),
+      // As of the one that knew the most posts.
+      knownReplies: (other.newestPost ?? 0) > (newestPost ?? 0)
+          ? other.knownReplies ?? knownReplies
+          : (newestPost ?? 0) > (other.newestPost ?? 0)
+          ? knownReplies ?? other.knownReplies
+          : larger(knownReplies, other.knownReplies),
+      unseen: unseen,
+      folded: Set<String>.of(newer.folded),
+      primaryParents: Map<int, int>.of(newer.primaryParents),
+      hiddenPosts: Set<int>.of(newer.hiddenPosts),
+      hiddenIds: Set<String>.of(newer.hiddenIds),
+      topPost: newer.topPost,
+      topPath: newer.topPath,
+      topAlignment: newer.topAlignment,
+      lastRead: lastRead.isAfter(other.lastRead) ? lastRead : other.lastRead,
+      changedAt: newer.changedAt,
+    );
+  }
+
+  /// Whether [other] says the same of the thread.
+  bool isSameAs(ThreadMemory other) => _key(this) == _key(other);
+
+  static String _key(ThreadMemory memory) =>
+      jsonEncode(_sorted(memory.toJson()));
+
+  static Map<String, dynamic> _sorted(Map<String, dynamic> json) =>
+      <String, dynamic>{
+        for (final MapEntry<String, dynamic> entry in json.entries)
+          entry.key: entry.value is List
+              ? (List<Object?>.of(entry.value as List)
+                  ..sort((Object? a, Object? b) => '$a'.compareTo('$b')))
+              : entry.value is Map
+              ? Map<String, dynamic>.fromEntries(
+                  (entry.value as Map<String, dynamic>).entries.toList()
+                    ..sort((a, b) => a.key.compareTo(b.key)),
+                )
+              : entry.value,
+      };
 }

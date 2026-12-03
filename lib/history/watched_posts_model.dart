@@ -382,12 +382,24 @@ class WatchedPostsProvider
         continue;
       }
       final ThreadMemory? here = _threadMemory[thread];
-      if (remote.lastRead.isBefore(cutoff) ||
-          (here != null && !remote.changedAt.isAfter(here.changedAt))) {
+      if (remote.lastRead.isBefore(cutoff) && here == null) {
         continue;
       }
-      _threadMemory[thread] = remote;
-      _changed.remove(thread);
+      // Merged, so what's read on one device isn't unread again for the
+      // other's older or newer record.
+      final ThreadMemory merged = here == null
+          ? remote
+          : here.mergedWith(remote);
+      if (merged.isSameAs(remote)) {
+        _changed.remove(thread);
+      } else {
+        // The other devices are told what this one knew that it didn't.
+        _changed.add(thread);
+      }
+      if (here != null && merged.isSameAs(here)) {
+        continue;
+      }
+      _threadMemory[thread] = merged;
       changed = true;
     }
     if (changed) {
@@ -396,5 +408,6 @@ class WatchedPostsProvider
       notifyListeners();
       await _store();
     }
+    _syncSoon();
   }
 }
