@@ -607,11 +607,16 @@ class VideoServer {
       if (reader != null) {
         download.seek(start);
         int sent = start;
+        // Where the next read starts without moving there (see _fetch).
+        int? readerAt;
         while (sent <= end) {
           final int available = min(download.arrivedFrom(sent), end + 1);
           if (available > sent) {
-            await reader.setPosition(sent);
+            if (readerAt != sent) {
+              await reader.setPosition(sent);
+            }
             final Uint8List chunk = await reader.read(available - sent);
+            readerAt = sent + chunk.length;
             if (chunk.isEmpty) {
               break;
             }
@@ -909,14 +914,21 @@ class _Download {
     _at = position;
     bool stopped = false;
     final RandomAccessFile writer = await part.open(mode: FileMode.append);
+    // Where the next write lands without moving there: chunks follow on.
+    int? writerAt;
     try {
       await for (final List<int> chunk in response.stream) {
         if (_cancelled) {
           break;
         }
         // Readers open the file separately and see the bytes once written.
-        await writer.setPosition(_at);
+        // Each call is a round trip to the IO thread, for every chunk of
+        // every video: moving there only when needed saves half of them.
+        if (writerAt != _at) {
+          await writer.setPosition(_at);
+        }
         await writer.writeFrom(chunk);
+        writerAt = _at + chunk.length;
         _arrived(_at, _at + chunk.length);
         _at += chunk.length;
         if (_held || _seekTo != null) {

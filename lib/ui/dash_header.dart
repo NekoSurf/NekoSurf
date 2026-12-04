@@ -1,4 +1,3 @@
-import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -54,7 +53,7 @@ class _DashIconButtonState extends State<DashIconButton> {
               child: HoverHighlight(
                 child: Frosted(
                   radius: 14,
-                  blur: 16,
+                  blur: 0,
                   color: Colors.white.withValues(alpha: isDark ? 0.08 : 0.55),
                   borderColor: isDark
                       ? Colors.white.withValues(alpha: 0.12)
@@ -108,104 +107,98 @@ class DashHeader extends StatelessWidget {
     // Like the tab bar, its text is sized to fit: it doesn't grow.
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1,
-      child: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-          // Blurring the tinted top would leave an edge where it ends.
-          enabled: elevated,
-          // See-through at the top of the page, so a tinted top (see
-          // DashScaffold.wash) runs on under it; frosted once scrolled.
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: EdgeInsets.fromLTRB(
-              16 + bleed.left,
-              top + 8,
-              12 + bleed.right,
-              10,
+      // See-through at the top of the page, so a tinted top (see
+      // DashScaffold.wash) runs on under it; nearly solid once scrolled.
+      // Not blurred: see Frosted.
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: EdgeInsets.fromLTRB(
+          16 + bleed.left,
+          top + 8,
+          12 + bleed.right,
+          10,
+        ),
+        decoration: BoxDecoration(
+          color: DashColors.page(
+            context,
+          ).withValues(alpha: elevated ? 0.96 : 0),
+          border: Border(
+            bottom: BorderSide(
+              color: elevated
+                  ? context.accent.withValues(alpha: 0.18)
+                  : Colors.transparent,
             ),
-            decoration: BoxDecoration(
-              color: DashColors.page(
-                context,
-              ).withValues(alpha: elevated ? 0.82 : 0),
-              border: Border(
-                bottom: BorderSide(
-                  color: elevated
-                      ? context.accent.withValues(alpha: 0.18)
-                      : Colors.transparent,
-                ),
-              ),
-            ),
-            child: SizedBox(
-              height: kDashHeaderHeight - 18,
-              child: Row(
-                children: [
-                  if (showBack)
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      // Leaves this page, even when back from elsewhere
-                      // would go back in something on it first: a board's
-                      // back goes to the boards with a thread open beside
-                      // it (see MasterDetail).
-                      onTap: () => Navigator.of(context).pop(),
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: SizedBox.square(
-                          dimension: 40,
-                          child: Frosted(
-                            radius: 14,
-                            blur: 16,
-                            color: context.accent.withValues(alpha: 0.14),
-                            child: Center(
-                              child: Icon(
-                                semanticLabel: 'Back',
-                                CupertinoIcons.chevron_left,
-                                size: 18,
-                                color: context.accent,
-                              ),
-                            ),
+          ),
+        ),
+        child: SizedBox(
+          height: kDashHeaderHeight - 18,
+          child: Row(
+            children: [
+              if (showBack)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  // Leaves this page, even when back from elsewhere
+                  // would go back in something on it first: a board's
+                  // back goes to the boards with a thread open beside
+                  // it (see MasterDetail).
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: SizedBox.square(
+                      dimension: 40,
+                      child: Frosted(
+                        radius: 14,
+                        blur: 0,
+                        color: context.accent.withValues(alpha: 0.14),
+                        child: Center(
+                          child: Icon(
+                            semanticLabel: 'Back',
+                            CupertinoIcons.chevron_left,
+                            size: 18,
+                            color: context.accent,
                           ),
                         ),
                       ),
-                    )
-                  else if (leading != null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 12),
-                      child: leading,
-                    ),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 21,
-                            height: 1.1,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.6,
-                            color: DashColors.text(context),
-                          ),
-                        ),
-                        if (subtitle != null)
-                          Text(
-                            subtitle!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: DashColors.muted(context),
-                            ),
-                          ),
-                      ],
                     ),
                   ),
-                  ...actions,
-                ],
+                )
+              else if (leading != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: leading,
+                ),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 21,
+                        height: 1.1,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
+                        color: DashColors.text(context),
+                      ),
+                    ),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: DashColors.muted(context),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
+              ...actions,
+            ],
           ),
         ),
       ),
@@ -257,8 +250,9 @@ class DashTabBar extends StatelessWidget {
             height: kDashTabBarHeight,
             child: Frosted(
               radius: 28,
+              blur: 0,
               padding: const EdgeInsets.all(6),
-              color: DashColors.card(context).withValues(alpha: 0.82),
+              color: DashColors.card(context).withValues(alpha: 0.96),
               borderColor: DashColors.border(context),
               child: Row(
                 children: [
@@ -368,6 +362,7 @@ class DashSideBar extends StatelessWidget {
         ),
         child: Frosted(
           radius: 28,
+          blur: 0,
           padding: const EdgeInsets.all(6),
           color: DashColors.card(context).withValues(alpha: 0.82),
           borderColor: DashColors.border(context),

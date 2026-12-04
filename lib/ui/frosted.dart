@@ -4,7 +4,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/ui/colors.dart';
 
 /// A surface that floats over the page: see-through, with what's behind it
-/// blurred.
+/// blurred, or just tinted when [blur] is 0.
 class Frosted extends StatelessWidget {
   const Frosted({
     super.key,
@@ -40,22 +40,29 @@ class Frosted extends StatelessWidget {
 
   Widget _surface(double shown) {
     final Color? border = borderColor;
+    final Widget surface = Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: color.a * shown),
+        borderRadius: BorderRadius.circular(radius),
+        border: border == null
+            ? null
+            : Border.all(color: border.withValues(alpha: border.a * shown)),
+      ),
+      child: Opacity(opacity: shown, child: child),
+    );
+    // Bars that stay on screen don't blur: a blur is drawn again with every
+    // frame, and over playing videos that's every frame there is, which
+    // kept the phone busy and warm in threads.
+    if (blur == 0) {
+      return surface;
+    }
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: blur * shown, sigmaY: blur * shown),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: color.a * shown),
-            borderRadius: BorderRadius.circular(radius),
-            border: border == null
-                ? null
-                : Border.all(color: border.withValues(alpha: border.a * shown)),
-          ),
-          child: Opacity(opacity: shown, child: child),
-        ),
+        child: surface,
       ),
     );
   }

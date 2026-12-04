@@ -1005,7 +1005,9 @@ class _NextUnreadButton extends StatelessWidget {
         onTap: onPressed,
         child: Frosted(
           radius: 20,
-          color: Frosted.panel(context),
+          // Stays over the thread's videos: not blurred, see Frosted.
+          blur: 0,
+          color: DashColors.card(context).withValues(alpha: 0.96),
           borderColor: DashColors.border(context),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           child: Row(

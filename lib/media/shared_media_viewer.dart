@@ -501,7 +501,7 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                       if (itemCount > 0)
                         Frosted(
                           radius: 16,
-                          blur: 16,
+                          blur: 0,
                           padding: const EdgeInsets.symmetric(horizontal: 2),
                           color: _buttonBacking,
                           borderColor: _buttonBorder,
@@ -622,7 +622,8 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
 
 /// Behind the top bar's buttons: dark, so their white icons and spinners
 /// stand out on bright pictures as well as dark ones.
-final Color _buttonBacking = Colors.black.withValues(alpha: 0.35);
+// Not blurred (see Frosted), so dark enough to read over a bright video.
+final Color _buttonBacking = Colors.black.withValues(alpha: 0.55);
 final Color _buttonBorder = Colors.white.withValues(alpha: 0.12);
 
 /// The viewer's controls: they slide away by [hiddenOffset] of their height
@@ -690,7 +691,7 @@ class _OverlayButton extends StatelessWidget {
           ? content
           : Frosted(
               radius: 14,
-              blur: 16,
+              blur: 0,
               color: _buttonBacking,
               borderColor: _buttonBorder,
               child: content,
