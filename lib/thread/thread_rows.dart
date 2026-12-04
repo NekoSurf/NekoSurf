@@ -15,7 +15,6 @@ class ThreadRow {
     this.hidden = false,
     this.newReplies = 0,
     this.isContext = false,
-    this.inFullAt,
     this.part = 0,
     this.contextOf,
   });
@@ -54,10 +53,6 @@ class ThreadRow {
   /// where a reply that came while the reader was away is listed: tapping it
   /// goes to that post in the thread, rather than bringing it here.
   final bool isContext;
-
-  /// Where tapping this preview shows the post in full, if not under its
-  /// [parent].
-  final int? inFullAt;
 
   /// The part of the thread it's listed in: 0 for the thread, and each
   /// later one below the one before (see [buildNestedRows]).
@@ -266,20 +261,17 @@ List<ThreadRow> buildNestedRows(
     Post post,
     List<int> ancestors, {
     bool inFull = false,
-    bool asPreview = false,
-    int? inFullAt,
     String prefix = '',
     required int part,
   }) {
     final int id = post.no;
     final String path = prefix + <int>[...ancestors, id].join('/');
     final bool isPreview =
-        asPreview ||
         !inFull &&
-            isPreviewUnder(
-              id,
-              ancestors.isEmpty ? ThreadRow.topLevel : ancestors.last,
-            );
+        isPreviewUnder(
+          id,
+          ancestors.isEmpty ? ThreadRow.topLevel : ancestors.last,
+        );
     final bool isHidden = id != opId && hidden.contains(id);
     final bool isCollapsed =
         !isPreview && !isHidden && id != opId && collapsed.contains(path);
@@ -298,7 +290,6 @@ List<ThreadRow> buildNestedRows(
         newReplies: showsReplies
             ? 0
             : postsBelow(id).where(unseen.contains).length,
-        inFullAt: isPreview ? inFullAt : null,
         part: part,
       ),
     );
@@ -484,11 +475,6 @@ Set<int> postsOnlyBelow(
   }
   return below;
 }
-
-/// Whether [path] is a row's at the bottom, for a reply listed in a later part
-/// than the post it answers; see [buildNestedRows].
-bool isLatePath(String path) =>
-    path.startsWith('new:') || path.startsWith('context:');
 
 /// The thread with every post in the order it was posted, for
 /// [ThreadLayout.flat].

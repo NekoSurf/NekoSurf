@@ -59,9 +59,9 @@ class ThreadMemory {
 
   /// The posts after this one are listed below the thread, rather than in
   /// it: at first, those that came after the first read; null in records
-  /// from before, which have all in the thread. It only moves on, to the newest post noted
-  /// before, when a thread opens with something new to list there and
-  /// everything there before has been read (see
+  /// from before, which have all in the thread. It only moves on, to the
+  /// newest post noted before, when a thread opens with something new to
+  /// list there and everything there before has been read (see
   /// [WatchedPostsProvider.openThread]), so the list keeps its shape till
   /// then, and the reader's place in it.
   int? bottomAfter;

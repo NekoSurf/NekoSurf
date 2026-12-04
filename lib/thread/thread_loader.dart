@@ -209,6 +209,11 @@ class ThreadLoader extends ChangeNotifier {
   /// threads are saved for offline, it's kept up to date, as it may be one.
   bool _keptBefore = false;
 
+  /// Only a thread saved for offline keeps its text.
+  bool get _keepsText =>
+      OfflineThreads.instance.isSaved(board, thread) ||
+      (_keptBefore && !OfflineThreads.instance.isLoaded);
+
   Future<ThreadUpdate> _ask() {
     final Future<ThreadUpdate> Function(String lastModified)? fetch = _fetch;
     final String? since = _lastModified;
@@ -334,9 +339,7 @@ class ThreadLoader extends ChangeNotifier {
     _copySavedAt = null;
     _copySource = null;
     _show(posts, fresh: true);
-    // Only a thread saved for offline keeps its text.
-    if (OfflineThreads.instance.isSaved(board, thread) ||
-        (_keptBefore && !OfflineThreads.instance.isLoaded)) {
+    if (_keepsText) {
       unawaited(
         ThreadStore.instance.keep(
           board,

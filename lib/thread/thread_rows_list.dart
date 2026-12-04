@@ -316,7 +316,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   void _showInFullHere(ThreadRow row) {
     final double? edge = _headerEdge(row.path);
     setState(() {
-      primaryParents[row.post.no] = row.inFullAt ?? row.parent;
+      primaryParents[row.post.no] = row.parent;
       rebuildRows();
     });
     onFoldsChanged();
