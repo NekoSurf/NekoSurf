@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B331/Runner.ipa",
+          "size": 32622042,
+          "version": "0.13.1",
+          "buildVersion": "331",
+          "date": "2026-12-04T10:30:06+00:00",
+          "localizedDescription": "Threads with many videos keep the phone cooler while you scroll, with solid bars and buttons instead of frosted ones.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B330/Runner.ipa",
           "size": 32624514,
           "version": "0.13.1",
