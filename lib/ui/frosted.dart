@@ -12,6 +12,7 @@ class Frosted extends StatelessWidget {
     required this.color,
     required this.child,
     this.borderColor,
+    this.shadow = false,
     this.blur = 24,
     this.padding,
     this.fadesWithRoute = false,
@@ -25,6 +26,10 @@ class Frosted extends StatelessWidget {
   final double radius;
   final Color color;
   final Color? borderColor;
+
+  /// A soft shadow under it, so it floats without a blur; only with [blur]
+  /// 0, as a blur clips to its shape.
+  final bool shadow;
   final double blur;
   final EdgeInsetsGeometry? padding;
   final Widget child;
@@ -38,7 +43,7 @@ class Frosted extends StatelessWidget {
   /// and the tint along with this animation.
   final Animation<double>? fade;
 
-  Widget _surface(double shown) {
+  Widget _surface(bool isDark, double shown) {
     final Color? border = borderColor;
     final Widget surface = Container(
       padding: padding,
@@ -48,6 +53,17 @@ class Frosted extends StatelessWidget {
         border: border == null
             ? null
             : Border.all(color: border.withValues(alpha: border.a * shown)),
+        boxShadow: shadow && blur == 0
+            ? [
+                BoxShadow(
+                  color: const Color(
+                    0xFF000000,
+                  ).withValues(alpha: (isDark ? 0.45 : 0.14) * shown),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
       ),
       child: Opacity(opacity: shown, child: child),
     );
@@ -72,13 +88,13 @@ class Frosted extends StatelessWidget {
     final Animation<double>? route =
         fade ?? (fadesWithRoute ? ModalRoute.of(context)?.animation : null);
     if (route == null) {
-      return _surface(1);
+      return _surface(context.isDark, 1);
     }
 
     return AnimatedBuilder(
       animation: route,
       builder: (BuildContext context, _) =>
-          _surface(Curves.easeOutCubic.transform(route.value)),
+          _surface(context.isDark, Curves.easeOutCubic.transform(route.value)),
     );
   }
 }

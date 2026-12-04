@@ -1,0 +1,4 @@
+## What's new
+
+### 🧭 Cleaner bars
+- The bar at the top is solid with a line under it once you scroll, and the tab bar and the unread button float over the page on a soft shadow

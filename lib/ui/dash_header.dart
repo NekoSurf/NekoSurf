@@ -1,4 +1,3 @@
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -108,8 +107,8 @@ class DashHeader extends StatelessWidget {
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: 1,
       // See-through at the top of the page, so a tinted top (see
-      // DashScaffold.wash) runs on under it; nearly solid once scrolled.
-      // Not blurred: see Frosted.
+      // DashScaffold.wash) runs on under it; once scrolled, the page's
+      // colour with a line under it. Not blurred: see Frosted.
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         padding: EdgeInsets.fromLTRB(
@@ -119,9 +118,7 @@ class DashHeader extends StatelessWidget {
           10,
         ),
         decoration: BoxDecoration(
-          color: DashColors.page(
-            context,
-          ).withValues(alpha: elevated ? 0.96 : 0),
+          color: DashColors.page(context).withValues(alpha: elevated ? 1 : 0),
           border: Border(
             bottom: BorderSide(
               color: elevated
@@ -251,6 +248,7 @@ class DashTabBar extends StatelessWidget {
             child: Frosted(
               radius: 28,
               blur: 0,
+              shadow: true,
               padding: const EdgeInsets.all(6),
               color: DashColors.card(context).withValues(alpha: 0.96),
               borderColor: DashColors.border(context),
