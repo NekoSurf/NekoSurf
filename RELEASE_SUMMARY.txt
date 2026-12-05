@@ -1,1 +1,1 @@
-The bar at the top is solid with a line under it, and the tab bar and unread button float on a soft shadow; videos coming up in a thread start sooner.
+Cleaner bars with a soft shadow; saved threads show their files right after launch, videos in a thread start sooner, and long threads scroll more smoothly.
