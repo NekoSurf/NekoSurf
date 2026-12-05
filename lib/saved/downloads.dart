@@ -96,7 +96,6 @@ Future<void> convertWebMToMP4(
   // yuv420p + aac keep the mp4 compatible with the Photos library.
   final FFToolsOutput result = await FFTools.ffmpeg(
     [
-      ..._quiet,
       '-y',
       '-i',
       webmFile.path,
@@ -127,30 +126,11 @@ Future<void> convertWebMToMP4(
   onProgress(1);
 }
 
-/// Keeps what ffmpeg and ffprobe print to their errors (and what ffprobe is
-/// asked for). The level is FFmpeg's, shared with mpv's playback; every
-/// command sets the same one.
-const List<String> _quiet = ['-hide_banner', '-loglevel', 'error'];
-
 /// [file]'s overall bitrate in bits per second and its length in
 /// milliseconds, each null if ffprobe can't tell.
 Future<(int?, int?)> _probe(File file) async {
-  try {
-    final FFToolsOutput result = await FFTools.ffprobe([
-      ..._quiet,
-      '-print_format',
-      'json',
-      '-show_format',
-      file.path,
-    ]);
-    if (result.succeeded) {
-      return parseProbe(result.output);
-    }
-    debugPrint('probe failed for ${file.path}: ${result.output.trim()}');
-  } catch (e) {
-    debugPrint('probe failed for ${file.path}: $e');
-  }
-  return (null, null);
+  final String? json = await FFTools.probe(['-show_format'], file.path);
+  return json == null ? (null, null) : parseProbe(json);
 }
 
 /// The overall bitrate in bits per second and the length in milliseconds in
@@ -291,7 +271,6 @@ Future<bool> grabVideoFrame(String videoPath, File out) async {
       <String>[],
     ]) {
       final FFToolsOutput result = await FFTools.ffmpeg([
-        ..._quiet,
         '-y',
         ...seek,
         '-i',

@@ -10,27 +10,12 @@ typedef VideoSize = ({int width, int height});
 /// The size of the video file at [path], from ffprobe; null if it can't
 /// tell.
 Future<VideoSize?> probeVideoSize(String path) async {
-  try {
-    final FFToolsOutput result = await FFTools.ffprobe([
-      // As every command sets it: FFmpeg's log level is shared with mpv.
-      '-hide_banner',
-      '-loglevel',
-      'error',
-      '-select_streams',
-      'v:0',
-      '-show_streams',
-      '-print_format',
-      'json',
-      path,
-    ]);
-    if (result.succeeded) {
-      return parseVideoSize(result.output);
-    }
-    debugPrint('Size probe failed for $path: ${result.output.trim()}');
-  } catch (e) {
-    debugPrint('Size probe failed for $path: $e');
-  }
-  return null;
+  final String? json = await FFTools.probe([
+    '-select_streams',
+    'v:0',
+    '-show_streams',
+  ], path);
+  return json == null ? null : parseVideoSize(json);
 }
 
 /// The shown size of the first video stream in ffprobe's `-show_streams`

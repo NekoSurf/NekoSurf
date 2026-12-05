@@ -58,6 +58,31 @@ class FFTools {
   static Future<FFToolsOutput> ffprobe(List<String> arguments) =>
       _collect(FFTool.ffprobe, arguments).value;
 
+  /// What `ffprobe` prints, as JSON, for [arguments] about the file at
+  /// [path]; null if it fails, which is logged.
+  static Future<String?> probe(List<String> arguments, String path) async {
+    try {
+      final FFToolsOutput result = await ffprobe([
+        ...arguments,
+        '-print_format',
+        'json',
+        path,
+      ]);
+      if (result.succeeded) {
+        return result.output;
+      }
+      debugPrint('ffprobe failed for $path: ${result.output.trim()}');
+    } catch (e) {
+      debugPrint('ffprobe failed for $path: $e');
+    }
+    return null;
+  }
+
+  /// Keeps what the tools print to their errors (and what ffprobe is asked
+  /// for). FFmpeg's log level is shared with mpv's playback, so every
+  /// command sets the same one.
+  static const List<String> _quiet = ['-hide_banner', '-loglevel', 'error'];
+
   static CancelableOperation<FFToolsOutput> _collect(
     FFTool tool,
     List<String> arguments, {
@@ -67,7 +92,7 @@ class FFTools {
     return _current
         .run(
           tool,
-          arguments,
+          [..._quiet, ...arguments],
           onLog: (int level, String message) {
             if (level <= _logInfo) {
               output.write(message);
