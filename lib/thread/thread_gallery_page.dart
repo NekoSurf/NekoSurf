@@ -1,9 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_chan/chan/post.dart';
-import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/post_thumbnail.dart';
-import 'package:flutter_chan/media/spoiler_cover.dart';
 import 'package:flutter_chan/thread/media_viewer_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
@@ -103,24 +101,12 @@ class _ThreadGalleryPageState extends State<ThreadGalleryPage> {
                       fit: StackFit.expand,
                       children: [
                         ColoredBox(color: DashColors.border(context)),
-                        // Its own context: one tile rebuilds when what's
+                        // A widget of its own: one tile rebuilds when what's
                         // covered changes, not the grid.
-                        Builder(
-                          builder: (context) => SpoilerCover(
-                            upload: coveredUpload(context, post),
-                            label: coverLabel(post),
-                            canReveal: false,
-                            child: Image(
-                              image: ResizeImage.resizeIfNeeded(
-                                decodeWidth,
-                                null,
-                                thumbnailImage(post.thumbnailUrl),
-                              ),
-                              fit: BoxFit.cover,
-                              frameBuilder: fadeInImageFrame,
-                              errorBuilder: imageErrorPlaceholder,
-                            ),
-                          ),
+                        PostThumbnail(
+                          post: post,
+                          showsLoading: false,
+                          decodeWidth: decodeWidth,
                         ),
                         if (post.isVideo)
                           const Positioned(

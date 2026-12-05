@@ -386,15 +386,10 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                         borderRadius: BorderRadius.circular(6),
                         child: SizedBox.square(
                           dimension: 60,
-                          child: SpoilerCover(
-                            upload: coveredUpload(context, widget.post),
-                            label: coverLabel(widget.post),
-                            canReveal: false,
-                            child: Image(
-                              image: thumbnailImage(widget.post.thumbnailUrl),
-                              fit: BoxFit.cover,
-                              errorBuilder: imageErrorPlaceholder,
-                            ),
+                          child: PostThumbnail(
+                            post: widget.post,
+                            showsLoading: false,
+                            fadesIn: false,
                           ),
                         ),
                       ),
@@ -438,29 +433,11 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
         height: ratio >= 1 ? _thumbnailSide / ratio : _thumbnailSide,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(mediaInlineRadius),
-          child: SpoilerCover(
-            upload: coveredUpload(context, post),
-            label: coverLabel(post),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image(
-                  image: thumbnailImage(post.thumbnailUrl),
-                  fit: BoxFit.cover,
-                  frameBuilder: fadeInImageFrame,
-                  errorBuilder: imageErrorPlaceholder,
-                ),
-                if (post.isVideo)
-                  const Center(
-                    child: Icon(
-                      CupertinoIcons.play_circle_fill,
-                      color: Colors.white,
-                      size: 32,
-                      semanticLabel: 'Video',
-                    ),
-                  ),
-              ],
-            ),
+          child: PostThumbnail(
+            post: post,
+            canReveal: true,
+            showsLoading: false,
+            playIconSize: 32,
           ),
         ),
       ),

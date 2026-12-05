@@ -7,11 +7,18 @@ import 'package:flutter_chan/ui/colors.dart';
 /// Corner radius of media in a post; the zoom into fullscreen rounds it off.
 const double mediaInlineRadius = 12;
 
+/// [post]'s thumbnail, covered if it's a spoiler or NSFW, as posts show it
+/// everywhere.
 class PostThumbnail extends StatelessWidget {
   const PostThumbnail({
     super.key,
     required this.post,
     this.coverAlignment = Alignment.center,
+    this.canReveal = false,
+    this.showsLoading = true,
+    this.fadesIn = true,
+    this.decodeWidth,
+    this.playIconSize,
   });
 
   final Post post;
@@ -19,26 +26,63 @@ class PostThumbnail extends StatelessWidget {
   /// Where a cover's icon goes ([SpoilerCover.alignment]).
   final AlignmentGeometry coverAlignment;
 
+  /// Whether tapping its cover shows it ([SpoilerCover.canReveal]).
+  final bool canReveal;
+
+  /// A spinner while it loads.
+  final bool showsLoading;
+
+  /// Whether it fades in once loaded ([fadeInImageFrame]).
+  final bool fadesIn;
+
+  /// How wide to decode it, in pixels, if smaller than it is.
+  final int? decodeWidth;
+
+  /// A video's play icon in the middle, this big; none without it.
+  final double? playIconSize;
+
   @override
   Widget build(BuildContext context) {
     if (post.tim == null) {
       return imageErrorPlaceholder(context, 'No file', null);
     }
+    final Widget image = Image(
+      image: ResizeImage.resizeIfNeeded(
+        decodeWidth,
+        null,
+        thumbnailImage(post.thumbnailUrl),
+      ),
+      fit: BoxFit.cover,
+      loadingBuilder: showsLoading
+          ? (context, child, loadingProgress) => loadingProgress == null
+                ? child
+                : const Center(child: CupertinoActivityIndicator())
+          : null,
+      frameBuilder: fadesIn ? fadeInImageFrame : null,
+      errorBuilder: imageErrorPlaceholder,
+    );
+    final double? playIconSize = this.playIconSize;
     return SpoilerCover(
       upload: coveredUpload(context, post),
       label: coverLabel(post),
       alignment: coverAlignment,
-      canReveal: false,
-      child: Image(
-        image: thumbnailImage(post.thumbnailUrl),
-        fit: BoxFit.cover,
-        loadingBuilder: (context, child, loadingProgress) =>
-            loadingProgress == null
-            ? child
-            : const Center(child: CupertinoActivityIndicator()),
-        frameBuilder: fadeInImageFrame,
-        errorBuilder: imageErrorPlaceholder,
-      ),
+      canReveal: canReveal,
+      child: playIconSize == null || !post.isVideo
+          ? image
+          : Stack(
+              fit: StackFit.expand,
+              children: [
+                image,
+                Center(
+                  child: Icon(
+                    CupertinoIcons.play_circle_fill,
+                    color: CupertinoColors.white,
+                    size: playIconSize,
+                    semanticLabel: 'Video',
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
