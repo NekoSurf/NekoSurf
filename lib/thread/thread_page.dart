@@ -60,8 +60,6 @@ class _ThreadPageState extends State<ThreadPage>
     with ThreadRowsList<ThreadPage> {
   static const int _preloadVideosEachSide = 3;
 
-  late Future<List<Post>> _loaded;
-
   @override
   late ThreadPosts thread = ThreadPosts(
     board: widget.board,
@@ -198,14 +196,9 @@ class _ThreadPageState extends State<ThreadPage>
         failed = _notFound(without, unchecked, others: others);
       } else {
         _askedArchives.add(found.archive.host);
-        final bool wasShown = thread.posts.isNotEmpty;
+        // From the error page, it shows the list; a list already on show
+        // stays as it is.
         _loader.showArchived(found.posts, found.archive);
-        // From the error page; a list already on show stays as it is.
-        if (!wasShown) {
-          setState(() {
-            _loaded = Future<List<Post>>.value(_loader.posts);
-          });
-        }
       }
     } on ArchivesUnreachable {
       failed = unchecked.isNotEmpty && unchecked.length == asking.length
@@ -536,10 +529,9 @@ class _ThreadPageState extends State<ThreadPage>
   );
 
   void loadThread() {
-    setState(() {
-      _askedArchives.clear();
-      _loaded = _loader.open();
-    });
+    setState(_askedArchives.clear);
+    // What went wrong shows on the page ([ThreadLoader.openError]).
+    unawaited(_loader.open().then((_) {}, onError: (Object _) {}));
   }
 
   Future<void> _refresh() async {
@@ -867,13 +859,14 @@ class _ThreadPageState extends State<ThreadPage>
               ),
             ),
           ],
-          body: FutureBuilder(
-            future: _loaded,
-            builder: (BuildContext context, AsyncSnapshot<List<Post>> snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
+          body: ListenableBuilder(
+            listenable: _loader,
+            builder: (BuildContext context, _) {
+              final Object? error = _loader.openError;
+              if (_loader.isOpening) {
                 return const Center(child: CupertinoActivityIndicator());
               }
-              if (snapshot.error is ThreadNotFound) {
+              if (error is ThreadNotFound) {
                 return ReloadWidget(
                   onReload: loadThread,
                   icon: CupertinoIcons.trash,
@@ -894,11 +887,8 @@ class _ThreadPageState extends State<ThreadPage>
                       : _lookInArchives,
                 );
               }
-              if (snapshot.hasError) {
-                return ReloadWidget.forError(
-                  snapshot.error,
-                  onReload: loadThread,
-                );
+              if (error != null) {
+                return ReloadWidget.forError(error, onReload: loadThread);
               }
               if (!_didRestorePlace) {
                 _didRestorePlace = true;

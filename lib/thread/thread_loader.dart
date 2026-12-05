@@ -133,7 +133,33 @@ class ThreadLoader extends ChangeNotifier {
   /// offline keeps the posts 4chan has deleted since, and shows what was
   /// saved if 4chan can't be reached or has deleted it, till 4chan answers.
   /// Fails if it can't show anything: [ThreadNotFound] if 4chan deleted it.
+  /// Meanwhile it [isOpening]; after failing, [openError] says why.
   Future<List<Post>> open() async {
+    _opening = true;
+    _openError = null;
+    notifyListeners();
+    try {
+      return await _open();
+    } catch (error) {
+      _openError = error;
+      rethrow;
+    } finally {
+      _opening = false;
+      if (!_disposed) {
+        notifyListeners();
+      }
+    }
+  }
+
+  /// Whether [open] is under way.
+  bool get isOpening => _opening;
+  bool _opening = false;
+
+  /// Why [open] couldn't show anything, till something's shown.
+  Object? get openError => _openError;
+  Object? _openError;
+
+  Future<List<Post>> _open() async {
     _timer?.cancel();
     _archive = null;
     _isGone = false;
@@ -341,6 +367,7 @@ class ThreadLoader extends ChangeNotifier {
 
   void _show(List<Post> posts, {required bool fresh}) {
     _posts = posts;
+    _openError = null;
     onPosts(posts, fresh: fresh);
     notifyListeners();
   }
