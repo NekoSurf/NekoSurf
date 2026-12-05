@@ -113,6 +113,24 @@ void main() {
     expect(fullImage('https://i.4cdn.org/g/999.jpg'), isNot(isA<FileImage>()));
   });
 
+  test('at launch, a video waits to be found among what is saved', () async {
+    await offline.save(thread);
+    final OfflineThreads restarted = OfflineThreads(
+      () async => Directory('${dir.path}/offline'),
+    );
+    final OfflineThreads app = OfflineThreads.instance;
+    OfflineThreads.instance = restarted;
+    addTearDown(() => OfflineThreads.instance = app);
+
+    // Asked for as the app starts, while what's saved is still being read.
+    unawaited(restarted.load());
+    expect(restarted.isLoaded, isFalse);
+    expect(
+      await VideoServer.instance.source(video),
+      restarted.fileFor(video)!.path,
+    );
+  });
+
   test('saved again, it fetches only what is new or failed', () async {
     failing = {video};
     expect(await offline.save(thread), (saved: 3, failed: 1));

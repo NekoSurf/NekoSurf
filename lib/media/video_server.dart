@@ -92,6 +92,7 @@ class VideoServer {
   /// otherwise a local stream of the download, which starts now. [url]
   /// counts as watched from now on, until [unwatch].
   Future<String> source(String url) async {
+    await localMediaLoaded();
     final File? offline = localMediaFile(url);
     if (offline != null) {
       _markComplete(url);

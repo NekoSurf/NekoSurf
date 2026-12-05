@@ -113,7 +113,10 @@ class OfflineThreads extends ChangeNotifier {
   OfflineThreads(this._root) {
     // Media finds what's saved here, in whichever [instance] is the app's.
     localMediaLookup = _fileForApp;
+    localMediaLoaded = _loadedForApp;
   }
+
+  static Future<void> _loadedForApp() => instance.whenLoaded();
 
   static File? _fileForApp(String url) => instance.fileFor(url);
 
@@ -268,6 +271,18 @@ class OfflineThreads extends ChangeNotifier {
   Future<void> load() =>
       _loading ??= _load().whenComplete(() => _loading = null);
   Future<void>? _loading;
+
+  /// Waits till it's known which threads are saved, while [load] reads them,
+  /// as at launch, for at most [atMost]: until then, their files aren't
+  /// found ([fileFor]), and were downloaded again, or failed offline.
+  Future<void> whenLoaded({
+    Duration atMost = const Duration(seconds: 3),
+  }) async {
+    final Future<void>? loading = _loading;
+    if (loading != null) {
+      await loading.timeout(atMost, onTimeout: () {});
+    }
+  }
 
   Future<void> _load() async {
     if (_loaded) {

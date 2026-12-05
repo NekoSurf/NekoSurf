@@ -142,21 +142,20 @@ class ThreadLoader extends ChangeNotifier {
     _copySavedAt = null;
     _copySource = null;
     _keptBefore = false;
-    // Read meanwhile, rather than after. Till it's known which threads are
-    // saved, as at launch, a thread with its text kept may be one.
+    final Future<(ThreadUpdate?, Object?, StackTrace?)> asking = _ask().then(
+      (ThreadUpdate answer) => (answer, null, null),
+      onError: (Object error, StackTrace stack) => (null, error, stack),
+    );
+    // Meanwhile: at launch, once it's known which threads are saved, so a
+    // saved one shows its saved files. Till then, as when it takes long, a
+    // thread with its text kept may be one.
+    await OfflineThreads.instance.whenLoaded();
     final Future<ThreadCopy?> saved =
         OfflineThreads.instance.mayBeSaved(board, thread)
         ? ThreadStore.instance.read(board, thread)
         : Future<ThreadCopy?>.value();
-    ThreadUpdate? answer;
-    Object? failure;
-    StackTrace? failedAt;
-    try {
-      answer = await _ask();
-    } catch (error, stack) {
-      failure = error;
-      failedAt = stack;
-    }
+    final (ThreadUpdate? answer, Object? failure, StackTrace? failedAt) =
+        await asking;
     final ThreadCopy? copy = await saved;
     if (_disposed) {
       return const <Post>[];

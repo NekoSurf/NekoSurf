@@ -5,5 +5,9 @@ import 'dart:io';
 /// looks there before any cache or download, without knowing that feature.
 File? Function(String url) localMediaLookup = (String url) => null;
 
+/// Waits, a little at most, till [localMediaLookup] knows what's on the
+/// phone, as at launch, when it's being read.
+Future<void> Function() localMediaLoaded = () async {};
+
 /// The copy of [url] on the phone, if there is one ([localMediaLookup]).
 File? localMediaFile(String url) => localMediaLookup(url);
