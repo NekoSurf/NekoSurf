@@ -929,6 +929,9 @@ class _Download {
         writerAt = _at + chunk.length;
         _arrived(_at, _at + chunk.length);
         _at += chunk.length;
+        if (!_headChecked && _hasHead) {
+          await _checkHead();
+        }
         if (_held || _seekTo != null) {
           // Ends the request; the next one asks for the rest.
           stopped = true;
@@ -967,32 +970,66 @@ class _Download {
     }
     _spans.insert(i, (start, end));
 
-    final int size = _size!;
-    if (!_headChecked &&
-        _spans.first.$1 == 0 &&
-        _spans.first.$2 >= min(size, _headBytes)) {
-      _headChecked = true;
-      try {
-        final RandomAccessFile head = part.openSync();
-        try {
-          _mediaEnd = _trailingIndex(head.readSync(_headBytes), size);
-        } finally {
-          head.closeSync();
-        }
-      } catch (_) {}
-    }
-    if (size > 0) {
-      final int have = _spans.fold(0, (sum, span) => sum + span.$2 - span.$1);
-      progress.value = have / size;
-      // The index at the end isn't video: the bar showed it as a sliver of
-      // the last seconds.
-      final int media = _mediaEnd ?? size;
-      loaded.value = <(double, double)>[
-        for (final (int from, int to) in _spans)
-          if (from < media) (from / media, min(to, media) / media),
-      ];
-    }
+    _publish();
     _notify();
+  }
+
+  /// Whether the start of the file is here, to tell where its index is.
+  bool get _hasHead =>
+      _spans.isNotEmpty &&
+      _spans.first.$1 == 0 &&
+      _spans.first.$2 >= min(_size!, _headBytes);
+
+  Future<void> _checkHead() async {
+    _headChecked = true;
+    try {
+      final RandomAccessFile head = await part.open();
+      try {
+        _mediaEnd = _trailingIndex(await head.read(_headBytes), _size!);
+      } finally {
+        await head.close();
+      }
+    } catch (_) {}
+    _publish(always: true);
+  }
+
+  // How many parts had arrived when [progress] and [loaded] were last told,
+  // and when.
+  int _publishedSpans = 0;
+  final Stopwatch _sincePublished = Stopwatch();
+
+  /// Tells [progress] and [loaded] what has arrived: each percent, a new
+  /// part (after scrubbing ahead), or what came in a quarter second, not
+  /// each chunk of tens of KB, as every progress bar and ring showing it is
+  /// drawn again each time. A slow download still moves on within the
+  /// player's wait for a first frame.
+  void _publish({bool always = false}) {
+    final int size = _size!;
+    if (size <= 0) {
+      return;
+    }
+    final int have = _spans.fold(0, (sum, span) => sum + span.$2 - span.$1);
+    final double? shown = progress.value;
+    if (!always &&
+        shown != null &&
+        _spans.length == _publishedSpans &&
+        have < size &&
+        have / size - shown < 0.01 &&
+        _sincePublished.elapsedMilliseconds < 250) {
+      return;
+    }
+    _publishedSpans = _spans.length;
+    _sincePublished
+      ..reset()
+      ..start();
+    progress.value = have / size;
+    // The index at the end isn't video: the bar showed it as a sliver of
+    // the last seconds.
+    final int media = _mediaEnd ?? size;
+    loaded.value = <(double, double)>[
+      for (final (int from, int to) in _spans)
+        if (from < media) (from / media, min(to, media) / media),
+    ];
   }
 
   static const int _headBytes = 4096;
