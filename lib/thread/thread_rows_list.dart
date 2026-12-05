@@ -411,7 +411,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// Whether [goToNextUnread] goes up from here, as no post below the top of
   /// the screen is unread.
   bool get nextUnreadIsAbove =>
-      _nextUnread(_positionAtLine()?.index ?? -1, exact: false)?.above ?? false;
+      _nextUnread(rowAtLine.value, exact: false)?.above ?? false;
 
   /// Where [goToNextUnread] goes from the row at [from]: a row on show, at
   /// [_NextUnread.index], or one folded away. Unless [exact], a folded post
@@ -605,7 +605,13 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     return true;
   }
 
+  /// The row at the line just below the header, where a jump puts a row; -1
+  /// if nothing is laid out. Told only when another row gets there, rather
+  /// than on every scrolled frame as the list's positions are.
+  final ValueNotifier<int> rowAtLine = ValueNotifier<int>(-1);
+
   void _onPositionsChanged() {
+    rowAtLine.value = _positionAtLine()?.index ?? -1;
     if (_isCheckingNewPosts || _isAutoScrolling || !isListSettled) {
       return;
     }
@@ -928,6 +934,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       scheduleMicrotask(() => watched.markPostsSeen(number, seen));
     }
     itemPositionsListener.itemPositions.removeListener(_onPositionsChanged);
+    rowAtLine.dispose();
     super.dispose();
   }
 }

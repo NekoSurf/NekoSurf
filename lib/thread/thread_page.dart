@@ -933,8 +933,8 @@ class _ThreadPageState extends State<ThreadPage>
                       bottom: MediaQuery.paddingOf(context).bottom + 16,
                       // The arrow says which way it goes, from what's on
                       // screen.
-                      child: ValueListenableBuilder<Iterable<ItemPosition>>(
-                        valueListenable: itemPositionsListener.itemPositions,
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: rowAtLine,
                         builder: (context, _, _) => _NextUnreadButton(
                           count: unread,
                           up: nextUnreadIsAbove,
