@@ -16,6 +16,7 @@ import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
 import 'package:flutter_chan/ui/frosted.dart';
 import 'package:flutter_chan/ui/keys.dart';
+import 'package:flutter_chan/ui/progress_ring.dart';
 import 'package:preload_page_view/preload_page_view.dart';
 import 'package:provider/provider.dart';
 
@@ -719,36 +720,16 @@ class _BusyIndicator extends StatelessWidget {
     }
     return ValueListenableBuilder<double?>(
       valueListenable: progress,
-      builder: (BuildContext context, double? value, _) =>
-          value == null ? _spinner : _ProgressRing(value: value),
-    );
-  }
-}
-
-class _ProgressRing extends StatelessWidget {
-  const _ProgressRing({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    // Eases between updates, which come in jumps of whole percent or more.
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: value),
-      duration: const Duration(milliseconds: 200),
-      curve: Curves.easeOut,
-      builder: (BuildContext context, double value, _) => SizedBox.square(
-        dimension: 18,
-        child: CircularProgressIndicator(
-          value: value,
-          strokeWidth: 2.2,
-          strokeCap: StrokeCap.round,
-          color: Colors.white,
-          backgroundColor: Colors.white.withValues(alpha: 0.25),
-          semanticsLabel: 'Progress',
-          semanticsValue: '${(value * 100).round()}%',
-        ),
-      ),
+      builder: (BuildContext context, double? value, _) => value == null
+          ? _spinner
+          // Eases between updates, which come in jumps of whole percent
+          // or more.
+          : ProgressRing(
+              value: value,
+              size: 18,
+              duration: const Duration(milliseconds: 200),
+              semanticsLabel: 'Progress',
+            ),
     );
   }
 }

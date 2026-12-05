@@ -20,6 +20,7 @@ import 'package:flutter_chan/ui/dash_widgets.dart';
 import 'package:flutter_chan/ui/empty_state.dart';
 import 'package:flutter_chan/ui/image_frost.dart';
 import 'package:flutter_chan/ui/pills.dart';
+import 'package:flutter_chan/ui/progress_ring.dart';
 import 'package:flutter_chan/ui/toast.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:provider/provider.dart';
@@ -722,7 +723,13 @@ class _SyncBadge extends StatelessWidget {
                     card: card,
                     child: badge.progress == null
                         ? Icon(badge.icon, color: Colors.white, size: 16)
-                        : _UploadRing(value: badge.progress!),
+                        // Eases between updates, which come about twice a
+                        // second.
+                        : ProgressRing(
+                            value: badge.progress!,
+                            size: 16,
+                            duration: const Duration(milliseconds: 400),
+                          ),
                   ),
                 ),
         );
@@ -790,32 +797,6 @@ class _CornerButton extends StatelessWidget {
       radius: 8,
       tint: _chipTint,
       child: SizedBox.square(dimension: 32, child: Center(child: child)),
-    );
-  }
-}
-
-class _UploadRing extends StatelessWidget {
-  const _UploadRing({required this.value});
-
-  final double value;
-
-  @override
-  Widget build(BuildContext context) {
-    // Eases between updates, which come about twice a second.
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: value),
-      duration: const Duration(milliseconds: 400),
-      curve: Curves.easeOut,
-      builder: (context, value, _) => SizedBox.square(
-        dimension: 16,
-        child: CircularProgressIndicator(
-          value: value,
-          strokeWidth: 2.2,
-          strokeCap: StrokeCap.round,
-          color: Colors.white,
-          backgroundColor: Colors.white.withValues(alpha: 0.25),
-        ),
-      ),
     );
   }
 }
