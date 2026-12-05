@@ -76,8 +76,26 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
       ? post.uploadName
       : post.posterFileName;
 
-  List<SharedMediaViewerItem> get _items {
-    return widget.mediaPosts
+  // The boards of the posts, which may each be covered as NSFW.
+  late final List<String> _boards = <String>{
+    for (final Post post in widget.mediaPosts) post.board,
+  }.toList();
+
+  List<SharedMediaViewerItem>? _items;
+  String? _itemsCovered;
+
+  /// The posts as the viewer shows them, with the uploads on the boards in
+  /// [covered] (joined by spaces) covered as NSFW. Made again only when
+  /// those change: built on every swipe, every save or share update, made
+  /// an item and two images for each post in the thread each time.
+  List<SharedMediaViewerItem> _itemsCoveringOn(String covered) {
+    final List<SharedMediaViewerItem>? made = _items;
+    if (made != null && covered == _itemsCovered) {
+      return made;
+    }
+    final Set<String> boards = covered.split(' ').toSet();
+    _itemsCovered = covered;
+    return _items = widget.mediaPosts
         .map((Post post) {
           return SharedMediaViewerItem(
             id: '${post.no}',
@@ -89,7 +107,9 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
             width: post.w,
             height: post.h,
             fileSize: post.fsize,
-            spoilerUpload: coveredUpload(context, post),
+            spoilerUpload:
+                post.spoilerUpload ??
+                (boards.contains(post.board) ? post.tim : null),
             coverLabel: coverLabel(post),
           );
         })
@@ -187,8 +207,15 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
     final Post post = _currentPost;
     final String key = post.uploadId;
 
+    // As coveredUpload says, once for them all.
+    final String covered = context.select<SettingsProvider, String>(
+      (SettingsProvider settings) => settings.blurNsfwImages.value
+          ? _boards.where(settings.isNsfwBoard).join(' ')
+          : '',
+    );
+
     return SharedMediaViewer(
-      items: _items,
+      items: _itemsCoveringOn(covered),
       index: _currentIndex,
       savesData: context.watch<SettingsProvider>().dataSaver.value,
       onClose: () => Navigator.of(context).pop(post.no),
