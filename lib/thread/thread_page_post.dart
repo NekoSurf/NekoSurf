@@ -18,6 +18,7 @@ import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_replies.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
+import 'package:flutter_chan/ui/time_ago.dart';
 import 'package:flutter_chan/ui/window_size.dart';
 import 'package:provider/provider.dart';
 
@@ -515,7 +516,7 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     final Post post = widget.post;
     final int? place = widget.thread.places[post.no];
     final Color muted = DashColors.muted(context);
-    final int? time = post.time;
+    final DateTime? postedAt = post.postedAt;
     final String? country = post.country;
     // What's interactive inside, like media or links, takes its own taps.
     final VoidCallback? fold = widget.onToggleFold;
@@ -642,10 +643,9 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                             ),
                           ),
                         ],
-                        if (time != null)
+                        if (postedAt != null)
                           TextSpan(
-                            text:
-                                '   ${_timeAgo(DateTime.fromMillisecondsSinceEpoch(time * 1000))}',
+                            text: '   ${timeAgo(postedAt, short: true)}',
                           ),
                         if (place != null) TextSpan(text: '   #$place'),
                         TextSpan(text: '   ${post.no}'),
@@ -852,18 +852,4 @@ class _IdChip extends StatelessWidget {
       ),
     );
   }
-}
-
-String _timeAgo(DateTime time) {
-  final diff = DateTime.now().difference(time);
-  if (diff.inMinutes < 1) {
-    return 'just now';
-  }
-  if (diff.inHours < 1) {
-    return '${diff.inMinutes}m ago';
-  }
-  if (diff.inDays < 1) {
-    return '${diff.inHours}h ago';
-  }
-  return '${diff.inDays}d ago';
 }

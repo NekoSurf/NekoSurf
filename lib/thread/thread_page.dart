@@ -32,6 +32,7 @@ import 'package:flutter_chan/ui/frosted.dart';
 import 'package:flutter_chan/ui/keys.dart';
 import 'package:flutter_chan/ui/open_url.dart';
 import 'package:flutter_chan/ui/reload.dart';
+import 'package:flutter_chan/ui/time_ago.dart';
 import 'package:flutter_chan/ui/toast.dart';
 import 'package:flutter_chan/ui/window_size.dart';
 import 'package:provider/provider.dart';
@@ -583,7 +584,7 @@ class _ThreadPageState extends State<ThreadPage>
             : 'Showing a copy from $source';
       }
       // Offline, or 4chan didn't answer as it should.
-      final String copy = 'copy from ${_timeAgo(copySavedAt)}';
+      final String copy = 'copy from ${timeAgo(copySavedAt)}';
       return _isGone ? 'Deleted · $copy' : 'Showing a $copy';
     }
     final double? saving = _offline.saving;
@@ -602,20 +603,6 @@ class _ThreadPageState extends State<ThreadPage>
       return status;
     }
     return status == null ? 'Saved for offline' : '$status · saved for offline';
-  }
-
-  static String _timeAgo(DateTime at) {
-    final Duration ago = DateTime.now().difference(at);
-    if (ago.inMinutes < 1) {
-      return 'just now';
-    }
-    if (ago.inHours < 1) {
-      return '${ago.inMinutes} min ago';
-    }
-    if (ago.inDays < 1) {
-      return '${ago.inHours} h ago';
-    }
-    return ago.inDays == 1 ? '1 day ago' : '${ago.inDays} days ago';
   }
 
   /// The next few videos above and below what's on screen, to download ahead
