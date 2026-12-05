@@ -6,3 +6,4 @@
 ## What's fixed
 
 - In a thread, the next few videos above and below the screen download ahead of time, so they start sooner when you scroll to them
+- Pulling to refresh a thread again while it is still checking waits for the answer, rather than saying there are no new posts at once

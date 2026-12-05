@@ -109,7 +109,6 @@ class ThreadLoader extends ChangeNotifier {
   Duration _interval = minInterval;
   String? _lastModified;
   bool _stopped = false;
-  bool _refreshing = false;
   bool _disposed = false;
 
   /// Whether it's on screen: covered by another page, it's not checked.
@@ -301,13 +300,11 @@ class ThreadLoader extends ChangeNotifier {
   /// Checks now, rather than at the next check; null if it couldn't tell.
   /// Returns how many posts arrived.
   Future<int?> refresh() async {
-    if (_refreshing || _posts.isEmpty) {
+    if (_posts.isEmpty) {
       return 0;
     }
-    _refreshing = true;
     _timer?.cancel();
     final int? added = await update();
-    _refreshing = false;
     _schedule();
     return added;
   }
