@@ -64,6 +64,12 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   // ends, so they can still be told apart on the way back up.
   final Set<int> _newThisVisit = <int>{};
   bool _isCheckingNewPosts = false;
+  // Posts seen on screen, not yet marked so: reading a thread for the first
+  // time, every row scrolled in was marked, and laid the thread out again,
+  // several times a second.
+  final Set<int> _seenToMark = <int>{};
+  Timer? _markTimer;
+  static const Duration _markEvery = Duration(milliseconds: 250);
   bool _isAutoScrolling = false;
   _Aim? _aim;
   Timer? _autoScrollTimer;
@@ -75,6 +81,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   // change.
   List<PostFilter>? _listedFilters;
   int? _listedHidingChanges;
+  List<Post>? _filteredPosts;
 
   @override
   void initState() {
@@ -171,9 +178,16 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
 
   void rebuildRows() {
     _newThisVisit.addAll(newPosts);
+    // Filters check every post's text: only again when the posts, the
+    // filters, or what's hidden have changed.
+    if (!identical(thread.posts, _filteredPosts) ||
+        !identical(_settings.postFilters, _listedFilters) ||
+        _watched.hidingChanges != _listedHidingChanges) {
+      _filteredPosts = thread.posts;
+      hiddenReasons = hiding.reasonsIn(thread.posts);
+    }
     _listedFilters = _settings.postFilters;
     _listedHidingChanges = _watched.hidingChanges;
-    hiddenReasons = hiding.reasonsIn(thread.posts);
     // What isn't hidden any more starts out hidden if it's hidden again.
     revealedPosts.retainWhere(hiddenReasons.containsKey);
     rows = buildRows();
@@ -634,9 +648,37 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
               position.itemTrailingEdge > belowHeader)
             rows[position.index].post.no,
     };
-    if (seen.isNotEmpty) {
-      _watched.markPostsSeen(thread.number, seen);
+    if (seen.isEmpty) {
+      return;
+    }
+    _seenToMark.addAll(seen);
+    // Marked at once, then at most every [_markEvery] while reading on.
+    if (_markTimer?.isActive ?? false) {
+      return;
+    }
+    _markSeen();
+    _markTimer = Timer(_markEvery, () {
+      if (mounted) {
+        _markSeen();
+      }
+    });
+  }
+
+  /// Marks what's been seen since it was last done. Laying the thread out
+  /// again only matters if some row counts unread posts folded away, hidden
+  /// or previewed under it: what's in full on screen doesn't change.
+  void _markSeen() {
+    if (_seenToMark.isEmpty) {
+      return;
+    }
+    final Set<int> seen = Set<int>.of(_seenToMark);
+    _seenToMark.clear();
+    _watched.markPostsSeen(thread.number, seen);
+    if (rows.any((ThreadRow row) => row.newReplies > 0)) {
       setState(rebuildRows);
+    } else {
+      // The count of what's left to read.
+      setState(() {});
     }
   }
 
@@ -877,6 +919,14 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     _watched.removeListener(_onHidingMaybeChanged);
     _highlightTimer?.cancel();
     _autoScrollTimer?.cancel();
+    _markTimer?.cancel();
+    if (_seenToMark.isNotEmpty) {
+      // Not while the page is being taken down: that tells other pages.
+      final WatchedPostsProvider watched = _watched;
+      final int number = thread.number;
+      final Set<int> seen = Set<int>.of(_seenToMark);
+      scheduleMicrotask(() => watched.markPostsSeen(number, seen));
+    }
     itemPositionsListener.itemPositions.removeListener(_onPositionsChanged);
     super.dispose();
   }

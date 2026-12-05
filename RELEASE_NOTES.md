@@ -7,3 +7,4 @@
 
 - In a thread, the next few videos above and below the screen download ahead of time, so they start sooner when you scroll to them
 - Pulling to refresh a thread again while it is still checking waits for the answer, rather than saying there are no new posts at once
+- Scrolling through a long thread you haven't read yet is smoother: what you've read is no longer counted for every post that comes on screen
