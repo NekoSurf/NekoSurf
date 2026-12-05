@@ -121,4 +121,33 @@ void main() {
       expect(_numbers(thread.branchOf(posts[1])), [2, 3, 5]);
     });
   });
+
+  test("an update keeps what's parsed of posts whose text is the same", () {
+    final ThreadPosts before = ThreadPosts(
+      board: 'g',
+      number: 1,
+      posts: [
+        Post(board: 'g', no: 1),
+        Post(board: 'g', no: 2, com: _quoting([1])),
+        Post(board: 'g', no: 3, com: _quoting([2])),
+      ],
+    );
+    final ThreadPosts after = ThreadPosts(
+      board: 'g',
+      number: 1,
+      posts: [
+        Post(board: 'g', no: 1),
+        Post(board: 'g', no: 2, com: _quoting([1])),
+        // Its text changed, as when a quote's link is fixed.
+        Post(board: 'g', no: 3, com: _quoting([1, 2])),
+        Post(board: 'g', no: 4, com: _quoting([3])),
+      ],
+      previous: before,
+    );
+
+    expect(identical(after.quotes[2], before.quotes[2]), isTrue);
+    expect(after.quotes[3], [1, 2]);
+    expect(after.quotes[4], [3]);
+    expect(_numbers(after.replies[3]!), [4]);
+  });
 }

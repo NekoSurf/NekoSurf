@@ -3,7 +3,16 @@ import 'package:flutter_chan/chan/post_text.dart';
 import 'package:flutter_chan/saved/download_folder.dart';
 
 class ThreadPosts {
-  ThreadPosts({required this.board, required this.number, required this.posts});
+  /// The thread [number] on [board] with [posts]. What's worked out of each
+  /// post is taken from [previous], the thread as it was before, for posts
+  /// whose text is the same there: on every update of a long thread, parsing
+  /// each post again added up.
+  ThreadPosts({
+    required this.board,
+    required this.number,
+    required this.posts,
+    ThreadPosts? previous,
+  }) : quotes = _quotesIn(posts, previous);
 
   final String board;
   final int number;
@@ -16,8 +25,14 @@ class ThreadPosts {
     for (int index = 0; index < posts.length; index++) posts[index].no: index,
   };
 
+  /// The posts each post quotes, in order, by its number.
+  final Map<int, List<int>> quotes;
+
   /// Which posts answer each post; see [buildReplyChildrenIndex].
-  late final Map<int, List<Post>> replies = buildReplyChildrenIndex(posts);
+  late final Map<int, List<Post>> replies = buildReplyChildrenIndex(
+    posts,
+    quotes: quotes,
+  );
 
   /// How many posts are below each post, counting a post that's there by several
   /// routes once.
@@ -53,6 +68,20 @@ class ThreadPosts {
         : '#$place';
   }
 
+  static Map<int, List<int>> _quotesIn(
+    List<Post> posts,
+    ThreadPosts? previous,
+  ) {
+    final Map<int, List<int>> quotes = <int, List<int>>{};
+    for (final Post post in posts) {
+      final int? place = previous?.places[post.no];
+      quotes[post.no] = place != null && previous!.posts[place].com == post.com
+          ? previous.quotes[post.no]!
+          : extractQuotedPostIds(post.com);
+    }
+    return quotes;
+  }
+
   List<Post> branchOf(Post root) {
     final Set<int> below = _subtree(root.no, replies).map((p) => p.no).toSet();
     return <Post>[
@@ -68,7 +97,12 @@ class ThreadPosts {
 /// A reply hangs off the earlier posts it quotes, except one it's already below
 /// through another of them: it'd show twice in the same branch otherwise. That
 /// still leaves it below that post, so no reply is lost.
-Map<int, List<Post>> buildReplyChildrenIndex(List<Post> allPosts) {
+///
+/// [quotes] are the posts each one quotes, if they're known already.
+Map<int, List<Post>> buildReplyChildrenIndex(
+  List<Post> allPosts, {
+  Map<int, List<int>>? quotes,
+}) {
   final Map<int, int> postOrder = <int, int>{
     for (int index = 0; index < allPosts.length; index++)
       allPosts[index].no: index,
@@ -78,7 +112,7 @@ Map<int, List<Post>> buildReplyChildrenIndex(List<Post> allPosts) {
 
   for (final Post post in allPosts) {
     // A post quoted twice is still only one post.
-    final Set<int> quoted = extractQuotedPostIds(post.com)
+    final Set<int> quoted = (quotes?[post.no] ?? extractQuotedPostIds(post.com))
         .where(
           (int quoted) =>
               postOrder.containsKey(quoted) &&

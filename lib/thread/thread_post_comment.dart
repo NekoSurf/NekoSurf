@@ -69,12 +69,25 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
   @override
   void didUpdateWidget(covariant ThreadPostComment oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.com != widget.com ||
-        oldWidget.repliedTo != widget.repliedTo ||
-        !identical(oldWidget.thread, widget.thread)) {
+    if (oldWidget.com != widget.com) {
+      _quoted = null;
+      _lines = null;
+    } else if (oldWidget.repliedTo != widget.repliedTo ||
+        _labelsChanged(oldWidget.thread, widget.thread)) {
       _lines = null;
     }
   }
+
+  /// The posts quoted here, in order.
+  List<int> get _quotedPosts => _quoted ??= extractQuotedPostIds(widget.com);
+  List<int>? _quoted;
+
+  /// Whether a post quoted here is named differently in [now] than [before]:
+  /// the thread changes with every update, and the lines are only built
+  /// again if what they say does.
+  bool _labelsChanged(ThreadPosts before, ThreadPosts now) =>
+      !identical(before, now) &&
+      _quotedPosts.any((int post) => before.labelOf(post) != now.labelOf(post));
 
   @override
   void dispose() {
@@ -387,7 +400,7 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
     final int? repliedTo = widget.repliedTo;
     return repliedTo != null &&
         post != repliedTo &&
-        extractQuotedPostIds(widget.com).contains(repliedTo);
+        _quotedPosts.contains(repliedTo);
   }
 
   // The theme's accent is too pale to read as text on a light background.

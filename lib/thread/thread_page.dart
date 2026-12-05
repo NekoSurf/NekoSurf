@@ -434,6 +434,7 @@ class _ThreadPageState extends State<ThreadPage>
       board: widget.board,
       number: widget.thread,
       posts: posts,
+      previous: thread,
     );
     final List<int> numbers = <int>[for (final Post post in posts) post.no];
     final Set<int>? tree = _treePosts;
