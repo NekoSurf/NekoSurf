@@ -25,7 +25,6 @@ class InlineVideo extends StatefulWidget {
     this.videoWidth,
     this.videoHeight,
     this.boxKey,
-    required this.preload,
     required this.autoplay,
     required this.startMuted,
     this.onTap,
@@ -40,9 +39,6 @@ class InlineVideo extends StatefulWidget {
   /// On the video's box, so the fullscreen viewer can zoom from and back
   /// into it.
   final Key? boxKey;
-
-  /// Downloads the video ahead of time, as it's about to scroll into view.
-  final bool preload;
 
   /// Plays while it's on screen; otherwise it only plays once opened.
   final bool autoplay;
@@ -81,18 +77,12 @@ class _InlineVideoState extends State<InlineVideo> {
     _video = _obtain();
   }
 
-  MediaVideo _obtain() {
-    final MediaVideo video = MediaVideo.obtain(
-      widget.videoUrl,
-      width: widget.videoWidth,
-      height: widget.videoHeight,
-      muted: widget.startMuted,
-    );
-    if (widget.preload) {
-      video.prefetch();
-    }
-    return video;
-  }
+  MediaVideo _obtain() => MediaVideo.obtain(
+    widget.videoUrl,
+    width: widget.videoWidth,
+    height: widget.videoHeight,
+    muted: widget.startMuted,
+  );
 
   @override
   void didChangeDependencies() {
@@ -120,9 +110,6 @@ class _InlineVideoState extends State<InlineVideo> {
   void didUpdateWidget(covariant InlineVideo oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (!oldWidget.preload && widget.preload) {
-      _video.prefetch();
-    }
     // Data saver turned on or off while the thread stays on screen (beside
     // the settings, on a wide screen): the video otherwise went on playing,
     // unseen behind its thumbnail, till it was scrolled.

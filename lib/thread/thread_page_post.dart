@@ -32,7 +32,6 @@ class ThreadPagePost extends StatefulWidget {
     this.onViewerMovedTo,
     this.mediaOrder,
     this.replyCount = 0,
-    this.preloadVideo = false,
     this.onToggleFold,
     this.folded = false,
     this.isPreview = false,
@@ -55,9 +54,6 @@ class ThreadPagePost extends StatefulWidget {
   /// The order to swipe through media in, if not the thread's.
   final List<Post>? mediaOrder;
   final int replyCount;
-
-  /// Download the video ahead of time, as it's about to scroll into view.
-  final bool preloadVideo;
 
   /// It can fold: without this, its count opens its replies on their own page.
   final VoidCallback? onToggleFold;
@@ -271,7 +267,6 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
       aspectRatio: _mediaAspectRatio(),
       videoWidth: post.w,
       videoHeight: post.h,
-      preload: widget.preloadVideo,
       autoplay: !settings.dataSaver.value,
       startMuted: settings.feedVideosStartMuted.value,
       boxKey: _mediaBoxKey,

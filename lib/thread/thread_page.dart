@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/bookmarks/bookmark.dart';
 import 'package:flutter_chan/bookmarks/bookmark_button.dart';
@@ -14,6 +13,7 @@ import 'package:flutter_chan/history/history_model.dart';
 import 'package:flutter_chan/history/thread_memory.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/media/image_cache.dart';
+import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
@@ -81,7 +81,6 @@ class _ThreadPageState extends State<ThreadPage>
   /// The parts a row of which has been on screen.
   final Set<int> _shownParts = <int>{};
 
-  Set<int> _preloadVideoPostIds = const <int>{};
   bool _didRestorePlace = false;
   bool _isListShown = false;
   bool _recordedHistory = false;
@@ -626,12 +625,14 @@ class _ThreadPageState extends State<ThreadPage>
     return ago.inDays == 1 ? '1 day ago' : '${ago.inDays} days ago';
   }
 
-  ({Set<int> ids, List<Post> posts}) _collectPreloadWindow() {
+  /// The next few videos above and below what's on screen, to download ahead
+  /// of time.
+  List<Post> _collectPreloadWindow() {
     final Set<int> ids = <int>{};
     final List<Post> posts = <Post>[];
     if (rows.isEmpty ||
         Provider.of<SettingsProvider>(context, listen: false).dataSaver.value) {
-      return (ids: ids, posts: posts);
+      return posts;
     }
 
     void collect(Iterable<int> indexes) {
@@ -661,7 +662,7 @@ class _ThreadPageState extends State<ThreadPage>
       ),
     );
 
-    return (ids: ids, posts: posts);
+    return posts;
   }
 
   Future<void> _preloadThumbnails(List<Post> posts) async {
@@ -684,15 +685,11 @@ class _ThreadPageState extends State<ThreadPage>
       return;
     }
 
-    final preloadWindow = _collectPreloadWindow();
-
-    if (!setEquals(_preloadVideoPostIds, preloadWindow.ids)) {
-      setState(() {
-        _preloadVideoPostIds = preloadWindow.ids;
-      });
+    final List<Post> window = _collectPreloadWindow();
+    for (final Post post in window) {
+      unawaited(VideoServer.instance.prefetch(post.fileUrl));
     }
-
-    unawaited(_preloadThumbnails(preloadWindow.posts));
+    unawaited(_preloadThumbnails(window));
   }
 
   void _schedulePreloadRefresh() {
@@ -922,7 +919,7 @@ class _ThreadPageState extends State<ThreadPage>
                     ignoring: !_isListShown,
                     child: Opacity(
                       opacity: _isListShown ? 1 : 0,
-                      child: buildRowList(preloadVideos: _preloadVideoPostIds),
+                      child: buildRowList(),
                     ),
                   ),
                   if (!_isListShown)

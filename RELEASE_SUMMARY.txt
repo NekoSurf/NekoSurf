@@ -1,1 +1,1 @@
-The bar at the top is solid with a line under it, and the tab bar and unread button float on a soft shadow.
+The bar at the top is solid with a line under it, and the tab bar and unread button float on a soft shadow; videos coming up in a thread start sooner.

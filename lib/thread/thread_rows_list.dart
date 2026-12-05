@@ -776,7 +776,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
 
   /// The list of [rows]. Replies at its top level answer [rootPost], the post
   /// the list is about; the opening post if not said.
-  Widget buildRowList({int? rootPost, Set<int> preloadVideos = const <int>{}}) {
+  Widget buildRowList({int? rootPost}) {
     final bool isFlat = layout == ThreadLayout.flat;
 
     // In a wide window, the posts keep to a readable column in the middle;
@@ -860,7 +860,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
                         : row.ancestors.isNotEmpty
                         ? row.ancestors.last
                         : rootPost ?? thread.posts.firstOrNull?.no,
-                    preloadVideo: preloadVideos.contains(post.no),
                     onViewerMovedTo: _showPost,
                   ),
                 ),

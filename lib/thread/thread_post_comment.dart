@@ -44,9 +44,8 @@ class ThreadPostComment extends StatefulWidget {
 }
 
 /// Builds the comment's lines once and reuses them until the comment, the
-/// theme or the thread's posts change. The thread page rebuilds its visible
-/// posts whenever the video preload window moves, i.e. constantly while
-/// scrolling, and re-parsing every comment each time showed up as jank.
+/// theme or the thread's posts change: re-parsing every comment on each
+/// rebuild of the thread page showed up as jank.
 class _ThreadPostCommentState extends State<ThreadPostComment> {
   static final RegExp _spoilerPattern = RegExp(r'<s>(.*?)</s>');
   static final RegExp _linkPattern = RegExp(r'<a [^>]*>(.*?)</a>');
