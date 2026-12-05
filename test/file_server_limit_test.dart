@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_chan/chan/file_server_limit.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -191,5 +192,61 @@ void main() {
     server.refusing = false;
     await client.get(_video);
     expect(heard, [true, false]);
+  });
+
+  group('tries again', () {
+    const Duration second = Duration(seconds: 1);
+
+    test('after a server error or a dropped connection, longer each time', () {
+      final FileServerRetries retries = FileServerRetries(
+        attempts: 3,
+        delay: second,
+        limit: limit,
+      );
+      expect(retries.after(FileServerStatus(503, _video)), second);
+      expect(retries.after(const SocketException('gone')), second * 2);
+      expect(retries.after(FileServerStatus(503, _video)), isNull);
+    });
+
+    test('longer after a refusal', () {
+      final FileServerRetries retries = FileServerRetries(
+        attempts: 3,
+        delay: second,
+        limit: limit,
+      );
+      expect(retries.after(FileServerStatus(429, _video)), second * 4);
+    });
+
+    test("not after an answer that won't change, nor a file error", () {
+      final FileServerRetries retries = FileServerRetries(
+        attempts: 3,
+        delay: second,
+        limit: limit,
+      );
+      expect(retries.after(FileServerStatus(404, _video)), isNull);
+      expect(retries.after(const FileSystemException('full')), isNull);
+    });
+
+    test('while 4chan refuses files, at once, using no try up', () async {
+      server.refusing = true;
+      await client.get(_video);
+      expect(limit.limited, isTrue);
+      final FileServerRetries retries = FileServerRetries(
+        attempts: 2,
+        delay: second,
+        limit: limit,
+      );
+      for (int i = 0; i < 5; i++) {
+        expect(retries.after(FileServerStatus(429, _video)), Duration.zero);
+      }
+      final FileServerRetries saves = FileServerRetries(
+        attempts: 2,
+        delay: second,
+        waitWhileLimited: false,
+        limit: limit,
+      );
+      expect(saves.after(FileServerStatus(429, _video)), Duration.zero);
+      expect(saves.after(FileServerStatus(429, _video)), isNull);
+    });
   });
 }

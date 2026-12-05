@@ -785,7 +785,10 @@ class _Download {
       } catch (_) {}
     }
 
-    int attempt = 0;
+    final FileServerRetries retries = FileServerRetries(
+      attempts: _attempts,
+      delay: const Duration(seconds: 1),
+    );
     while (!_cancelled && !_held) {
       try {
         final DateTime? lastMove = _lastMove;
@@ -808,21 +811,12 @@ class _Download {
         }
         await _fetch(from);
       } catch (error) {
-        // 4chan's image server answers bursts with 429; back off longer.
-        final bool limited = error is _HttpStatus && error.status == 429;
-        // While it refuses full-size files for a while, the next request
-        // waits its turn (FileServerLimit): no try is used up.
-        final bool waits = limited && FileServerLimit.instance.limited;
-        if (_cancelled || (!waits && ++attempt >= _attempts)) {
+        final Duration? wait = _cancelled ? null : retries.after(error);
+        if (wait == null) {
           break;
         }
-        if (error is _HttpStatus && !error.retryable) {
-          break;
-        }
-        if (!waits) {
-          await Future<void>.delayed(
-            Duration(seconds: limited ? 4 * attempt : attempt),
-          );
+        if (wait > Duration.zero) {
+          await Future<void>.delayed(wait);
         }
       }
     }
@@ -906,13 +900,13 @@ class _Download {
         response.headers[HttpHeaders.contentRangeHeader] ?? '',
       );
       if (range == null) {
-        throw const _HttpStatus(0);
+        throw FileServerStatus(0, Uri.parse(url));
       }
       _setSize(int.parse(range.group(3)!));
       position = int.parse(range.group(1)!);
       end = int.parse(range.group(2)!) + 1;
     } else {
-      throw _HttpStatus(response.statusCode);
+      throw FileServerStatus(response.statusCode, Uri.parse(url));
     }
 
     _at = position;
@@ -955,7 +949,7 @@ class _Download {
       return;
     }
     if (size == null) {
-      throw const _HttpStatus(0);
+      throw FileServerStatus(0, Uri.parse(url));
     }
     _size = size;
     _total.complete(size);
@@ -1121,15 +1115,4 @@ class _Download {
     // No cluster within the head: cues past the middle come after it.
     return cues != null && cues > size ~/ 2 && cues < size ? cues : null;
   }
-}
-
-class _HttpStatus implements Exception {
-  const _HttpStatus(this.status);
-
-  final int status;
-
-  bool get retryable => status == 429 || status == 0 || status >= 500;
-
-  @override
-  String toString() => 'HTTP $status';
 }

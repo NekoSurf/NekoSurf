@@ -170,3 +170,61 @@ class FileServerLimitedException extends HttpException {
   FileServerLimitedException(Uri url)
     : super('4chan is limiting downloads', uri: url);
 }
+
+/// 4chan's file server answered with [status] rather than the file, or (0)
+/// with something that can't be read as it.
+class FileServerStatus extends HttpException {
+  FileServerStatus(this.status, Uri uri) : super('HTTP $status', uri: uri);
+
+  final int status;
+
+  /// Too many requests (429): see [FileServerLimit].
+  bool get refused => status == 429;
+
+  /// Whether asking again may get it: refused, a server error, or an answer
+  /// that couldn't be read.
+  bool get retryable => refused || status == 0 || status >= 500;
+}
+
+/// When to try a failed download from 4chan's file server again, the same
+/// way everywhere: after a refusal ([FileServerStatus.refused]), a server
+/// error or a dropped connection, up to [attempts] tries, waiting [delay]
+/// longer each time, four times as long after a refusal. Not after an answer
+/// that won't change, nor a file on the phone that can't be written.
+///
+/// While 4chan refuses full-size files for a while, the next try waits its
+/// turn there ([FileServerLimit.ready]) without waiting here first, and,
+/// with [waitWhileLimited], uses no try up.
+class FileServerRetries {
+  FileServerRetries({
+    required this.attempts,
+    required this.delay,
+    this.waitWhileLimited = true,
+    FileServerLimit? limit,
+  }) : _limit = limit ?? FileServerLimit.instance;
+
+  final int attempts;
+  final Duration delay;
+  final bool waitWhileLimited;
+  final FileServerLimit _limit;
+
+  int _failed = 0;
+
+  /// How long to wait before trying again after [error]; null to give up.
+  Duration? after(Object error) {
+    final FileServerStatus? status = error is FileServerStatus ? error : null;
+    if (status != null ? !status.retryable : error is FileSystemException) {
+      return null;
+    }
+    final bool refused = status?.refused ?? false;
+    // The next try waits its turn in [FileServerLimit.ready] anyway.
+    final bool limited = refused && _limit.limited;
+    if (limited && waitWhileLimited) {
+      return Duration.zero;
+    }
+    if (++_failed >= attempts) {
+      return null;
+    }
+    return limited ? Duration.zero : delay * (_failed * (refused ? 4 : 1));
+  }
+}

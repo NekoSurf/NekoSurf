@@ -409,8 +409,7 @@ Future<File> downloadInto(
 // many requests); like the player's downloads, they wait and try again.
 const int _downloadAttempts = 3;
 
-/// The wait before a download's second try; it doubles after that, and
-/// again when 4chan said 429.
+/// The wait before a download's second try; see [FileServerRetries].
 @visibleForTesting
 Duration downloadRetryDelay = const Duration(seconds: 2);
 
@@ -421,32 +420,28 @@ Future<void> _download(
   File file, {
   SaveProgress? onProgress,
 }) async {
-  for (int attempt = 1; ; attempt++) {
+  // A save only waits so long: while 4chan refuses full-size files, its
+  // tries are used up, and it says so.
+  final FileServerRetries retries = FileServerRetries(
+    attempts: _downloadAttempts,
+    delay: downloadRetryDelay,
+    waitWhileLimited: false,
+  );
+  while (true) {
     try {
       await _downloadOnce(url, file, onProgress);
       return;
     } catch (e) {
-      final int? status = e is _DownloadStatus ? e.status : null;
-      final bool retryable = status == null
-          ? e is! FileSystemException
-          : status == 429 || status >= 500;
-      if (status == 429 && attempt >= _downloadAttempts) {
-        throw FileServerLimitedException(Uri.parse(url));
-      }
-      if (!retryable || attempt >= _downloadAttempts) {
+      final Duration? wait = retries.after(e);
+      if (wait == null) {
+        if (e is FileServerStatus && e.refused) {
+          throw FileServerLimitedException(Uri.parse(url));
+        }
         rethrow;
       }
-      await Future<void>.delayed(
-        downloadRetryDelay * ((1 << (attempt - 1)) * (status == 429 ? 2 : 1)),
-      );
+      await Future<void>.delayed(wait);
     }
   }
-}
-
-class _DownloadStatus extends HttpException {
-  _DownloadStatus(this.status, Uri uri) : super('HTTP $status', uri: uri);
-
-  final int status;
 }
 
 Future<void> _downloadOnce(
@@ -462,7 +457,7 @@ Future<void> _downloadOnce(
     if (response.statusCode != HttpStatus.ok) {
       // Read to the end, or the connection isn't reused.
       await response.stream.drain<void>();
-      throw _DownloadStatus(response.statusCode, uri);
+      throw FileServerStatus(response.statusCode, uri);
     }
     final int? total = response.contentLength;
     int received = 0;
