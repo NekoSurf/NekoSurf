@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -580,17 +579,20 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
       ? null
       : item.thumbnail ?? item.imageProvider;
 
+  /// Looks blurred, but isn't: a blur over the whole screen was redone for
+  /// every frame of a playing video and of a swipe, as iOS keeps no copy of
+  /// it. A copy of the image a few pixels wide, stretched over the screen
+  /// and smoothed, looks the same and draws like any other image.
   Widget _buildBlurredBackdrop(ImageProvider<Object> image, double opacity) {
     return Opacity(
       opacity: opacity,
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-        child: Image(
-          image: image,
-          fit: BoxFit.cover,
-          color: Colors.black.withValues(alpha: 0.4),
-          colorBlendMode: BlendMode.darken,
-        ),
+      child: Image(
+        image: ResizeImage.resizeIfNeeded(20, null, image),
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        color: Colors.black.withValues(alpha: 0.4),
+        colorBlendMode: BlendMode.darken,
       ),
     );
   }
