@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/media/image_cache.dart';
+import 'package:flutter_chan/media/local_media.dart';
 import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/saved/downloads.dart';
 import 'package:path_provider/path_provider.dart';
@@ -109,7 +110,12 @@ typedef _NextSave = ({
 /// Images and videos are looked up here first ([fileFor]).
 class OfflineThreads extends ChangeNotifier {
   @visibleForTesting
-  OfflineThreads(this._root);
+  OfflineThreads(this._root) {
+    // Media finds what's saved here, in whichever [instance] is the app's.
+    localMediaLookup = _fileForApp;
+  }
+
+  static File? _fileForApp(String url) => instance.fileFor(url);
 
   /// The app's; tests make their own.
   static OfflineThreads instance = OfflineThreads(

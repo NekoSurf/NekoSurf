@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/chan/file_server_limit.dart';
 import 'package:flutter_chan/chan/http_client.dart';
-import 'package:flutter_chan/offline/offline_threads.dart';
+import 'package:flutter_chan/media/local_media.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
@@ -92,7 +92,7 @@ class VideoServer {
   /// otherwise a local stream of the download, which starts now. [url]
   /// counts as watched from now on, until [unwatch].
   Future<String> source(String url) async {
-    final File? offline = OfflineThreads.instance.fileFor(url);
+    final File? offline = localMediaFile(url);
     if (offline != null) {
       _markComplete(url);
       return offline.path;
@@ -134,7 +134,7 @@ class VideoServer {
   }
 
   Future<void> prefetch(String url) async {
-    if (OfflineThreads.instance.fileFor(url) != null) {
+    if (localMediaFile(url) != null) {
       return;
     }
     final File file = await _fileFor(url);
@@ -171,7 +171,7 @@ class VideoServer {
   /// The finished copy of [url] on disk, if it's been watched to the end
   /// of its download; null otherwise (also while it's still arriving).
   Future<File?> cachedFile(String url) async {
-    final File? offline = OfflineThreads.instance.fileFor(url);
+    final File? offline = localMediaFile(url);
     if (offline != null) {
       return offline;
     }

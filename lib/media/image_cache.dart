@@ -4,7 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_chan/chan/http_client.dart';
-import 'package:flutter_chan/offline/offline_threads.dart';
+import 'package:flutter_chan/media/local_media.dart';
 import 'package:path_provider/path_provider.dart';
 
 // Images are kept on disk as well as in memory, so ones seen before show
@@ -42,7 +42,7 @@ ImageProvider<Object> fullImage(String url) =>
     _offline(url) ?? CachedNetworkImageProvider(url, cacheManager: _images);
 
 ImageProvider<Object>? _offline(String url) {
-  final File? file = OfflineThreads.instance.fileFor(url);
+  final File? file = localMediaFile(url);
   return file == null ? null : FileImage(file);
 }
 
