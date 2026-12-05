@@ -68,8 +68,7 @@ class _InlineVideoState extends State<InlineVideo> {
   double _shown = 0;
   double _screenTop = 0;
   double _screenBottom = 0;
-  ScrollPosition? _scrollPosition;
-  bool _measureScheduled = false;
+  _ScrollMeasures? _measures;
 
   @override
   void initState() {
@@ -91,9 +90,11 @@ class _InlineVideoState extends State<InlineVideo> {
     _screenTop = MediaQuery.paddingOf(context).top;
     _screenBottom = MediaQuery.sizeOf(context).height;
     final ScrollPosition? position = Scrollable.maybeOf(context)?.position;
-    if (position != _scrollPosition) {
-      _scrollPosition?.removeListener(_measureSoon);
-      _scrollPosition = position?..addListener(_measureSoon);
+    if (position != _measures?.position) {
+      _measures?.leave(this);
+      _measures = position == null
+          ? null
+          : _ScrollMeasures.join(position, this);
     }
 
     // Routes covered by an opaque route (like the fullscreen viewer) stop
@@ -130,18 +131,11 @@ class _InlineVideoState extends State<InlineVideo> {
 
   // Scrolling moves the video under the header without VisibilityDetector
   // noticing: inside the viewport, nothing about it changes. Measured once
-  // the frame is laid out.
-  void _measureSoon() {
-    if (_inViewport == 0 || _measureScheduled) {
-      return;
+  // the frame is laid out, with the others in the list ([_ScrollMeasures]).
+  void _measureScrolled() {
+    if (mounted && _inViewport > 0) {
+      _measure();
     }
-    _measureScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _measureScheduled = false;
-      if (mounted) {
-        _measure();
-      }
-    });
   }
 
   void _measure() {
@@ -177,7 +171,7 @@ class _InlineVideoState extends State<InlineVideo> {
 
   @override
   void dispose() {
-    _scrollPosition?.removeListener(_measureSoon);
+    _measures?.leave(this);
     _video.release(this);
     super.dispose();
   }
@@ -326,4 +320,46 @@ class _ProgressPainter extends CustomPainter {
   @override
   bool shouldRepaint(_ProgressPainter old) =>
       old.position != position || old.loaded != loaded;
+}
+
+/// The inline videos in one scrolling list, measured together once a frame
+/// while it scrolls ([_InlineVideoState._measureScrolled]), rather than each
+/// with a listener and a frame callback of its own.
+class _ScrollMeasures {
+  _ScrollMeasures._(this.position) {
+    position.addListener(_scrolled);
+  }
+
+  static final Map<ScrollPosition, _ScrollMeasures> _lists =
+      <ScrollPosition, _ScrollMeasures>{};
+
+  static _ScrollMeasures join(
+    ScrollPosition position,
+    _InlineVideoState video,
+  ) => (_lists[position] ??= _ScrollMeasures._(position)).._videos.add(video);
+
+  final ScrollPosition position;
+  final Set<_InlineVideoState> _videos = <_InlineVideoState>{};
+  bool _scheduled = false;
+
+  void leave(_InlineVideoState video) {
+    _videos.remove(video);
+    if (_videos.isEmpty) {
+      position.removeListener(_scrolled);
+      _lists.remove(position);
+    }
+  }
+
+  void _scrolled() {
+    if (_scheduled) {
+      return;
+    }
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      for (final _InlineVideoState video in _videos.toList()) {
+        video._measureScrolled();
+      }
+    });
+  }
 }
