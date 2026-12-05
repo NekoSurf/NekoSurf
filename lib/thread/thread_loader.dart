@@ -145,7 +145,8 @@ class ThreadLoader extends ChangeNotifier {
     _keptBefore = false;
     // Read meanwhile, rather than after. Till it's known which threads are
     // saved, as at launch, a thread with its text kept may be one.
-    final Future<ThreadCopy?> saved = _mayBeSaved
+    final Future<ThreadCopy?> saved =
+        OfflineThreads.instance.mayBeSaved(board, thread)
         ? ThreadStore.instance.read(board, thread)
         : Future<ThreadCopy?>.value();
     ThreadUpdate? answer;
@@ -197,20 +198,8 @@ class ThreadLoader extends ChangeNotifier {
     return copy.posts;
   }
 
-  /// Whether the thread is saved for offline, or may be, as it isn't known
-  /// yet which are.
-  bool get _mayBeSaved =>
-      OfflineThreads.instance.isSaved(board, thread) ||
-      !OfflineThreads.instance.isLoaded;
-
-  /// It had its text kept as it opened: while it isn't known yet which
-  /// threads are saved for offline, it's kept up to date, as it may be one.
+  /// It had its text kept as it opened (see [OfflineThreads.threadChanged]).
   bool _keptBefore = false;
-
-  /// Only a thread saved for offline keeps its text.
-  bool get _keepsText =>
-      OfflineThreads.instance.isSaved(board, thread) ||
-      (_keptBefore && !OfflineThreads.instance.isLoaded);
 
   Future<ThreadUpdate> _ask() {
     final Future<ThreadUpdate> Function(String lastModified)? fetch = _fetch;
@@ -259,7 +248,7 @@ class ThreadLoader extends ChangeNotifier {
           _copySavedAt = null;
           _copySource = null;
           _show(_posts, fresh: true);
-          _saveNewFiles(_posts, _posts);
+          _changed(_posts, keepText: false);
         }
         return 0;
       }
@@ -337,37 +326,20 @@ class ThreadLoader extends ChangeNotifier {
     _copySavedAt = null;
     _copySource = null;
     _show(posts, fresh: true);
-    if (_keepsText) {
-      unawaited(
-        ThreadStore.instance.keep(
-          board,
-          thread,
-          posts,
-          source: source,
-          lastModified: lastModified,
-        ),
-      );
-    }
-    _saveNewFiles(before, posts);
+    _changed(before);
   }
 
-  /// A thread saved for offline saves the files it hasn't yet, of posts
-  /// that came since or that failed before, in the background: its text is
-  /// kept already.
-  void _saveNewFiles(List<Post> before, List<Post> posts) {
-    final OfflineThreads offline = OfflineThreads.instance;
-    if (before.isEmpty ||
-        !offline.isSaved(board, thread) ||
-        !offline.lacksFilesOf(posts)) {
-      return;
-    }
-    unawaited(
-      offline.save(
-        posts,
-        source: source,
-        lastModified: lastModified,
-        inBackground: true,
-      ),
+  /// Tells a thread saved for offline what's on show, after [before].
+  void _changed(List<Post> before, {bool keepText = true}) {
+    OfflineThreads.instance.threadChanged(
+      board,
+      thread,
+      before,
+      _posts,
+      wasKept: _keptBefore,
+      keepText: keepText,
+      source: source,
+      lastModified: lastModified,
     );
   }
 

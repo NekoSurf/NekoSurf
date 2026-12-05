@@ -209,6 +209,52 @@ class OfflineThreads extends ChangeNotifier {
         (fileFor(post.fileUrl) == null || fileFor(post.thumbnailUrl) == null),
   );
 
+  /// Whether [board]'s [no] is saved for offline, or may be, as it isn't
+  /// known yet which threads are ([isLoaded]).
+  bool mayBeSaved(String board, int no) => isSaved(board, no) || !isLoaded;
+
+  /// The thread [board]'s [no], open, now shows [posts], after [before]
+  /// (empty as it opens), from the archive named [source], or from 4chan as
+  /// it was at [lastModified]. Saved for offline, it keeps its text, unless
+  /// [keepText] is false as that's kept already, and saves the files it
+  /// hasn't yet in the background, of posts that came since or failed
+  /// before. Only saved threads keep their text: while it isn't known yet
+  /// which are, one that had its text kept as it opened ([wasKept]) keeps it
+  /// up to date, as it may be one.
+  void threadChanged(
+    String board,
+    int no,
+    List<Post> before,
+    List<Post> posts, {
+    required bool wasKept,
+    bool keepText = true,
+    String? source,
+    String? lastModified,
+  }) {
+    final bool saved = isSaved(board, no);
+    if (keepText && (saved || (wasKept && !isLoaded))) {
+      unawaited(
+        ThreadStore.instance.keep(
+          board,
+          no,
+          posts,
+          source: source,
+          lastModified: lastModified,
+        ),
+      );
+    }
+    if (before.isNotEmpty && saved && lacksFilesOf(posts)) {
+      unawaited(
+        save(
+          posts,
+          source: source,
+          lastModified: lastModified,
+          inBackground: true,
+        ),
+      );
+    }
+  }
+
   Future<Directory> _folderOf(String board, int no) async =>
       Directory('${(await _root()).path}/${board}_$no');
 
@@ -379,9 +425,9 @@ class OfflineThreads extends ChangeNotifier {
   /// while it's being saved, it's saved again once that's done, with the
   /// posts asked last.
   ///
-  /// [inBackground], as an open thread saves its new files, how far along
-  /// it is isn't shown, and the text, which the thread keeps itself as it
-  /// loads, isn't kept again.
+  /// [inBackground], as an open thread saves its new files
+  /// ([threadChanged]), how far along it is isn't shown, and the text, which
+  /// [threadChanged] keeps already, isn't kept again.
   Future<OfflineSaveResult> save(
     List<Post> posts, {
     DateTime? copiedAt,
