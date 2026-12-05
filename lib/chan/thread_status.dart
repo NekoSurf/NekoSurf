@@ -97,7 +97,7 @@ Future<ThreadCheck?> checkThread(
   try {
     final Post op = (await fetchThread(board, thread)).first;
     return (
-      status: op.archived == 1 ? ThreadStatus.archived : ThreadStatus.online,
+      status: op.isArchived ? ThreadStatus.archived : ThreadStatus.online,
       replies: op.replies,
       images: op.images,
       op: op,

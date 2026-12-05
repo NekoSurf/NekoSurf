@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
@@ -265,8 +266,11 @@ class WatchedPostsProvider
 
   /// The posts in [thread] that haven't been on screen yet: unread ones
   /// that were there when it was first read, and new ones since.
+  ///
+  /// A view, not a copy: it's read on every scrolled frame. It changes as
+  /// posts are seen.
   Set<int> unseenPosts(int thread) =>
-      Set<int>.unmodifiable(_threadMemory[thread]?.unseen ?? const <int>{});
+      UnmodifiableSetView(_threadMemory[thread]?.unseen ?? const <int>{});
 
   /// The [unseenPosts] posted since [thread] was first read.
   Set<int> newPosts(int thread) {
@@ -275,9 +279,9 @@ class WatchedPostsProvider
       return const <int>{};
     }
     final int? first = memory.firstNewestPost;
-    return Set<int>.unmodifiable(
-      first == null ? memory.unseen : memory.unseen.where((p) => p > first),
-    );
+    return first == null
+        ? UnmodifiableSetView(memory.unseen)
+        : Set<int>.unmodifiable(memory.unseen.where((p) => p > first));
   }
 
   void markPostsSeen(int thread, Iterable<int> posts) {

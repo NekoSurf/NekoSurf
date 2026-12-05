@@ -472,6 +472,14 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     );
   }
 
+  Widget _withLoadingOverlay(
+    BuildContext context,
+    Widget child,
+    ImageChunkEvent? loadingProgress,
+  ) => loadingProgress == null
+      ? child
+      : Stack(fit: StackFit.expand, children: [child, _buildLoadingOverlay()]);
+
   Widget _buildImage(PostMediaSize size) {
     final bool dataSaver = Provider.of<SettingsProvider>(
       context,
@@ -490,16 +498,7 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                 image: thumbnailImage(widget.post.thumbnailUrl),
                 fit: BoxFit.cover,
                 errorBuilder: imageErrorPlaceholder,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) {
-                    return child;
-                  }
-
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [child, _buildLoadingOverlay()],
-                  );
-                },
+                loadingBuilder: _withLoadingOverlay,
               ),
             ),
             if (!dataSaver)
@@ -516,16 +515,7 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                   fit: BoxFit.cover,
                   // The thumbnail underneath stays visible if this fails.
                   errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  loadingBuilder: (context, child, loadingProgress) {
-                    if (loadingProgress == null) {
-                      return child;
-                    }
-
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [child, _buildLoadingOverlay()],
-                    );
-                  },
+                  loadingBuilder: _withLoadingOverlay,
                   frameBuilder:
                       (context, child, frame, wasSynchronouslyLoaded) {
                         if (wasSynchronouslyLoaded) {

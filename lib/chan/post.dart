@@ -232,17 +232,19 @@ class Post {
 
   String get uploadId => '$tim';
 
-  String? get subject {
+  // Worked out once, as they're read on every rebuild of a thread and every
+  // check of its filters.
+  late final String? subject = () {
     final String? text = sub == null ? null : plainText(sub!).trim();
     return text == null || text.isEmpty ? null : text;
-  }
+  }();
 
-  String get commentText => plainText(com ?? '').trim();
+  late final String commentText = plainText(com ?? '').trim();
 
-  String get posterName {
+  late final String posterName = () {
     final String text = plainText(name ?? '').trim();
     return text.isEmpty ? 'Anonymous' : text;
-  }
+  }();
 
   /// When it was posted; null if that isn't known.
   DateTime? get postedAt =>
@@ -251,6 +253,10 @@ class Post {
   String get title => subject ?? commentText;
 
   bool get isSticky => sticky == 1;
+
+  bool get isArchived => archived == 1;
+
+  bool get isClosed => closed == 1;
 
   bool get hasFile => tim != null && ext != null;
 

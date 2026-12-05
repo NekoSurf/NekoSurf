@@ -40,7 +40,7 @@ class _PostsByIdPageState extends State<PostsByIdPage>
   PostHiding get hiding => const PostHiding();
 
   @override
-  List<ThreadRow> buildRows() => layOutRows(_posts, children: thread.replies);
+  List<ThreadRow> buildRows() => layOutRows(_posts);
 
   @override
   Widget build(BuildContext context) {

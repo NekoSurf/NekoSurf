@@ -226,6 +226,12 @@ class DashBarScaffold extends StatelessWidget {
   /// list scrolling with the route's controller goes up.
   final VoidCallback? onScrollToTop;
 
+  /// Where the header ends, from the top of the window, for the page around
+  /// the scaffold. Inside [body], `MediaQuery.paddingOf(context).top` says
+  /// the same: the header is part of the padding there.
+  static double headerBottom(BuildContext context) =>
+      MediaQuery.paddingOf(context).top + kDashHeaderHeight;
+
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
@@ -244,9 +250,7 @@ class DashBarScaffold extends StatelessWidget {
             // Children keep using paddingOf(context).top to clear the header.
             MediaQuery(
               data: media.copyWith(
-                padding: media.padding.copyWith(
-                  top: media.padding.top + kDashHeaderHeight,
-                ),
+                padding: media.padding.copyWith(top: headerBottom(context)),
               ),
               child: body,
             ),

@@ -11,7 +11,7 @@ import 'package:flutter_chan/thread/thread_page_post.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_rows.dart';
 import 'package:flutter_chan/ui/colors.dart';
-import 'package:flutter_chan/ui/dash_header.dart';
+import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/pull_to_refresh.dart';
 import 'package:flutter_chan/ui/scrollbars.dart';
 import 'package:flutter_chan/ui/window_size.dart';
@@ -50,8 +50,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   final Map<int, int> primaryParents = <int, int>{};
   List<ThreadRow> rows = const <ThreadRow>[];
 
-  int? rowOf({String? path, int? post}) => _rowByPath[path] ?? rowByPost[post];
-
   /// Where each post is first listed, as it can be listed several times.
   Map<int, int> rowByPost = const <int, int>{};
   Map<String, int> _rowByPath = const <String, int>{};
@@ -67,7 +65,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   final Set<int> _newThisVisit = <int>{};
   bool _isCheckingNewPosts = false;
   bool _isAutoScrolling = false;
-  ({int row, double alignment, Duration duration, double? distance})? _aim;
+  _Aim? _aim;
   Timer? _autoScrollTimer;
 
   late final SettingsProvider _settings;
@@ -162,17 +160,11 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   bool isListSettled = true;
 
   /// The posts in the thread that haven't been on screen since they were posted.
-  Set<int> get unseenPosts => Provider.of<WatchedPostsProvider>(
-    context,
-    listen: false,
-  ).unseenPosts(thread.number);
+  Set<int> get unseenPosts => _watched.unseenPosts(thread.number);
 
   /// The [unseenPosts] posted since the thread was first read, which are
   /// tinted; the rest were there, just not read.
-  Set<int> get newPosts => Provider.of<WatchedPostsProvider>(
-    context,
-    listen: false,
-  ).newPosts(thread.number);
+  Set<int> get newPosts => _watched.newPosts(thread.number);
 
   /// The rows to show, given [collapsedRows] and [primaryParents].
   List<ThreadRow> buildRows();
@@ -330,7 +322,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     if (height <= 0) {
       return 0;
     }
-    return (MediaQuery.paddingOf(context).top + kDashHeaderHeight + 8) / height;
+    return (DashBarScaffold.headerBottom(context) + 8) / height;
   }
 
   /// Moves on [by] posts from the one at the top, for a keyboard's arrows:
@@ -346,16 +338,11 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       );
       return;
     }
-    final List<ItemPosition> positions = visiblePositions()
-      ..sort((a, b) => a.index.compareTo(b.index));
-    if (positions.isEmpty || rows.isEmpty) {
+    final ItemPosition? current = _positionAtLine();
+    if (current == null || rows.isEmpty) {
       return;
     }
     final double line = belowHeader;
-    final ItemPosition current = positions.lastWhere(
-      (ItemPosition position) => position.itemLeadingEdge <= line + 0.01,
-      orElse: () => positions.first,
-    );
     final bool partway = current.itemLeadingEdge < line - 0.01;
     final int target = by < 0 && partway ? current.index : current.index + by;
     scrollToRow(target.clamp(0, rows.length - 1), alignment: line);
@@ -392,7 +379,9 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   void goToNextUnread() {
     // Pressed again on the way, it goes on from where it was going.
     final int? going = _isAutoScrolling ? _aim?.row : null;
-    final _NextUnread? next = _nextUnread(going ?? _rowAtLine() ?? -1);
+    final _NextUnread? next = _nextUnread(
+      going ?? _positionAtLine()?.index ?? -1,
+    );
     if (next == null) {
       return;
     }
@@ -408,7 +397,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// Whether [goToNextUnread] goes up from here, as no post below the top of
   /// the screen is unread.
   bool get nextUnreadIsAbove =>
-      _nextUnread(_rowAtLine() ?? -1, exact: false)?.above ?? false;
+      _nextUnread(_positionAtLine()?.index ?? -1, exact: false)?.above ?? false;
 
   /// Where [goToNextUnread] goes from the row at [from]: a row on show, at
   /// [_NextUnread.index], or one folded away. Unless [exact], a folded post
@@ -418,6 +407,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     if (unseen.isEmpty || rows.isEmpty) {
       return null;
     }
+    List<ThreadRow>? open;
     for (int step = 1; step <= rows.length; step++) {
       final int index = (from + step) % rows.length;
       final bool above = from + step >= rows.length;
@@ -438,7 +428,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
         if (!exact) {
           return (row: row, index: null, above: above);
         }
-        final ThreadRow? inside = _rowsWithoutFolds()
+        open ??= _rowsWithoutFolds();
+        final ThreadRow? inside = open
             .where(
               (ThreadRow r) =>
                   r.path.startsWith('${row.path}/') &&
@@ -491,10 +482,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     if (seen.isEmpty) {
       return;
     }
-    Provider.of<WatchedPostsProvider>(
-      context,
-      listen: false,
-    ).markPostsSeen(thread.number, seen);
+    _watched.markPostsSeen(thread.number, seen);
     setState(rebuildRows);
   }
 
@@ -503,25 +491,23 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     if (rows.isEmpty) {
       return;
     }
-    markRowsSeen(_rowAtLine() ?? 0, rows.length - 1);
+    markRowsSeen(_positionAtLine()?.index ?? 0, rows.length - 1);
     scrollToRow(rows.length - 1, alignment: 0);
   }
 
   /// The row at the line just below the header, where a jump puts a row; null
   /// if nothing is laid out.
-  int? _rowAtLine() {
+  ItemPosition? _positionAtLine() {
     final List<ItemPosition> positions = visiblePositions()
       ..sort((a, b) => a.index.compareTo(b.index));
     if (positions.isEmpty) {
       return null;
     }
     final double line = belowHeader;
-    return positions
-        .lastWhere(
-          (ItemPosition position) => position.itemLeadingEdge <= line + 0.01,
-          orElse: () => positions.first,
-        )
-        .index;
+    return positions.lastWhere(
+      (ItemPosition position) => position.itemLeadingEdge <= line + 0.01,
+      orElse: () => positions.first,
+    );
   }
 
   /// Briefly tints a row so it's clear where a jump landed.
@@ -649,10 +635,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
             rows[position.index].post.no,
     };
     if (seen.isNotEmpty) {
-      Provider.of<WatchedPostsProvider>(
-        context,
-        listen: false,
-      ).markPostsSeen(thread.number, seen);
+      _watched.markPostsSeen(thread.number, seen);
       setState(rebuildRows);
     }
   }
@@ -671,7 +654,6 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// A row near the end can't reach the top of the screen, and only the list
   /// knows, once it's on its way: see [_checkAim].
   void scrollToRow(int row, {required double alignment}) {
-    const Duration duration = Duration(milliseconds: 200);
     if (!itemScrollController.isAttached || rows.isEmpty) {
       return;
     }
@@ -681,15 +663,15 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     _aim = (
       row: row,
       alignment: alignment,
-      duration: duration,
       distance: shown == null ? null : shown.itemLeadingEdge - alignment,
     );
-    _driveTo(row, alignment, duration);
+    _driveTo(row, alignment);
   }
 
   /// The list doesn't always say when a scroll ends, as the reader can stop it,
   /// so this goes by how long it should take.
-  void _driveTo(int row, double alignment, Duration duration) {
+  void _driveTo(int row, double alignment) {
+    const Duration duration = Duration(milliseconds: 200);
     if (!itemScrollController.isAttached) {
       return;
     }
@@ -716,8 +698,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// that isn't laid out, the list fades to another list, not yet showing, which
   /// is at 0 with the row in place, and moving up to that.
   void _checkAim(ScrollMetrics position, double value) {
-    final ({int row, double alignment, Duration duration, double? distance})?
-    aim = _aim;
+    final _Aim? aim = _aim;
     if (aim == null) {
       return;
     }
@@ -747,7 +728,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     // Not in the middle of the list's step.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _driveTo(aim.row, alignment, aim.duration);
+        _driveTo(aim.row, alignment);
       }
     });
     WidgetsBinding.instance.scheduleFrame();
@@ -761,11 +742,10 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     scrollToRow(target, alignment: belowHeader);
   }
 
-  /// The rows for [posts] in the chosen layout, with what's folded. [children],
-  /// [parts] and [opReplyCount] are as in [buildNestedRows].
+  /// The rows for [posts] in the chosen layout, with what's folded. [parts]
+  /// and [opReplyCount] are as in [buildNestedRows].
   List<ThreadRow> layOutRows(
     List<Post> posts, {
-    required Map<int, List<Post>> children,
     Map<int, int> parts = const <int, int>{},
     int opReplyCount = 0,
   }) {
@@ -783,7 +763,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
           )
         : buildNestedRows(
             posts,
-            children: children,
+            children: thread.replies,
             collapsed: collapsedRows,
             hidden: hidden,
             primaryParents: primaryParents,
@@ -940,3 +920,7 @@ class _StopsAtEndsWhenDriven extends ScrollPhysics {
 /// Where [ThreadRowsList.goToNextUnread] goes: [row], at [index] in the rows
 /// if it's on show, and whether that's [above] the top of the screen.
 typedef _NextUnread = ({ThreadRow row, int? index, bool above});
+
+/// Where [ThreadRowsList.scrollToRow] is going: the row, and where on the
+/// screen, and how far off it was there when it started, if it was on screen.
+typedef _Aim = ({int row, double alignment, double? distance});

@@ -63,7 +63,7 @@ class OfflineThread {
   /// it carries on at the next launch.
   final bool unfinished;
 
-  String get key => '$board/$no';
+  String get key => OfflineThreads.keyOf(board, no);
 
   /// How many images and videos it has, without their thumbnails.
   int get mediaCount =>
@@ -470,16 +470,23 @@ class OfflineThreads extends ChangeNotifier {
         ],
     ];
     final Set<String> wanted = urls.map(_nameOf).toSet();
+    // Checked all at once, off the UI thread: a thread can have hundreds.
+    final List<MapEntry<String, String>> kept = <MapEntry<String, String>>[
+      for (final MapEntry<String, String> file in before.entries)
+        if (wanted.contains(file.value)) file,
+    ];
+    final List<bool> there = await Future.wait(
+      kept.map(
+        (MapEntry<String, String> file) =>
+            File('${folder.path}/${file.value}').exists(),
+      ),
+    );
     final Map<String, String> files = <String, String>{
-      for (final MapEntry<String, String> file
-          in (_threads[key]?.files ?? const <String, String>{}).entries)
-        if (wanted.contains(file.value) &&
-            File('${folder.path}/${file.value}').existsSync())
-          file.key: file.value,
+      for (int i = 0; i < kept.length; i++)
+        if (there[i]) kept[i].key: kept[i].value,
     };
     // Files of posts no longer in the thread go with them.
-    for (final String name
-        in (_threads[key]?.files.values ?? const <String>[]).toSet()) {
+    for (final String name in before.values.toSet()) {
       if (!wanted.contains(name)) {
         try {
           await File('${folder.path}/$name').delete();
@@ -527,7 +534,7 @@ class OfflineThreads extends ChangeNotifier {
     Future<void> worker() async {
       while (left.isNotEmpty) {
         final String url = left.removeAt(0);
-        final String name = Uri.parse(url).pathSegments.last;
+        final String name = _nameOf(url);
         final File file = File('${folder.path}/$name');
         try {
           final File? cached =
@@ -586,12 +593,13 @@ class OfflineThreads extends ChangeNotifier {
     required int failed,
     bool unfinished = false,
   }) async {
-    int bytes = 0;
-    for (final String name in files.values.toSet()) {
-      try {
-        bytes += await File('${folder.path}/$name').length();
-      } catch (_) {}
-    }
+    final List<int> sizes = await Future.wait(
+      files.values.toSet().map(
+        (String name) =>
+            File('${folder.path}/$name').length().catchError((Object _) => 0),
+      ),
+    );
+    final int bytes = sizes.fold(0, (int sum, int size) => sum + size);
     final OfflineThread thread = OfflineThread(
       board: op.board,
       no: op.no,

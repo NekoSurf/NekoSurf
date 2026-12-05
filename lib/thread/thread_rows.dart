@@ -163,19 +163,12 @@ List<ThreadRow> buildNestedRows(
         for (final Post reply in entry.value) reply.no,
   }..remove(opId);
 
-  final Set<int> answersOp = <int>{
-    for (final Post reply in children[opId] ?? const <Post>[]) reply.no,
-  };
-
-  // The posts each listed reply answers, other than the opening post.
-  final Map<int, List<int>> parentsOf = <int, List<int>>{};
-  for (final MapEntry<int, List<Post>> entry in children.entries) {
-    if (entry.key != opId && listed.contains(entry.key)) {
-      for (final Post reply in entry.value) {
-        (parentsOf[reply.no] ??= <int>[]).add(entry.key);
-      }
-    }
-  }
+  final Set<int> answersOp = _answersOp(children, opId);
+  final Map<int, List<int>> parentsOf = _parentsOf(
+    children,
+    opId,
+    parents: listed,
+  );
 
   // Replies in a later part than all the posts they answer: each with the
   // post it's listed under in its part, the oldest it answers.
@@ -381,6 +374,33 @@ List<ThreadRow> buildNestedRows(
   return rows;
 }
 
+/// The replies to the opening post [opId], from [children].
+Set<int> _answersOp(Map<int, List<Post>> children, int opId) => <int>{
+  for (final Post reply in children[opId] ?? const <Post>[]) reply.no,
+};
+
+/// The posts each reply answers, other than the opening post [opId], from
+/// [children]: only answers to [parents], and only for [replies], when given.
+Map<int, List<int>> _parentsOf(
+  Map<int, List<Post>> children,
+  int opId, {
+  Set<int>? parents,
+  Set<int>? replies,
+}) {
+  final Map<int, List<int>> parentsOf = <int, List<int>>{};
+  for (final MapEntry<int, List<Post>> entry in children.entries) {
+    if (entry.key == opId || !(parents?.contains(entry.key) ?? true)) {
+      continue;
+    }
+    for (final Post reply in entry.value) {
+      if (replies?.contains(reply.no) ?? true) {
+        (parentsOf[reply.no] ??= <int>[]).add(entry.key);
+      }
+    }
+  }
+  return parentsOf;
+}
+
 /// The parts of the posts that [arrived] while the list was on screen, oldest
 /// first, given the [parts] of those listed so far (see [buildNestedRows]).
 ///
@@ -401,18 +421,11 @@ Map<int, int> partsOfArrivals(
 }) {
   final int last = parts.values.fold(0, max);
   final int live = last > 0 && !shownParts.contains(last) ? last : last + 1;
-  final Set<int> arriving = arrived.toSet();
-  final Map<int, List<int>> parentsOf = <int, List<int>>{};
-  for (final MapEntry<int, List<Post>> entry in children.entries) {
-    if (entry.key == opId) {
-      continue;
-    }
-    for (final Post reply in entry.value) {
-      if (arriving.contains(reply.no)) {
-        (parentsOf[reply.no] ??= <int>[]).add(entry.key);
-      }
-    }
-  }
+  final Map<int, List<int>> parentsOf = _parentsOf(
+    children,
+    opId,
+    replies: arrived.toSet(),
+  );
   final Set<int> trailing = lastRow == null || lastRow.isContext
       ? const <int>{}
       : <int>{
@@ -448,17 +461,12 @@ Set<int> postsOnlyBelow(
   }
   final int opId = posts.first.no;
   final Set<int> listed = <int>{for (final Post post in posts) post.no};
-  final Set<int> answersOp = <int>{
-    for (final Post reply in children[opId] ?? const <Post>[]) reply.no,
-  };
-  final Map<int, List<int>> parentsOf = <int, List<int>>{};
-  for (final MapEntry<int, List<Post>> entry in children.entries) {
-    if (entry.key != opId && listed.contains(entry.key)) {
-      for (final Post reply in entry.value) {
-        (parentsOf[reply.no] ??= <int>[]).add(entry.key);
-      }
-    }
-  }
+  final Set<int> answersOp = _answersOp(children, opId);
+  final Map<int, List<int>> parentsOf = _parentsOf(
+    children,
+    opId,
+    parents: listed,
+  );
   final Set<int> below = <int>{};
   // Oldest first: a post only answers older ones.
   for (final Post post in posts) {

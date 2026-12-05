@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_chan/chan/api.dart';
 import 'package:flutter_chan/chan/load_errors.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/thread_store.dart';

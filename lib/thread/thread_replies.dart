@@ -30,8 +30,7 @@ class _ThreadRepliesState extends State<ThreadReplies>
 
   // The post itself is on the page before this one; its replies start here.
   @override
-  List<ThreadRow> buildRows() =>
-      layOutRows(_branch, children: thread.replies).skip(1).toList();
+  List<ThreadRow> buildRows() => layOutRows(_branch).skip(1).toList();
 
   @override
   Widget build(BuildContext context) {

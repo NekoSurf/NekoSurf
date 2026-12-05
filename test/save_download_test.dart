@@ -47,7 +47,7 @@ void main() {
     final HttpServer server = await _serve([429, 503], [1, 2, 3]);
     final String url = 'http://127.0.0.1:${server.port}/b/1s.jpg';
 
-    await downloadThumbnail(url, File('${dir.path}/1.jpg'));
+    await downloadFile(url, File('${dir.path}/1.jpg'));
     expect(File('${dir.path}/1.jpg').readAsBytesSync(), [1, 2, 3]);
     await server.close(force: true);
   });
@@ -57,7 +57,7 @@ void main() {
     final String url = 'http://127.0.0.1:${server.port}/b/1s.jpg';
 
     await expectLater(
-      downloadThumbnail(url, File('${dir.path}/1.jpg')),
+      downloadFile(url, File('${dir.path}/1.jpg')),
       throwsA(isA<HttpException>()),
     );
     expect(dir.listSync(), isEmpty);
@@ -108,7 +108,7 @@ void main() {
     final String url = 'http://127.0.0.1:${server.port}/b/1s.jpg';
 
     await expectLater(
-      downloadThumbnail(url, File('${dir.path}/1.jpg')),
+      downloadFile(url, File('${dir.path}/1.jpg')),
       throwsA(isA<HttpException>()),
     );
     await server.close(force: true);

@@ -73,10 +73,10 @@ class MediaVideo extends ChangeNotifier {
   int? _height;
   int _refs = 0;
 
-  // Who wants it playing, and whether they want sound.
-  final Map<Object, bool> _demands = <Object, bool>{};
-  // How much of it each of them shows.
-  final Map<Object, double> _shown = <Object, double>{};
+  // Who wants it playing, whether they want sound, and how much of it each
+  // of them shows.
+  final Map<Object, ({bool audible, double shown})> _demands =
+      <Object, ({bool audible, double shown})>{};
   bool _userPaused = false;
   // Without sound unless someone wants it audible (fullscreen) or the user
   // unmutes the inline video.
@@ -203,9 +203,8 @@ class MediaVideo extends ChangeNotifier {
   /// [shown] is how much of it is on screen, from 0 to 1: with more videos
   /// on screen than players, the ones shown most play.
   void want(Object owner, {bool audible = false, double shown = 1}) {
-    final bool? wasAudible = _demands[owner];
-    _demands[owner] = audible;
-    _shown[owner] = shown;
+    final bool? wasAudible = _demands[owner]?.audible;
+    _demands[owner] = (audible: audible, shown: shown);
     if (wasAudible == null) {
       _userPaused = false;
     }
@@ -216,7 +215,6 @@ class MediaVideo extends ChangeNotifier {
   }
 
   void unwant(Object owner) {
-    _shown.remove(owner);
     if (_demands.remove(owner) == null) {
       return;
     }
@@ -227,8 +225,8 @@ class MediaVideo extends ChangeNotifier {
   /// For [VideoPlayers]: fullscreen first, then the more of it is shown.
   double get _priority {
     double priority = 0;
-    for (final MapEntry<Object, bool> demand in _demands.entries) {
-      priority = max(priority, demand.value ? 2 : _shown[demand.key] ?? 1);
+    for (final ({bool audible, double shown}) demand in _demands.values) {
+      priority = max(priority, demand.audible ? 2 : demand.shown);
     }
     return priority;
   }
@@ -254,8 +252,6 @@ class MediaVideo extends ChangeNotifier {
     _lease?.player.setRate(_playbackRate).catchError((_) {});
   }
 
-  bool get isFastForwarding => _fastForward;
-
   /// Plays it at [fastForwardRate] until [fastForwardEnd], even when it was
   /// paused. False when it can't yet (nothing shown).
   bool fastForwardStart() {
@@ -267,8 +263,7 @@ class MediaVideo extends ChangeNotifier {
     _pausedBeforeFastForward = !_playing;
     _applyRate();
     if (!_playing) {
-      restartIfFinished();
-      player.play().catchError((_) {});
+      _resume(player);
     }
     notifyListeners();
     return true;
@@ -311,13 +306,19 @@ class MediaVideo extends ChangeNotifier {
     }
     _userPaused = false;
     if (player != null && _opened) {
-      restartIfFinished();
-      player.play().catchError((_) {});
+      _resume(player);
     } else {
       _sync();
     }
   }
 
+  /// Plays it on [player], from the top if it had finished.
+  void _resume(Player player) {
+    restartIfFinished();
+    player.play().catchError((_) {});
+  }
+
+  /// Back to the start if it had finished, to play from the top next.
   void restartIfFinished() {
     final Player? player = _lease?.player;
     if (player == null) {
@@ -434,7 +435,7 @@ class MediaVideo extends ChangeNotifier {
   }
 
   double get _volume =>
-      _demands.values.any((audible) => audible) || !_muted ? 100 : 0;
+      _demands.values.any((demand) => demand.audible) || !_muted ? 100 : 0;
 
   void _applyVolume() {
     _lease?.player.setVolume(_volume).catchError((_) {});

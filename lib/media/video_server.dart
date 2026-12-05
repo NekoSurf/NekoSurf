@@ -94,15 +94,13 @@ class VideoServer {
   Future<String> source(String url) async {
     final File? offline = OfflineThreads.instance.fileFor(url);
     if (offline != null) {
-      _progressOf(url).value = 1;
-      _loadedOf(url).value = _all;
+      _markComplete(url);
       return offline.path;
     }
     _watched.add(url);
     final File file = await _fileFor(url);
-    if (file.existsSync() && !_downloads.containsKey(url)) {
-      _progressOf(url).value = 1;
-      _loadedOf(url).value = _all;
+    if (await file.exists() && !_downloads.containsKey(url)) {
+      _markComplete(url);
       await _touch(file);
       return file.path;
     }
@@ -112,6 +110,12 @@ class VideoServer {
     final HttpServer server = await (_server ??= _openServer());
     return 'http://127.0.0.1:${server.port}/'
         '${Uri.encodeComponent(download.name)}';
+  }
+
+  /// All of [url] is on the phone.
+  void _markComplete(String url) {
+    _progressOf(url).value = 1;
+    _loadedOf(url).value = _all;
   }
 
   /// [url] is on screen and playing (again): its download goes first.
@@ -173,7 +177,7 @@ class VideoServer {
     }
     try {
       final File file = await _fileFor(url);
-      if (file.existsSync() && !_downloads.containsKey(url)) {
+      if (await file.exists() && !_downloads.containsKey(url)) {
         return file;
       }
     } catch (_) {}
@@ -1043,6 +1047,16 @@ class _Download {
       return (value, length);
     }
 
+    // The element at [at]: its ID, where its body starts, and its size.
+    ({int id, int body, int size})? element(int at) {
+      final (int, int)? id = vint(at, keepMarker: true);
+      final (int, int)? length = id == null ? null : vint(at + id.$2);
+      if (id == null || length == null) {
+        return null;
+      }
+      return (id: id.$1, body: at + id.$2 + length.$2, size: length.$1);
+    }
+
     const int segmentId = 0x18538067;
     const int seekHeadId = 0x114D9B74;
     const int clusterId = 0x1F43B675;
@@ -1051,68 +1065,58 @@ class _Download {
     int? segment;
     int? cues;
     while (at < head.length) {
-      final (int, int)? id = vint(at, keepMarker: true);
-      final (int, int)? length = id == null ? null : vint(at + id.$2);
-      if (id == null || length == null) {
+      final ({int id, int body, int size})? top = element(at);
+      if (top == null) {
         break;
       }
-      final int body = at + id.$2 + length.$2;
-      if (id.$1 == segmentId) {
+      if (top.id == segmentId) {
         // Its children follow; positions in the seek head count from here.
-        segment = body;
-        at = body;
+        segment = top.body;
+        at = top.body;
         continue;
       }
-      if (id.$1 == clusterId) {
+      if (top.id == clusterId) {
         // Media first: the cues come after it if they're further on.
         return segment != null && cues != null && cues > at ? cues : null;
       }
-      if (id.$1 == seekHeadId && segment != null) {
+      if (top.id == seekHeadId && segment != null) {
         // Seek entries: an ID and the position of a top-level element.
-        int entry = body;
-        while (entry < body + length.$1 && entry < head.length) {
-          final (int, int)? seekId = vint(entry, keepMarker: true);
-          final (int, int)? seekLength = seekId == null
-              ? null
-              : vint(entry + seekId.$2);
-          if (seekId == null || seekLength == null) {
+        int seek = top.body;
+        while (seek < top.body + top.size && seek < head.length) {
+          final ({int id, int body, int size})? entry = element(seek);
+          if (entry == null) {
             break;
           }
-          final int seekBody = entry + seekId.$2 + seekLength.$2;
           int? target;
           int? position;
-          int field = seekBody;
-          while (field < seekBody + seekLength.$1 && field < head.length) {
-            final (int, int)? fieldId = vint(field, keepMarker: true);
-            final (int, int)? fieldLength = fieldId == null
-                ? null
-                : vint(field + fieldId.$2);
-            if (fieldId == null || fieldLength == null) {
+          int field = entry.body;
+          while (field < entry.body + entry.size && field < head.length) {
+            final ({int id, int body, int size})? value = element(field);
+            if (value == null) {
               break;
             }
-            final int value = field + fieldId.$2 + fieldLength.$2;
             int number = 0;
             for (
               int i = 0;
-              i < fieldLength.$1 && value + i < head.length;
+              i < value.size && value.body + i < head.length;
               i++
             ) {
-              number = (number << 8) | head[value + i];
+              number = (number << 8) | head[value.body + i];
             }
-            if (fieldId.$1 == 0x53AB) {
+            if (value.id == 0x53AB) {
               target = number;
-            } else if (fieldId.$1 == 0x53AC) {
+            } else if (value.id == 0x53AC) {
               position = number;
             }
-            field = value + fieldLength.$1;
+            field = value.body + value.size;
           }
           if (target == cuesId && position != null) {
             cues = segment + position;
           }
-          entry = seekBody + seekLength.$1;
+          seek = entry.body + entry.size;
         }
       }
-      at = body + length.$1;
+      at = top.body + top.size;
     }
     // No cluster within the head: cues past the middle come after it.
     return cues != null && cues > size ~/ 2 && cues < size ? cues : null;

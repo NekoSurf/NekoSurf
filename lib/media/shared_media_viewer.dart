@@ -498,22 +498,21 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                           ),
                         ),
                       ),
-                      if (itemCount > 0)
-                        Frosted(
-                          radius: 16,
-                          blur: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          color: _buttonBacking,
-                          borderColor: _buttonBorder,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final SharedMediaViewerAction action
-                                  in widget.actions)
-                                _buildActionButton(action),
-                            ],
-                          ),
+                      Frosted(
+                        radius: 16,
+                        blur: 0,
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        color: _buttonBacking,
+                        borderColor: _buttonBorder,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final SharedMediaViewerAction action
+                                in widget.actions)
+                              _buildActionButton(action),
+                          ],
                         ),
+                      ),
                     ],
                   ),
                 ),
@@ -896,18 +895,13 @@ class _SharedMediaVideoPageState extends State<_SharedMediaVideoPage> {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: widget.onTap,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Positioned.fill(
-            child: VideoScrubGesture(
-              video: _video,
-              onScrubStateChanged: widget.onScrubStateChanged,
-              holdToFastForward: true,
-              child: SizedBox.expand(child: content),
-            ),
-          ),
-        ],
+      child: SizedBox.expand(
+        child: VideoScrubGesture(
+          video: _video,
+          onScrubStateChanged: widget.onScrubStateChanged,
+          holdToFastForward: true,
+          child: SizedBox.expand(child: content),
+        ),
       ),
     );
   }
@@ -1285,6 +1279,11 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
     widget.onZoomStateChanged(_pointerCount >= 2 || _isZoomedIn);
   }
 
+  void _pointerGone(PointerEvent _) {
+    _pointerCount = (_pointerCount - 1).clamp(0, 10);
+    _updateZoomState();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Listener(
@@ -1292,14 +1291,8 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
         _pointerCount++;
         _updateZoomState();
       },
-      onPointerUp: (_) {
-        _pointerCount = (_pointerCount - 1).clamp(0, 10);
-        _updateZoomState();
-      },
-      onPointerCancel: (_) {
-        _pointerCount = (_pointerCount - 1).clamp(0, 10);
-        _updateZoomState();
-      },
+      onPointerUp: _pointerGone,
+      onPointerCancel: _pointerGone,
       child: GestureDetector(
         onTap: widget.onTap,
         onDoubleTapDown: (details) =>

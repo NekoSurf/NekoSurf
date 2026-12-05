@@ -15,9 +15,6 @@ import 'package:flutter_chan/offline/offline_threads.dart';
 typedef ThreadPostsListener =
     void Function(List<Post> posts, {required bool fresh});
 
-/// How 4chan answered a check for what's changed.
-typedef ThreadUpdate = ({int status, List<Post>? posts, String? lastModified});
-
 /// The thread as 4chan has it now, [fresh], with the posts [shown] before
 /// that 4chan has since deleted, marked so, oldest first. Unless [fresh] is
 /// known to be [newer] than [shown], only those older than the newest it
@@ -105,6 +102,7 @@ class ThreadLoader extends ChangeNotifier {
   bool _isGone = false;
 
   /// Whether the thread can still change: not archived, closed or gone.
+  @visibleForTesting
   bool get isLive => !_stopped;
 
   Timer? _timer;
@@ -345,8 +343,8 @@ class ThreadLoader extends ChangeNotifier {
           board,
           thread,
           posts,
-          source: _archive?.name,
-          lastModified: _archive == null ? _lastModified : null,
+          source: source,
+          lastModified: lastModified,
         ),
       );
     }
@@ -366,8 +364,8 @@ class ThreadLoader extends ChangeNotifier {
     unawaited(
       offline.save(
         posts,
-        source: _archive?.name,
-        lastModified: _archive == null ? _lastModified : null,
+        source: source,
+        lastModified: lastModified,
         inBackground: true,
       ),
     );
@@ -381,9 +379,7 @@ class ThreadLoader extends ChangeNotifier {
 
   /// Archived and closed threads can't get new posts.
   static bool _isLiveIn(List<Post> posts) =>
-      posts.isNotEmpty &&
-      (posts.first.archived ?? 0) != 1 &&
-      (posts.first.closed ?? 0) != 1;
+      posts.isNotEmpty && !posts.first.isArchived && !posts.first.isClosed;
 
   void _backOff() {
     _interval = Duration(

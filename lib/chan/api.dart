@@ -15,7 +15,7 @@ Future<List<Post>> fetchCatalog(String board) async {
     throw ApiException(response.statusCode, 'catalog');
   }
 
-  return compute(_parseCatalog, (body: response.body, board: board));
+  return compute(_parseCatalog, (body: response.bodyBytes, board: board));
 }
 
 /// Every live thread on all [boards]. One failing board shouldn't hide the
@@ -41,7 +41,7 @@ Future<List<Post>> fetchThread(String board, int thread) async {
   final Response response = await httpClient.get(urls.thread(board, thread));
 
   if (response.statusCode == 200) {
-    return compute(_parseThread, (body: response.body, board: board));
+    return compute(_parseThread, (body: response.bodyBytes, board: board));
   } else if (response.statusCode == 404) {
     throw const ThreadNotFound();
   } else {
@@ -49,11 +49,17 @@ Future<List<Post>> fetchThread(String board, int thread) async {
   }
 }
 
+/// How 4chan answered a check for what's changed in a thread.
+typedef ThreadUpdate = ({int status, List<Post>? posts, String? lastModified});
+
 /// Re-downloads a thread only if it changed since [lastModified], the
 /// Last-Modified header of the previous response, so polling an idle thread
 /// costs a tiny 304. [posts] is null unless the thread changed (status 200).
-Future<({int status, List<Post>? posts, String? lastModified})>
-fetchThreadUpdate(String board, int thread, {String? lastModified}) async {
+Future<ThreadUpdate> fetchThreadUpdate(
+  String board,
+  int thread, {
+  String? lastModified,
+}) async {
   final Response response = await httpClient.get(
     urls.thread(board, thread),
     headers: {'If-Modified-Since': ?lastModified},
@@ -62,7 +68,7 @@ fetchThreadUpdate(String board, int thread, {String? lastModified}) async {
   return (
     status: response.statusCode,
     posts: response.statusCode == 200
-        ? await compute(_parseThread, (body: response.body, board: board))
+        ? await compute(_parseThread, (body: response.bodyBytes, board: board))
         : null,
     lastModified: response.headers['last-modified'] ?? lastModified,
   );
@@ -84,14 +90,17 @@ Future<List<int>> fetchArchive(String board) async {
   return (jsonDecode(response.body) as List).cast<int>().reversed.toList();
 }
 
-typedef _Fetched = ({String body, String board});
+typedef _Fetched = ({Uint8List body, String board});
 
 // Catalogs and big threads run to hundreds of KB of JSON; decoding them on
-// the UI isolate dropped frames during the page transition.
+// the UI isolate dropped frames during the page transition. The bytes go to
+// the isolate as they came, so turning them into text is done there too.
+Object? _decode(Uint8List body) =>
+    utf8.decoder.fuse(json.decoder).convert(body);
 List<Post> _parseCatalog(_Fetched fetched) {
   final List<Post> ops = <Post>[];
   // ignore: strict_raw_type
-  for (final page in jsonDecode(fetched.body) as List) {
+  for (final page in _decode(fetched.body)! as List) {
     // ignore: strict_raw_type
     for (final opInPage in page['threads'] as List) {
       ops.add(Post.fromJson(opInPage as Map<String, dynamic>, fetched.board));
@@ -101,7 +110,7 @@ List<Post> _parseCatalog(_Fetched fetched) {
 }
 
 List<Post> _parseThread(_Fetched fetched) {
-  return (jsonDecode(fetched.body)['posts'] as List)
+  return ((_decode(fetched.body)! as Map<String, dynamic>)['posts'] as List)
       .map(
         (model) => Post.fromJson(model as Map<String, dynamic>, fetched.board),
       )

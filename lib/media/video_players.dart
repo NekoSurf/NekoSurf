@@ -627,16 +627,14 @@ class _PooledPlayer {
   late final Future<void> listening;
 
   Completer<void>? _output;
-  // Since [watchOutput]: mpv decoded the video's first frame, and restarted
-  // playback with it.
-  bool _decoded = false;
+  // Since [watchOutput]: mpv restarted playback, and the video-params of the
+  // first frame it decoded (null till then).
   bool _restarted = false;
   VideoParams? _params;
   Future<void> _last = Future<void>.value();
 
   void _onVideoParams(VideoParams params) {
     if ((params.dw ?? 0) > 0) {
-      _decoded = true;
       _params = params;
       _checkOutput();
     }
@@ -655,7 +653,7 @@ class _PooledPlayer {
       _restarted = false;
       return;
     }
-    if (_decoded && _restarted) {
+    if (_restarted) {
       output.complete();
     }
   }
@@ -690,7 +688,6 @@ class _PooledPlayer {
   /// iPhone, that froze the app for 200 ms.
   void watchOutput(Completer<void> output) {
     _output = output;
-    _decoded = false;
     _restarted = false;
     _params = null;
   }

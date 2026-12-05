@@ -275,7 +275,7 @@ Future<String> _videoThumbnail(
   final String thumbName = '${post.tim}.jpg';
   final File out = File('$thumbsDir/$thumbName');
   if (!await grabVideoFrame(videoPath, out)) {
-    await downloadThumbnail(post.thumbnailUrl, out);
+    await downloadFile(post.thumbnailUrl, out);
   }
   return thumbName;
 }
@@ -488,10 +488,6 @@ Future<void> _downloadOnce(
     rethrow;
   }
 }
-
-/// Downloads a thumbnail into [file], leaving no partial file on failure.
-@visibleForTesting
-Future<void> downloadThumbnail(String url, File file) => _download(url, file);
 
 /// Downloads [url] into [file], trying again after a 429, a server error or a
 /// dropped connection; leaves no partial file behind on failure.

@@ -140,9 +140,7 @@ class _ThreadPageState extends State<ThreadPage>
   bool get _canLookInArchives => _archivesToAsk.isNotEmpty;
 
   String get _lookInArchivesTitle =>
-      _loader.archive == null && _loader.copySource == null
-      ? 'Look in archives'
-      : 'Look in other archives';
+      _loader.source == null ? 'Look in archives' : 'Look in other archives';
 
   /// Looks for the deleted thread in the archives that keep its board, and
   /// shows it from the first that has it.
@@ -167,7 +165,7 @@ class _ThreadPageState extends State<ThreadPage>
       ),
     );
     final List<ThreadArchive> asking = _archivesToAsk;
-    final bool others = _loader.archive != null || _loader.copySource != null;
+    final bool others = _loader.source != null;
     // Archives behind a check that couldn't be read, as when it's cancelled.
     final List<String> unchecked = <String>[];
     String? failed;
@@ -319,7 +317,7 @@ class _ThreadPageState extends State<ThreadPage>
         }
       }
       if (top != null) {
-        Provider.of<WatchedPostsProvider>(context, listen: false).rememberPlace(
+        _watched.rememberPlace(
           widget.thread,
           // Above a reply, the reply it's there for: the post it answers
           // will be in the thread next time.
@@ -394,7 +392,7 @@ class _ThreadPageState extends State<ThreadPage>
 
   @override
   void onFoldsChanged() {
-    Provider.of<WatchedPostsProvider>(context, listen: false).rememberFolds(
+    _watched.rememberFolds(
       widget.thread,
       folded: collapsedRows,
       primaryParents: primaryParents,
@@ -438,10 +436,6 @@ class _ThreadPageState extends State<ThreadPage>
       number: widget.thread,
       posts: posts,
     );
-    final WatchedPostsProvider watched = Provider.of<WatchedPostsProvider>(
-      context,
-      listen: false,
-    );
     final List<int> numbers = <int>[for (final Post post in posts) post.no];
     final Set<int>? tree = _treePosts;
     // Posts that can't be read where they are, hidden or only below hidden
@@ -455,12 +449,7 @@ class _ThreadPageState extends State<ThreadPage>
           ...postsOnlyBelow(hidden, posts, children: thread.replies),
         };
         // Before the posts are noted, to tell what's new since.
-        _parts = _openingParts(
-          watched,
-          numbers,
-          unreadable: unreadable,
-          fresh: fresh,
-        );
+        _parts = _openingParts(numbers, unreadable: unreadable, fresh: fresh);
         _shownParts.clear();
         _treePosts = thread.places.keys.toSet();
       }
@@ -488,7 +477,7 @@ class _ThreadPageState extends State<ThreadPage>
     // What was saved can be older than what's been read, here or on another
     // device: only the thread as it is now says what's new.
     if (fresh) {
-      watched.noteThreadPosts(
+      _watched.noteThreadPosts(
         widget.thread,
         numbers,
         deleted: <int>{
@@ -497,7 +486,7 @@ class _ThreadPageState extends State<ThreadPage>
         },
       );
       // New ones among them too.
-      watched.markPostsSeen(widget.thread, unreadable);
+      _watched.markPostsSeen(widget.thread, unreadable);
     }
     rebuildRows();
   }
@@ -510,14 +499,13 @@ class _ThreadPageState extends State<ThreadPage>
   /// they are, [unreadable], count as read, so they don't keep the rest
   /// there.
   Map<int, int> _openingParts(
-    WatchedPostsProvider watched,
     List<int> numbers, {
     required Set<int> unreadable,
     required bool fresh,
   }) {
     final int? after;
     if (fresh) {
-      final ({int? bottomAfter, int? movedFrom}) opened = watched.openThread(
+      final ({int? bottomAfter, int? movedFrom}) opened = _watched.openThread(
         widget.thread,
         numbers,
         unreadable: unreadable,
@@ -525,8 +513,8 @@ class _ThreadPageState extends State<ThreadPage>
       after = opened.bottomAfter;
       _bottomMovedFrom = opened.movedFrom;
     } else {
-      watched.markPostsSeen(widget.thread, unreadable);
-      after = watched.threadMemory(widget.thread)?.bottomAfter;
+      _watched.markPostsSeen(widget.thread, unreadable);
+      after = _watched.threadMemory(widget.thread)?.bottomAfter;
     }
     if (after == null) {
       return const <int, int>{};
@@ -543,7 +531,6 @@ class _ThreadPageState extends State<ThreadPage>
   @override
   List<ThreadRow> buildRows() => layOutRows(
     thread.posts,
-    children: thread.replies,
     parts: _parts,
     opReplyCount: thread.replyCounts[widget.thread] ?? 0,
   );
@@ -614,9 +601,9 @@ class _ThreadPageState extends State<ThreadPage>
     final Post? op = thread.posts.firstOrNull;
     final String? status = _isGone
         ? 'Deleted'
-        : op?.archived == 1
+        : op?.isArchived ?? false
         ? 'Archived'
-        : op?.closed == 1
+        : op?.isClosed ?? false
         ? 'Closed'
         : null;
     if (!_offline.saved) {
@@ -740,10 +727,7 @@ class _ThreadPageState extends State<ThreadPage>
       return;
     }
 
-    final ThreadMemory? memory = Provider.of<WatchedPostsProvider>(
-      context,
-      listen: false,
-    ).threadMemory(widget.thread);
+    final ThreadMemory? memory = _watched.threadMemory(widget.thread);
     final place = resumePlace(
       memory,
       rows,
@@ -888,90 +872,80 @@ class _ThreadPageState extends State<ThreadPage>
           body: FutureBuilder(
             future: _loaded,
             builder: (BuildContext context, AsyncSnapshot<List<Post>> snapshot) {
-              switch (snapshot.connectionState) {
-                case ConnectionState.waiting:
-                  return const Center(child: CupertinoActivityIndicator());
-                default:
-                  if (snapshot.error is ThreadNotFound) {
-                    return ReloadWidget(
-                      onReload: loadThread,
-                      icon: CupertinoIcons.trash,
-                      title: 'Thread not found',
-                      message: _canLookInArchives
-                          ? "It's gone from 4chan, but an archive might still "
-                                'have it.'
-                          : 'It was deleted or has dropped out of the archive.',
-                      secondaryLabel: !_canLookInArchives
-                          ? 'Open on 4chan'
-                          : _lookingInArchives
-                          ? 'Looking in archives…'
-                          : 'Look in archives',
-                      onSecondary: !_canLookInArchives
-                          ? () => openUrl(
-                              urls.threadPage(widget.board, widget.thread),
-                            )
-                          : _lookInArchives,
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return ReloadWidget.forError(
-                      snapshot.error,
-                      onReload: loadThread,
-                    );
-                  } else {
-                    if (!_didRestorePlace) {
-                      // Once the list is there to be told.
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        if (mounted) {
-                          _restorePlace();
-                          _didRestorePlace = true;
-                        }
-                      });
-                    }
-
-                    // Hidden until it's back in place, so it doesn't show the top of
-                    // the thread on its way. Always there, as adding it later would
-                    // start the list over.
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        IgnorePointer(
-                          ignoring: !_isListShown,
-                          child: Opacity(
-                            opacity: _isListShown ? 1 : 0,
-                            child: buildRowList(
-                              preloadVideos: _preloadVideoPostIds,
-                            ),
-                          ),
-                        ),
-                        if (!_isListShown)
-                          const Center(child: CupertinoActivityIndicator()),
-                        if (_isListShown && unread > 0)
-                          Positioned(
-                            // In the column the posts keep to, in a wide window.
-                            right:
-                                readableInset(
-                                  MediaQuery.sizeOf(context).width,
-                                ) +
-                                16,
-                            bottom: MediaQuery.paddingOf(context).bottom + 16,
-                            // The arrow says which way it goes, from what's on
-                            // screen.
-                            child:
-                                ValueListenableBuilder<Iterable<ItemPosition>>(
-                                  valueListenable:
-                                      itemPositionsListener.itemPositions,
-                                  builder: (context, _, _) => _NextUnreadButton(
-                                    count: unread,
-                                    up: nextUnreadIsAbove,
-                                    onPressed: goToNextUnread,
-                                  ),
-                                ),
-                          ),
-                      ],
-                    );
-                  }
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Center(child: CupertinoActivityIndicator());
               }
+              if (snapshot.error is ThreadNotFound) {
+                return ReloadWidget(
+                  onReload: loadThread,
+                  icon: CupertinoIcons.trash,
+                  title: 'Thread not found',
+                  message: _canLookInArchives
+                      ? "It's gone from 4chan, but an archive might still "
+                            'have it.'
+                      : 'It was deleted or has dropped out of the archive.',
+                  secondaryLabel: !_canLookInArchives
+                      ? 'Open on 4chan'
+                      : _lookingInArchives
+                      ? 'Looking in archives…'
+                      : 'Look in archives',
+                  onSecondary: !_canLookInArchives
+                      ? () => openUrl(
+                          urls.threadPage(widget.board, widget.thread),
+                        )
+                      : _lookInArchives,
+                );
+              }
+              if (snapshot.hasError) {
+                return ReloadWidget.forError(
+                  snapshot.error,
+                  onReload: loadThread,
+                );
+              }
+              if (!_didRestorePlace) {
+                _didRestorePlace = true;
+                // Once the list is there to be told.
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) {
+                    _restorePlace();
+                  }
+                });
+              }
+
+              // Hidden until it's back in place, so it doesn't show the top of
+              // the thread on its way. Always there, as adding it later would
+              // start the list over.
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  IgnorePointer(
+                    ignoring: !_isListShown,
+                    child: Opacity(
+                      opacity: _isListShown ? 1 : 0,
+                      child: buildRowList(preloadVideos: _preloadVideoPostIds),
+                    ),
+                  ),
+                  if (!_isListShown)
+                    const Center(child: CupertinoActivityIndicator()),
+                  if (_isListShown && unread > 0)
+                    Positioned(
+                      // In the column the posts keep to, in a wide window.
+                      right:
+                          readableInset(MediaQuery.sizeOf(context).width) + 16,
+                      bottom: MediaQuery.paddingOf(context).bottom + 16,
+                      // The arrow says which way it goes, from what's on
+                      // screen.
+                      child: ValueListenableBuilder<Iterable<ItemPosition>>(
+                        valueListenable: itemPositionsListener.itemPositions,
+                        builder: (context, _, _) => _NextUnreadButton(
+                          count: unread,
+                          up: nextUnreadIsAbove,
+                          onPressed: goToNextUnread,
+                        ),
+                      ),
+                    ),
+                ],
+              );
             },
           ),
         ),
