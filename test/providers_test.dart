@@ -466,6 +466,34 @@ void main() {
       },
     );
 
+    test(
+      'stores each change, encoding only the threads that changed',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        final WatchedPostsProvider watched = await watchedProvider();
+
+        watched.noteThreadPosts(1, [1, 2, 3]);
+        watched.noteThreadPosts(2, [2, 4, 5]);
+        await goToBackground(watched);
+        watched.markPostsSeen(2, [4]);
+        await goToBackground(watched);
+
+        final WatchedPostsProvider again = await watchedProvider();
+        expect(again.unseenPosts(1), {2, 3});
+        expect(again.unseenPosts(2), {5});
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        expect(
+          json.decode(prefs.getString('threadMemory')!),
+          json.decode(
+            json.encode(<String, dynamic>{
+              '1': watched.threadMemory(1)!.toJson(),
+              '2': watched.threadMemory(2)!.toJson(),
+            }),
+          ),
+        );
+      },
+    );
+
     test('what older versions kept of where posts were listed goes', () async {
       SharedPreferences.setMockInitialValues({
         'threadMemory': json.encode(<String, dynamic>{

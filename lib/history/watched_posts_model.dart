@@ -379,13 +379,40 @@ class WatchedPostsProvider
     return _store();
   }
 
-  Future<void> _store() => _prefs.setString(
-    _threadMemoryStorageKey,
-    json.encode(<String, dynamic>{
-      for (final MapEntry<int, ThreadMemory> entry in _threadMemory.entries)
-        '${entry.key}': entry.value.toJson(),
-    }),
-  );
+  /// Stores every thread's memory, as one JSON object by thread. Each is
+  /// only encoded again once it's changed ([ThreadMemory.changedAt], or
+  /// another memory in its place, from iCloud): encoding a week's threads
+  /// every time held up the UI while a thread was read.
+  Future<void> _store() {
+    final StringBuffer stored = StringBuffer('{');
+    for (final MapEntry<int, ThreadMemory> entry in _threadMemory.entries) {
+      final ThreadMemory memory = entry.value;
+      _Encoded? encoded = _encoded[entry.key];
+      if (encoded == null ||
+          !identical(encoded.memory, memory) ||
+          encoded.changedAt != memory.changedAt) {
+        encoded = (
+          memory: memory,
+          changedAt: memory.changedAt,
+          json: json.encode(memory.toJson()),
+        );
+        _encoded[entry.key] = encoded;
+      }
+      if (stored.length > 1) {
+        stored.write(',');
+      }
+      stored
+        ..write(json.encode('${entry.key}'))
+        ..write(':')
+        ..write(encoded.json);
+    }
+    stored.write('}');
+    _encoded.removeWhere((int thread, _) => !_threadMemory.containsKey(thread));
+    return _prefs.setString(_threadMemoryStorageKey, stored.toString());
+  }
+
+  // Each thread's memory as it was last stored.
+  final Map<int, _Encoded> _encoded = <int, _Encoded>{};
 
   /// Keeps what's known of [threads] for as long as they're among them,
   /// however long ago they were read, as they're bookmarked or saved for
@@ -492,3 +519,6 @@ class WatchedPostsProvider
     _syncSoon();
   }
 }
+
+/// A thread's memory, encoded as JSON as it was when it last changed.
+typedef _Encoded = ({ThreadMemory memory, DateTime changedAt, String json});
