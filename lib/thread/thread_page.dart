@@ -32,11 +32,11 @@ import 'package:flutter_chan/ui/frosted.dart';
 import 'package:flutter_chan/ui/keys.dart';
 import 'package:flutter_chan/ui/open_url.dart';
 import 'package:flutter_chan/ui/reload.dart';
+import 'package:flutter_chan/ui/row_list.dart';
 import 'package:flutter_chan/ui/time_ago.dart';
 import 'package:flutter_chan/ui/toast.dart';
 import 'package:flutter_chan/ui/window_size.dart';
 import 'package:provider/provider.dart';
-import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThreadPage extends StatefulWidget {
@@ -291,7 +291,7 @@ class _ThreadPageState extends State<ThreadPage>
       return;
     }
     if (isListSettled) {
-      for (final ItemPosition position in visiblePositions()) {
+      for (final RowPosition position in visiblePositions()) {
         if (position.index < rows.length) {
           _shownParts.add(rows[position.index].part);
         }
@@ -301,8 +301,8 @@ class _ThreadPageState extends State<ThreadPage>
     // What's on screen on the way to somewhere else isn't being read.
     if (isListSettled && !isAutoScrolling) {
       // Rows behind the floating header aren't on screen.
-      ItemPosition? top;
-      for (final ItemPosition position in visiblePositions()) {
+      RowPosition? top;
+      for (final RowPosition position in visiblePositions()) {
         if (position.index < rows.length &&
             position.itemTrailingEdge > belowHeader &&
             (top == null || position.index < top.index)) {
@@ -336,7 +336,7 @@ class _ThreadPageState extends State<ThreadPage>
 
     loadThread();
 
-    itemPositionsListener.itemPositions.addListener(_rememberPlace);
+    rowList.positions.addListener(_rememberPlace);
     _offline = _offlineNow();
     OfflineThreads.instance.addListener(_offlineChanged);
   }
@@ -355,7 +355,7 @@ class _ThreadPageState extends State<ThreadPage>
   void dispose() {
     _watched.leftThread();
     OfflineThreads.instance.removeListener(_offlineChanged);
-    itemPositionsListener.itemPositions.removeListener(_rememberPlace);
+    rowList.positions.removeListener(_rememberPlace);
     _preloadDebounce?.cancel();
     _preloadDebounce = null;
     _loader
@@ -629,7 +629,7 @@ class _ThreadPageState extends State<ThreadPage>
     }
 
     final List<int> shown = <int>[
-      for (final ItemPosition position in visiblePositions())
+      for (final RowPosition position in visiblePositions())
         position.index.clamp(0, rows.length - 1),
     ];
     final int top = shown.isEmpty ? 0 : shown.reduce(min);
@@ -689,7 +689,7 @@ class _ThreadPageState extends State<ThreadPage>
     if (widget.initialPost != null) {
       final int? row = rowByPost[widget.initialPost];
       if (row != null && row > 0) {
-        itemScrollController.jumpTo(index: row, alignment: belowHeader);
+        rowList.jumpTo(index: row, alignment: belowHeader);
         flashRow(rows[row].path);
       }
       _settleList();
@@ -714,7 +714,7 @@ class _ThreadPageState extends State<ThreadPage>
 
     // Still at the very top: the list starts there anyway.
     if (place != null && (place.row != 0 || place.alignment < 0)) {
-      itemScrollController.jumpTo(index: place.row, alignment: place.alignment);
+      rowList.jumpTo(index: place.row, alignment: place.alignment);
     }
     _settleList();
   }

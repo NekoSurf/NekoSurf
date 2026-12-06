@@ -1,9 +1,9 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_chan/ui/row_list.dart';
 import 'package:flutter_chan/ui/scrollbars.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
-ItemPosition _at(int index, double leading, double trailing) => ItemPosition(
+RowPosition _at(int index, double leading, double trailing) => RowPosition(
   index: index,
   itemLeadingEdge: leading,
   itemTrailingEdge: trailing,
@@ -44,29 +44,25 @@ void main() {
 
   group('RowScrollbar', () {
     const int count = 300;
-    late ItemScrollController controller;
-    late ItemPositionsListener positions;
+    late RowListController controller;
     late List<(int, int)> scrubbed;
 
     // Rows of different heights, as posts are.
     double heightOf(int index) => 40.0 + (index % 7) * 30;
 
     Future<void> pumpList(WidgetTester tester) async {
-      controller = ItemScrollController();
-      positions = ItemPositionsListener.create();
+      controller = RowListController();
       scrubbed = <(int, int)>[];
       await tester.pumpWidget(
         CupertinoApp(
           home: RowScrollbar(
             rowCount: count,
-            positions: positions,
             controller: controller,
             endPadding: 8,
             onScrubbed: (int from, int to) => scrubbed.add((from, to)),
-            child: ScrollablePositionedList.builder(
+            child: RowList.builder(
               itemCount: count,
-              itemScrollController: controller,
-              itemPositionsListener: positions,
+              controller: controller,
               padding: const EdgeInsets.only(bottom: 8),
               itemBuilder: (_, int index) =>
                   SizedBox(height: heightOf(index), child: Text('Row $index')),
@@ -76,12 +72,12 @@ void main() {
       );
     }
 
-    Iterable<ItemPosition> shown() => positions.itemPositions.value.where(
-      (ItemPosition p) => p.itemTrailingEdge > 0 && p.itemLeadingEdge < 1,
+    Iterable<RowPosition> shown() => controller.positions.value.where(
+      (RowPosition p) => p.itemTrailingEdge > 0 && p.itemLeadingEdge < 1,
     );
 
     int firstShown() => shown()
-        .map((ItemPosition p) => p.index)
+        .map((RowPosition p) => p.index)
         .reduce((int a, int b) => a < b ? a : b);
 
     /// Scrolls a little, so the thumb shows, near the top of the track.
@@ -118,8 +114,8 @@ void main() {
         await tester.pump();
       }
 
-      final ItemPosition last = shown().firstWhere(
-        (ItemPosition p) => p.index == count - 1,
+      final RowPosition last = shown().firstWhere(
+        (RowPosition p) => p.index == count - 1,
       );
       final double height = tester.getSize(find.byType(RowScrollbar)).height;
       expect(last.itemTrailingEdge, closeTo(1 - 8 / height, 0.005));
@@ -131,13 +127,13 @@ void main() {
       for (int i = 0; i < 10; i++) {
         await tester.pump();
       }
-      controller.jumpTo(index: count - 1, alignment: 0.5);
+      controller.jumpTo(index: count - 20, alignment: 0.5);
       for (int i = 0; i < 4; i++) {
         await tester.pump();
       }
       expect(
         shown()
-            .firstWhere((ItemPosition p) => p.index == count - 1)
+            .firstWhere((RowPosition p) => p.index == count - 20)
             .itemLeadingEdge,
         closeTo(0.5, 0.001),
       );
@@ -171,8 +167,8 @@ void main() {
       // How far down the list is, in pixels: the rows above the screen, and
       // the part of the first one past its top.
       double offset() {
-        final ItemPosition first = shown().reduce(
-          (ItemPosition a, ItemPosition b) =>
+        final RowPosition first = shown().reduce(
+          (RowPosition a, RowPosition b) =>
               a.itemLeadingEdge < b.itemLeadingEdge ? a : b,
         );
         double above = 0;

@@ -1,1 +1,1 @@
-Cleaner bars with a soft shadow; saved threads show their files right after launch, videos in a thread start sooner, and long threads scroll more smoothly.
+Threads scroll on a new list, cleaner bars with a soft shadow, saved threads show their files right after launch, and videos in a thread start sooner.

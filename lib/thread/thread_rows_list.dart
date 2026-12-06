@@ -13,19 +13,17 @@ import 'package:flutter_chan/thread/thread_rows.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/pull_to_refresh.dart';
+import 'package:flutter_chan/ui/row_list.dart';
 import 'package:flutter_chan/ui/scrollbars.dart';
 import 'package:flutter_chan/ui/window_size.dart';
 import 'package:provider/provider.dart';
-import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 
 /// A screen listing posts as [ThreadRow]s: how they look, how branches fold
 /// without moving what's on screen, and how a jump shows where it landed.
 ///
 /// List positions always mean a place in [rows].
 mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
-  final ItemScrollController itemScrollController = ItemScrollController();
-  final ItemPositionsListener itemPositionsListener =
-      ItemPositionsListener.create();
+  final RowListController rowList = RowListController();
 
   late final ThreadLayout _layout;
 
@@ -71,6 +69,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   Timer? _markTimer;
   static const Duration _markEvery = Duration(milliseconds: 250);
   bool _isAutoScrolling = false;
+  int _drive = 0;
   _Aim? _aim;
   Timer? _autoScrollTimer;
 
@@ -89,7 +88,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     _settings = Provider.of<SettingsProvider>(context, listen: false);
     _watched = Provider.of<WatchedPostsProvider>(context, listen: false);
     _layout = _settings.threadLayout.value;
-    itemPositionsListener.itemPositions.addListener(_onPositionsChanged);
+    rowList.positions.addListener(_onPositionsChanged);
     _settings.addListener(_onHidingMaybeChanged);
     _watched.addListener(_onHidingMaybeChanged);
   }
@@ -114,7 +113,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     }
     // Rows may go above what's on screen: keep the top one where it is, or
     // the post it's under if it went too.
-    final ItemPosition? top = _topPosition();
+    final RowPosition? top = _topPosition();
     String? path = top != null && top.index < rows.length
         ? rows[top.index].path
         : null;
@@ -123,11 +122,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       final int parent = path.lastIndexOf('/');
       path = parent < 0 ? null : path.substring(0, parent);
     }
-    if (path != null && top != null && itemScrollController.isAttached) {
-      itemScrollController.jumpTo(
-        index: _rowByPath[path]!,
-        alignment: top.itemLeadingEdge,
-      );
+    if (path != null && top != null && rowList.isAttached) {
+      rowList.jumpTo(index: _rowByPath[path]!, alignment: top.itemLeadingEdge);
     }
   }
 
@@ -214,8 +210,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     _listedPosts = listed.values.toList();
   }
 
-  List<ItemPosition> visiblePositions() {
-    return itemPositionsListener.itemPositions.value
+  List<RowPosition> visiblePositions() {
+    return rowList.positions.value
         .where(
           (position) =>
               position.itemTrailingEdge > 0 && position.itemLeadingEdge < 1,
@@ -223,7 +219,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
         .toList();
   }
 
-  ItemPosition? _topPosition() {
+  RowPosition? _topPosition() {
     final positions = visiblePositions();
     if (positions.isEmpty) {
       return null;
@@ -238,7 +234,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// seen once folded.
   double? _headerEdge(String path) {
     final int? row = _rowByPath[path];
-    for (final ItemPosition position in visiblePositions()) {
+    for (final RowPosition position in visiblePositions()) {
       if (position.index == row && position.itemLeadingEdge >= belowHeader) {
         return position.itemLeadingEdge;
       }
@@ -253,11 +249,11 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// [edge], or just below the floating header if it was out of sight.
   void _holdPlace(String path, double? edge) {
     final int? row = _rowByPath[path];
-    if (row == null || !itemScrollController.isAttached) {
+    if (row == null || !rowList.isAttached) {
       return;
     }
     final double alignment = edge ?? belowHeader;
-    itemScrollController.jumpTo(index: row, alignment: alignment);
+    rowList.jumpTo(index: row, alignment: alignment);
     _checkHeldPlace(path, alignment);
   }
 
@@ -266,16 +262,16 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   void _checkHeldPlace(String path, double alignment) {
     afterListMoved(() {
       final int? row = _rowByPath[path];
-      if (row == null || !itemScrollController.isAttached) {
+      if (row == null || !rowList.isAttached) {
         return;
       }
       final bool heldPlace = visiblePositions().any(
-        (ItemPosition position) =>
+        (RowPosition position) =>
             position.index == row &&
             (position.itemLeadingEdge - alignment).abs() < 0.02,
       );
       if (!heldPlace) {
-        itemScrollController.jumpTo(index: row, alignment: alignment);
+        rowList.jumpTo(index: row, alignment: alignment);
       }
     });
   }
@@ -352,7 +348,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       );
       return;
     }
-    final ItemPosition? current = _positionAtLine();
+    final RowPosition? current = _positionAtLine();
     if (current == null || rows.isEmpty) {
       return;
     }
@@ -511,15 +507,15 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
 
   /// The row at the line just below the header, where a jump puts a row; null
   /// if nothing is laid out.
-  ItemPosition? _positionAtLine() {
-    final List<ItemPosition> positions = visiblePositions()
+  RowPosition? _positionAtLine() {
+    final List<RowPosition> positions = visiblePositions()
       ..sort((a, b) => a.index.compareTo(b.index));
     if (positions.isEmpty) {
       return null;
     }
     final double line = belowHeader;
     return positions.lastWhere(
-      (ItemPosition position) => position.itemLeadingEdge <= line + 0.01,
+      (RowPosition position) => position.itemLeadingEdge <= line + 0.01,
       orElse: () => positions.first,
     );
   }
@@ -578,8 +574,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     // The list only knows of the rows that came back once it's built them.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final int? index = _rowByPath[target.path];
-      if (mounted && index != null && itemScrollController.isAttached) {
-        itemScrollController.jumpTo(index: index, alignment: alignment);
+      if (mounted && index != null && rowList.isAttached) {
+        rowList.jumpTo(index: index, alignment: alignment);
         flashRow(target.path);
       }
     });
@@ -646,7 +642,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     final Set<int> unseen = unseenPosts;
     final Set<int> seen = <int>{
       if (unseen.isNotEmpty)
-        for (final ItemPosition position in visiblePositions())
+        for (final RowPosition position in visiblePositions())
           if (position.index < rows.length &&
               !rows[position.index].hidden &&
               !rows[position.index].isPreview &&
@@ -702,11 +698,11 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// A row near the end can't reach the top of the screen, and only the list
   /// knows, once it's on its way: see [_checkAim].
   void scrollToRow(int row, {required double alignment}) {
-    if (!itemScrollController.isAttached || rows.isEmpty) {
+    if (!rowList.isAttached || rows.isEmpty) {
       return;
     }
-    final ItemPosition? shown = itemPositionsListener.itemPositions.value
-        .where((ItemPosition position) => position.index == row)
+    final RowPosition? shown = rowList.positions.value
+        .where((RowPosition position) => position.index == row)
         .firstOrNull;
     _aim = (
       row: row,
@@ -716,28 +712,42 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     _driveTo(row, alignment);
   }
 
-  /// The list doesn't always say when a scroll ends, as the reader can stop it,
-  /// so this goes by how long it should take.
+  /// The scroll is over when the list says so, which it also does if the reader
+  /// stops it; the timer is only in case it never does.
   void _driveTo(int row, double alignment) {
     const Duration duration = Duration(milliseconds: 200);
-    if (!itemScrollController.isAttached) {
+    if (!rowList.isAttached) {
       return;
     }
+    final int drive = ++_drive;
     _isAutoScrolling = true;
     _autoScrollTimer?.cancel();
-    _autoScrollTimer = Timer(duration + const Duration(milliseconds: 150), () {
-      _isAutoScrolling = false;
-      if (mounted) {
-        _checkNewPosts();
-        onAutoScrollEnded();
-      }
-    });
-    itemScrollController.scrollTo(
-      index: row,
-      alignment: alignment,
-      duration: duration,
-      curve: Curves.easeInOut,
-    );
+    _autoScrollTimer = Timer(const Duration(seconds: 10), _endAutoScroll);
+    rowList
+        .scrollTo(
+          index: row,
+          alignment: alignment,
+          duration: duration,
+          curve: Curves.easeInOut,
+        )
+        .then((_) {
+          // Once the positions have caught up with where it ended; not if
+          // another scroll has taken over since.
+          afterListMoved(() {
+            if (drive == _drive) {
+              _autoScrollTimer?.cancel();
+              _endAutoScroll();
+            }
+          });
+        });
+  }
+
+  void _endAutoScroll() {
+    _isAutoScrolling = false;
+    if (mounted) {
+      _checkNewPosts();
+      onAutoScrollEnded();
+    }
   }
 
   /// Whether the scroll under way can get where it's going, now the list knows
@@ -836,16 +846,13 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       fromBottom: true,
       child: RowScrollbar(
         rowCount: rows.length,
-        positions: itemPositionsListener,
-        controller: itemScrollController,
+        controller: rowList,
         endPadding: end,
         onScrubbed: markRowsSeen,
-        child: ScrollablePositionedList.builder(
+        child: RowList.builder(
           padding: EdgeInsets.only(left: side, right: side, bottom: end),
-          shrinkWrap: false,
           itemCount: rows.length,
-          itemScrollController: itemScrollController,
-          itemPositionsListener: itemPositionsListener,
+          controller: rowList,
           physics: _StopsAtEndsWhenDriven(
             // A thread shorter than the screen can still be pulled to refresh.
             parent: PullToRefresh.pullPhysics,
@@ -933,8 +940,9 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       final Set<int> seen = Set<int>.of(_seenToMark);
       scheduleMicrotask(() => watched.markPostsSeen(number, seen));
     }
-    itemPositionsListener.itemPositions.removeListener(_onPositionsChanged);
+    rowList.positions.removeListener(_onPositionsChanged);
     rowAtLine.dispose();
+    rowList.dispose();
     super.dispose();
   }
 }

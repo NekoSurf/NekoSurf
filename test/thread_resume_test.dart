@@ -16,11 +16,11 @@ import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
+import 'package:flutter_chan/ui/row_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
-import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // Reading a thread to the end, leaving, and coming back as replies come.
@@ -142,10 +142,7 @@ void main() {
 
   Future<void> readToTheEnd(WidgetTester tester) async {
     for (int i = 0; i < 40; i++) {
-      await tester.drag(
-        find.byType(ScrollablePositionedList),
-        const Offset(0, -300),
-      );
+      await tester.drag(find.byType(RowList), const Offset(0, -300));
       await tester.pump(const Duration(milliseconds: 300));
     }
     await tester.pump(const Duration(seconds: 1));
@@ -178,10 +175,7 @@ void main() {
     expect(place(), end);
     // Read partway.
     for (int i = 0; i < 3; i++) {
-      await tester.drag(
-        find.byType(ScrollablePositionedList),
-        const Offset(0, -300),
-      );
+      await tester.drag(find.byType(RowList), const Offset(0, -300));
       await tester.pump(const Duration(milliseconds: 300));
     }
     await tester.pump(const Duration(seconds: 1));
@@ -226,10 +220,7 @@ void main() {
     await open(tester);
     // A few screens down, far from the end.
     for (int i = 0; i < 3; i++) {
-      await tester.drag(
-        find.byType(ScrollablePositionedList),
-        const Offset(0, -300),
-      );
+      await tester.drag(find.byType(RowList), const Offset(0, -300));
       await tester.pump(const Duration(milliseconds: 300));
     }
     await tester.pump(const Duration(seconds: 1));

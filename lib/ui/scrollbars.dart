@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
-import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
+import 'package:flutter_chan/ui/row_list.dart';
 
 // As CupertinoScrollbar draws it, so every list's scrollbar looks the same.
 const Color _kColor = CupertinoDynamicColor.withBrightness(
@@ -78,8 +78,8 @@ class _PageScrollbarState extends State<PageScrollbar> {
   }
 }
 
-/// An iOS scrollbar for [child], a [ScrollablePositionedList] of [rowCount]
-/// rows, with [positions] and [controller] its listener and controller.
+/// An iOS scrollbar for [child], a [RowList] of [rowCount] rows, with
+/// [controller] its controller.
 ///
 /// Such a list measures from the row it last jumped to, not from its top, so
 /// this goes by rows instead: the thumb is as far down as the rows on screen
@@ -89,7 +89,6 @@ class RowScrollbar extends StatefulWidget {
   const RowScrollbar({
     super.key,
     required this.rowCount,
-    required this.positions,
     required this.controller,
     required this.child,
     this.endPadding = 0,
@@ -97,8 +96,7 @@ class RowScrollbar extends StatefulWidget {
   });
 
   final int rowCount;
-  final ItemPositionsListener positions;
-  final ItemScrollController controller;
+  final RowListController controller;
   final Widget child;
 
   /// The space the list leaves after its last row, which dragging to the end
@@ -118,11 +116,11 @@ typedef RowSpan = ({double top, double shown});
 
 /// Where a list showing [positions] is: see [RowSpan]. Null while it shows no
 /// rows.
-RowSpan? measureRows(Iterable<ItemPosition> positions) {
+RowSpan? measureRows(Iterable<RowPosition> positions) {
   double? top;
   int? first;
   double shown = 0;
-  for (final ItemPosition position in positions) {
+  for (final RowPosition position in positions) {
     final double size = position.itemTrailingEdge - position.itemLeadingEdge;
     if (size <= 0 ||
         position.itemTrailingEdge <= 0 ||
@@ -197,16 +195,16 @@ class _RowScrollbarState extends State<RowScrollbar>
   @override
   void initState() {
     super.initState();
-    widget.positions.itemPositions.addListener(_onPositions);
+    widget.controller.positions.addListener(_onPositions);
     _thicken.addListener(_updateThickness);
   }
 
   @override
   void didUpdateWidget(RowScrollbar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.positions != widget.positions) {
-      oldWidget.positions.itemPositions.removeListener(_onPositions);
-      widget.positions.itemPositions.addListener(_onPositions);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.positions.removeListener(_onPositions);
+      widget.controller.positions.addListener(_onPositions);
     }
   }
 
@@ -255,7 +253,7 @@ class _RowScrollbarState extends State<RowScrollbar>
     if (_dragFrom != null) {
       return;
     }
-    final RowSpan? span = measureRows(widget.positions.itemPositions.value);
+    final RowSpan? span = measureRows(widget.controller.positions.value);
     if (span != null) {
       _paint(span);
     }
@@ -305,7 +303,7 @@ class _RowScrollbarState extends State<RowScrollbar>
   }
 
   void _onPressStart(DragStartDetails details) {
-    final RowSpan? span = measureRows(widget.positions.itemPositions.value);
+    final RowSpan? span = measureRows(widget.controller.positions.value);
     if (span == null || widget.rowCount - span.shown <= 0) {
       return;
     }
@@ -346,8 +344,8 @@ class _RowScrollbarState extends State<RowScrollbar>
     // Part of the row is above the screen, as much as is past its top: by its
     // own height once it's laid out, so the list moves smoothly from one row
     // to the next; until then, by the average.
-    final ItemPosition? laidOut = widget.positions.itemPositions.value
-        .where((ItemPosition position) => position.index == row)
+    final RowPosition? laidOut = widget.controller.positions.value
+        .where((RowPosition position) => position.index == row)
         .firstOrNull;
     final double size = laidOut == null
         ? 1 / from.shown
@@ -387,8 +385,8 @@ class _RowScrollbarState extends State<RowScrollbar>
     if (_viewport <= 0) {
       return;
     }
-    final ItemPosition? end = widget.positions.itemPositions.value
-        .where((ItemPosition position) => position.index == widget.rowCount - 1)
+    final RowPosition? end = widget.controller.positions.value
+        .where((RowPosition position) => position.index == widget.rowCount - 1)
         .firstOrNull;
     if (end == null) {
       return;
@@ -444,7 +442,7 @@ class _RowScrollbarState extends State<RowScrollbar>
 
   @override
   void dispose() {
-    widget.positions.itemPositions.removeListener(_onPositions);
+    widget.controller.positions.removeListener(_onPositions);
     _fadeTimer?.cancel();
     _fade.dispose();
     _thicken.dispose();

@@ -41,7 +41,6 @@ dependencies:
   provider: ^6.1.5
   flutter_slidable: ^4.0.3
   intl: ^0.20.3
-  scrollable_positioned_list: ^0.3.8
   package_info_plus: ^10.2.1
   app_settings: ^8.0.0
   modal_bottom_sheet: ^3.0.0

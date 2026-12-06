@@ -1,5 +1,8 @@
 ## What's new
 
+### 📜 A new list for threads
+- Threads are now shown by a new scrolling list. Opening at your place, jumping to a post, folding replies and the scrollbar should work as before: please report a thread that jumps or loses your place
+
 ### 🧭 Cleaner bars
 - The bar at the top is solid with a line under it once you scroll, and the tab bar and the unread button float over the page on a soft shadow
 
