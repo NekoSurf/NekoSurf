@@ -8,8 +8,9 @@
   GitHub shows the signed commit as Verified. Don't use `--reset-author`,
   which would make Claude the author.
 - End the message with the `Co-Authored-By: Claude ...` line.
-- Commit straight on `main`, without a branch, and don't push: the maintainer
-  does. Only commit when asked.
+- Commit straight on `main`, without a branch, and push each commit to
+  `main` right after (`git push origin main`; the maintainer's account may
+  bypass the rule asking for pull requests). Only commit when asked.
 
 ### Keeping the history readable
 
