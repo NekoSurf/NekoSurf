@@ -1,1 +1,1 @@
-Threads scroll on a new list, cleaner bars with a soft shadow, saved threads show their files right after launch, and videos in a thread start sooner.
+Threads scroll on a new list with grey placeholders for pictures and videos, cleaner bars with a soft shadow, saved threads show their files right after launch, and videos in a thread start sooner.

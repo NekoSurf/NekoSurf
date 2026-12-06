@@ -6,6 +6,7 @@ import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/media_video.dart';
 import 'package:flutter_chan/media/post_thumbnail.dart';
 import 'package:flutter_chan/media/video_scrub_gesture.dart';
+import 'package:flutter_chan/ui/media_placeholder.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 
 /// An inline video that plays while it's on screen.
@@ -198,6 +199,7 @@ class _InlineVideoState extends State<InlineVideo> {
         child: Stack(
           fit: StackFit.expand,
           children: [
+            const MediaPlaceholder(),
             view,
             if (widget.autoplay)
               _InlineOverlay(video: _video)

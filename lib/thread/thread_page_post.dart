@@ -18,6 +18,7 @@ import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_replies.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
+import 'package:flutter_chan/ui/media_placeholder.dart';
 import 'package:flutter_chan/ui/time_ago.dart';
 import 'package:flutter_chan/ui/window_size.dart';
 import 'package:provider/provider.dart';
@@ -465,6 +466,11 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
         child: Stack(
           fit: StackFit.expand,
           children: [
+            // Where the image will be, until it has something to show.
+            ClipRRect(
+              borderRadius: BorderRadius.circular(mediaInlineRadius),
+              child: const MediaPlaceholder(),
+            ),
             ClipRRect(
               borderRadius: BorderRadius.circular(mediaInlineRadius),
               child: Image(
