@@ -99,3 +99,4 @@ app.*.symbols
 
 # Miscellaneous
 promo/raw
+.widget_preview/
