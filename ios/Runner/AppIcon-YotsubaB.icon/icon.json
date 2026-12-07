@@ -1,0 +1,166 @@
+{
+  "fill" : {
+    "linear-gradient" : [
+      "srgb:0.93333,0.94902,1.00000,1.00000",
+      "srgb:0.82745,0.85098,0.94118,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.3,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.6,
+        "y" : 1
+      }
+    }
+  },
+  "groups" : [
+    {
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "fill" : {
+            "linear-gradient" : [
+              "srgb:0.23529,0.23529,0.41569,1.00000",
+              "srgb:0.09020,0.09020,0.22745,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.45,
+                "y" : 0.24
+              },
+              "stop" : {
+                "x" : 0.8,
+                "y" : 0.68
+              }
+            }
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Cat.svg",
+          "name" : "Cat",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Cat",
+      "opacity" : 1,
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.15
+      }
+    },
+    {
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "fill" : {
+            "linear-gradient" : [
+              "srgb:0.61569,0.69020,0.93333,1.00000",
+              "srgb:0.22745,0.29804,0.70588,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.45,
+                "y" : 0.52
+              },
+              "stop" : {
+                "x" : 0.08,
+                "y" : 0.95
+              }
+            }
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Wave.svg",
+          "name" : "Wave",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Wave",
+      "opacity" : 1,
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.25
+      }
+    },
+    {
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "Glow.png",
+          "name" : "Glow",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 2,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "blend-mode" : "normal",
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "EdgeLight.png",
+          "name" : "Edge light",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 2,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Glow",
+      "opacity" : 1,
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
+        "value" : 0.5
+      }
+    }
+  ],
+  "supported-platforms" : {
+    "circles" : [
+      "watchOS"
+    ],
+    "squares" : "shared"
+  }
+}

@@ -10,11 +10,14 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity: FlutterActivity() {
     private val downloadFolder = DownloadFolder(this)
+    private val appIcons = AppIcons(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, DownloadFolder.CHANNEL)
             .setMethodCallHandler(downloadFolder)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AppIcons.CHANNEL)
+            .setMethodCallHandler(appIcons)
     }
 
     @Deprecated("Android's folder picker answers here")
@@ -34,6 +37,13 @@ class MainActivity: FlutterActivity() {
         // it is now.
         applyAppSwitcherCover()
         super.onPause()
+    }
+
+    override fun onStop() {
+        // Once the app is out of sight, so changing its launcher entry
+        // can't close it while it's in use.
+        appIcons.applyChoice()
+        super.onStop()
     }
 
     /// With "Hide in the app switcher" on, recents shows nothing of the app.

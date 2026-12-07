@@ -54,6 +54,55 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "VideoAudio") {
       VideoAudio.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppIcon") {
+      AppIconChannel.register(with: registrar)
+    }
+  }
+}
+
+/// The icon on the home screen, chosen in Settings (AppIcon in Dart). The
+/// app's own is AppIcon.icon, "Midnight"; the others are alternate icons,
+/// AppIcon-<id>.icon, which Xcode lists in Info.plist.
+enum AppIconChannel {
+  private static let standard = "Midnight"
+  private static let prefix = "AppIcon-"
+
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "nekosurf/app_icon", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      let app = UIApplication.shared
+      switch call.method {
+      case "get":
+        guard app.supportsAlternateIcons else {
+          result(nil)
+          return
+        }
+        result(app.alternateIconName.map { String($0.dropFirst(prefix.count)) } ?? standard)
+      case "set":
+        guard let id = (call.arguments as? [String: Any])?["id"] as? String else {
+          result(FlutterError(code: "args", message: "No icon named", details: nil))
+          return
+        }
+        let name = id == standard ? nil : prefix + id
+        guard name != app.alternateIconName else {
+          result(nil)
+          return
+        }
+        app.setAlternateIconName(name) { error in
+          DispatchQueue.main.async {
+            if let error {
+              result(
+                FlutterError(code: "failed", message: error.localizedDescription, details: nil))
+            } else {
+              result(nil)
+            }
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }
 

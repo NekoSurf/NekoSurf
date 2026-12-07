@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_chan/settings/app_icon.dart';
 import 'package:flutter_chan/settings/appearance_settings.dart';
 import 'package:flutter_chan/settings/backup_settings.dart';
 import 'package:flutter_chan/settings/browsing_settings.dart';
@@ -53,6 +54,7 @@ class _SettingsState extends State<Settings> {
             child: const Column(
               children: [
                 AppearanceSettings(),
+                AppIconSettings(),
                 BrowsingSettings(),
                 PrivacySettings(),
                 StorageSettings(),

@@ -1,0 +1,230 @@
+[
+  {
+    "id": "Midnight",
+    "title": "Midnight",
+    "tile": [
+      "#0D2741",
+      "#02070F"
+    ],
+    "cat": [
+      "#E8FCFF",
+      "#3A80B6"
+    ],
+    "wave": [
+      "#62F0FA",
+      "#045E93"
+    ],
+    "glow": "#2FE3FF",
+    "glowStrength": 1,
+    "edge": "#4FB6EE"
+  },
+  {
+    "id": "Sky",
+    "title": "Sky",
+    "tile": [
+      "#B4E6F7",
+      "#74C3E6"
+    ],
+    "cat": [
+      "#FFFFFF",
+      "#EAF7FD"
+    ],
+    "wave": [
+      "#FFFFFF",
+      "#D7F0FB"
+    ],
+    "glow": "#FFFFFF",
+    "glowStrength": 0.6,
+    "edge": "#FFFFFF"
+  },
+  {
+    "id": "Lagoon",
+    "title": "Lagoon",
+    "tile": [
+      "#B4E6F7",
+      "#74C3E6"
+    ],
+    "cat": [
+      "#FFFFFF",
+      "#EAF7FD"
+    ],
+    "wave": [
+      "#3AA8E6",
+      "#0E5FA6"
+    ],
+    "glow": "#FFFFFF",
+    "glowStrength": 0.55,
+    "edge": "#FFFFFF"
+  },
+  {
+    "id": "Ocean",
+    "title": "Ocean",
+    "tile": [
+      "#2C8BEA",
+      "#0B3E98"
+    ],
+    "cat": [
+      "#FFFFFF",
+      "#CFE5FF"
+    ],
+    "wave": [
+      "#7DF5FF",
+      "#16A6E4"
+    ],
+    "glow": "#6FE9FF",
+    "glowStrength": 0.8,
+    "edge": "#8CC8FF"
+  },
+  {
+    "id": "Daylight",
+    "title": "Daylight",
+    "tile": [
+      "#FFFFFF",
+      "#DDE9F3"
+    ],
+    "cat": [
+      "#21466B",
+      "#0A1B2E"
+    ],
+    "wave": [
+      "#4CD8F7",
+      "#0B78C2"
+    ],
+    "glow": "#55D6FF",
+    "glowStrength": 0.45,
+    "edge": "#FFFFFF"
+  },
+  {
+    "id": "Sunset",
+    "title": "Sunset",
+    "tile": [
+      "#3B2160",
+      "#12091F"
+    ],
+    "cat": [
+      "#FFF4EA",
+      "#F49AB0"
+    ],
+    "wave": [
+      "#FFC860",
+      "#FF4F6B"
+    ],
+    "glow": "#FF8A5B",
+    "glowStrength": 1,
+    "edge": "#B26BE0"
+  },
+  {
+    "id": "Sakura",
+    "title": "Sakura",
+    "tile": [
+      "#FFCFE0",
+      "#F387B0"
+    ],
+    "cat": [
+      "#FFFFFF",
+      "#FFEAF2"
+    ],
+    "wave": [
+      "#E2407F",
+      "#9C1450"
+    ],
+    "glow": "#FFFFFF",
+    "glowStrength": 0.6,
+    "edge": "#FFFFFF"
+  },
+  {
+    "id": "Tangerine",
+    "title": "Tangerine",
+    "tile": [
+      "#FFB25C",
+      "#F2611E"
+    ],
+    "cat": [
+      "#FFFFFF",
+      "#FFF0E2"
+    ],
+    "wave": [
+      "#FFF3DD",
+      "#FFC98F"
+    ],
+    "glow": "#FFFFFF",
+    "glowStrength": 0.55,
+    "edge": "#FFE3B8"
+  },
+  {
+    "id": "Greentext",
+    "title": "Greentext",
+    "tile": [
+      "#123222",
+      "#030C07"
+    ],
+    "cat": [
+      "#F1FFE6",
+      "#9CCB80"
+    ],
+    "wave": [
+      "#CDF76E",
+      "#4F8F1E"
+    ],
+    "glow": "#A9F04C",
+    "glowStrength": 0.9,
+    "edge": "#6FBF5A"
+  },
+  {
+    "id": "Yotsuba",
+    "title": "Yotsuba",
+    "tile": [
+      "#FFFFEE",
+      "#F0E0D6"
+    ],
+    "cat": [
+      "#9A1010",
+      "#5C0000"
+    ],
+    "wave": [
+      "#F2A582",
+      "#CC4B2E"
+    ],
+    "glow": "#FFFFFF",
+    "glowStrength": 0.4,
+    "edge": "#FFFFFF"
+  },
+  {
+    "id": "YotsubaB",
+    "title": "Yotsuba B",
+    "tile": [
+      "#EEF2FF",
+      "#D3D9F0"
+    ],
+    "cat": [
+      "#3C3C6A",
+      "#17173A"
+    ],
+    "wave": [
+      "#9DB0EE",
+      "#3A4CB4"
+    ],
+    "glow": "#FFFFFF",
+    "glowStrength": 0.4,
+    "edge": "#FFFFFF"
+  },
+  {
+    "id": "Graphite",
+    "title": "Graphite",
+    "tile": [
+      "#353941",
+      "#0A0B0E"
+    ],
+    "cat": [
+      "#FFFFFF",
+      "#B9C0CA"
+    ],
+    "wave": [
+      "#A9B2BF",
+      "#4A515D"
+    ],
+    "glow": "#FFFFFF",
+    "glowStrength": 0.5,
+    "edge": "#8B94A3"
+  }
+]

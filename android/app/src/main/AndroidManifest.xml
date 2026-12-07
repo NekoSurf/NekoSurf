@@ -9,7 +9,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
     
-    <application android:label="NekoSurf" android:icon="@mipmap/launcher_icon" android:requestLegacyExternalStorage="true">
+    <application android:label="NekoSurf" android:icon="@mipmap/app_icon_midnight" android:requestLegacyExternalStorage="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop" android:theme="@style/LaunchTheme" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
@@ -22,11 +22,88 @@
                  gap between the end of Android's launch screen and the painting of
                  Flutter's first frame. -->
             <meta-data android:name="io.flutter.embedding.android.SplashScreenDrawable" android:resource="@drawable/launch_background"/>
+        </activity>
+        <!-- The app's icons on the home screen, one entry each, only the one
+             chosen in Settings enabled (AppIcon in lib/settings/app_icon.dart,
+             AppIcons.kt). Drawn by tool/app_icons/generate.js. -->
+        <activity-alias android:name=".IconMidnight" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/app_icon_midnight">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias android:name=".IconOG" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/launcher_icon">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconSky" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_sky">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconLagoon" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_lagoon">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconOcean" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_ocean">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconDaylight" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_daylight">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconSunset" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_sunset">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconSakura" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_sakura">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconTangerine" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_tangerine">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconGreentext" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_greentext">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconYotsuba" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_yotsuba">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconYotsubaB" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_yotsubab">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconGraphite" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/app_icon_graphite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data android:name="flutterEmbedding" android:value="2"/>

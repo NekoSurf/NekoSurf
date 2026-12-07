@@ -1,148 +1,58 @@
 {
-  "features" : [
-    "refractivity",
-    "specular-location"
-  ],
   "fill" : {
-    "solid" : "display-p3:0.51875,0.80697,0.91781,1.00000"
+    "linear-gradient" : [
+      "srgb:0.05098,0.15294,0.25490,1.00000",
+      "srgb:0.00784,0.02745,0.05882,1.00000"
+    ],
+    "orientation" : {
+      "start" : {
+        "x" : 0.3,
+        "y" : 0
+      },
+      "stop" : {
+        "x" : 0.6,
+        "y" : 1
+      }
+    }
   },
   "groups" : [
     {
-      "hidden-specializations" : [
-        {
-          "value" : false
-        },
-        {
-          "idiom" : "square",
-          "value" : false
-        }
-      ],
       "layers" : [
         {
           "blend-mode" : "normal",
           "fill" : {
-            "solid" : "display-p3:1.00000,1.00000,1.00000,1.00000"
+            "linear-gradient" : [
+              "srgb:0.90980,0.98824,1.00000,1.00000",
+              "srgb:0.22745,0.50196,0.71373,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.45,
+                "y" : 0.24
+              },
+              "stop" : {
+                "x" : 0.8,
+                "y" : 0.68
+              }
+            }
           },
           "glass" : true,
           "hidden" : false,
-          "image-name" : "Head.png",
-          "name" : "Head",
+          "image-name" : "Cat.svg",
+          "name" : "Cat",
           "opacity" : 1,
-          "position-specializations" : [
-            {
-              "value" : {
-                "scale" : 0.35,
-                "translation-in-points" : [
-                  0,
-                  30
-                ]
-              }
-            },
-            {
-              "idiom" : "watchOS",
-              "value" : {
-                "scale" : 0.3,
-                "translation-in-points" : [
-                  0,
-                  30
-                ]
-              }
-            }
-          ]
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
         }
       ],
       "lighting" : "individual",
-      "name" : "Group",
+      "name" : "Cat",
       "opacity" : 1,
-      "refractivity" : {
-        "depth" : 0.5,
-        "enabled" : true,
-        "strength" : 0.14
-      },
-      "shadow" : {
-        "kind" : "none",
-        "opacity" : 1
-      },
-      "specular" : "inside",
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.5
-      }
-    },
-    {
-      "blend-mode" : "normal",
-      "hidden-specializations" : [
-        {
-          "idiom" : "square",
-          "value" : false
-        }
-      ],
-      "layers" : [
-        {
-          "fill" : "automatic",
-          "glass" : true,
-          "hidden" : false,
-          "image-name" : "White_Circle.svg.png",
-          "name" : "White_Circle.svg",
-          "opacity" : 1,
-          "position" : {
-            "scale" : 2.12,
-            "translation-in-points" : [
-              -222.91328917059604,
-              398.87950416515537
-            ]
-          }
-        }
-      ],
-      "lighting" : "individual",
-      "name" : "Group",
-      "opacity" : 0.4,
-      "position" : {
-        "scale" : 1,
-        "translation-in-points" : [
-          0,
-          0
-        ]
-      },
-      "refractivity" : {
-        "depth" : 0.18,
-        "enabled" : true,
-        "strength" : 0.5
-      },
-      "shadow" : {
-        "kind" : "none",
-        "opacity" : 0.5
-      },
-      "specular" : true,
-      "translucency" : {
-        "enabled" : true,
-        "value" : 1
-      }
-    },
-    {
-      "layers" : [
-        {
-          "fill" : "automatic",
-          "glass" : true,
-          "image-name" : "White_Circle.svg.png",
-          "name" : "White_Circle.svg",
-          "opacity" : 1,
-          "position" : {
-            "scale" : 1.9,
-            "translation-in-points" : [
-              371.9957768743199,
-              -281.5686941687825
-            ]
-          }
-        }
-      ],
-      "lighting" : "individual",
-      "opacity" : 0.4,
-      "refractivity" : {
-        "depth" : 0,
-        "enabled" : false,
-        "strength" : 0.5
-      },
       "shadow" : {
         "kind" : "neutral",
         "opacity" : 0.5
@@ -150,6 +60,99 @@
       "specular" : true,
       "translucency" : {
         "enabled" : true,
+        "value" : 0.15
+      }
+    },
+    {
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "fill" : {
+            "linear-gradient" : [
+              "srgb:0.38431,0.94118,0.98039,1.00000",
+              "srgb:0.01569,0.36863,0.57647,1.00000"
+            ],
+            "orientation" : {
+              "start" : {
+                "x" : 0.45,
+                "y" : 0.52
+              },
+              "stop" : {
+                "x" : 0.08,
+                "y" : 0.95
+              }
+            }
+          },
+          "glass" : true,
+          "hidden" : false,
+          "image-name" : "Wave.svg",
+          "name" : "Wave",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 1,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Wave",
+      "opacity" : 1,
+      "shadow" : {
+        "kind" : "neutral",
+        "opacity" : 0.5
+      },
+      "specular" : true,
+      "translucency" : {
+        "enabled" : true,
+        "value" : 0.25
+      }
+    },
+    {
+      "layers" : [
+        {
+          "blend-mode" : "normal",
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "Glow.png",
+          "name" : "Glow",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 2,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "blend-mode" : "normal",
+          "glass" : false,
+          "hidden" : false,
+          "image-name" : "EdgeLight.png",
+          "name" : "Edge light",
+          "opacity" : 1,
+          "position" : {
+            "scale" : 2,
+            "translation-in-points" : [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "lighting" : "individual",
+      "name" : "Glow",
+      "opacity" : 1,
+      "shadow" : {
+        "kind" : "none",
+        "opacity" : 0.5
+      },
+      "specular" : false,
+      "translucency" : {
+        "enabled" : false,
         "value" : 0.5
       }
     }
