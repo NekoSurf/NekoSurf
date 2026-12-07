@@ -1,14 +1,9 @@
 WHAT'S NEW
 
-NekoSurf's own look
-• The app now starts out looking like NekoSurf's website: always dark, with its faint grid and cyan and violet glow at the top of the Boards, Saved, Bookmarks and Settings tabs, cards edged in cyan, and page titles fading from cyan into violet. It's first under Settings → Theme, and if you never picked a color, it's what you'll see after updating; Cyan and the others are still there. On holidays it wears the holiday's colors, as they do
+A new app icon, and 12 more to pick from
+• NekoSurf has a new icon: the cat surfing a wave, glowing on midnight blue
+• Pick another in Settings → App icon: Sky, Lagoon, Ocean, Daylight, Sunset, Sakura, Tangerine, Greentext, Yotsuba, Yotsuba B, Graphite, or OG, the original icon
+• On Android the new icon shows once you leave the app; some home screens then take it off the home screen, to add again from the app drawer
 
-4chan's own styles
-• Choose Yotsuba, Yotsuba B, Futaba, Burichan, Tomorrow or Photon under Settings → Theme to make the app look like 4chan in that style: its page and post boxes, and names, subjects, greentext and quotes in its colors, with Futaba and Burichan in a serif font like 4chan's Times. Tomorrow is always dark and the others always light, and like every theme, they wear the holiday's colors on holidays
-
-Holiday colors in OLED
-• With OLED chosen, the app now wears the holiday's colors on holidays too, light or dark as set under Settings → Theme → Appearance, and turns black again after
-
-WHAT'S FIXED
-
-• Quotes in a thread that was open while you changed the theme take its colors right away, instead of keeping the old ones
+Random order in the Saved tab
+• Pick Random in the Saved tab's menu, next to Newest first and Oldest first, to see your saves in a shuffled order; it stays that way next time, with a new shuffle each time you open the app or pick Random again
