@@ -1198,6 +1198,22 @@ void main() {
     expect(previewsAsked, hasLength(2));
   });
 
+  test(
+    "a placeholder's preview goes with it when sync is off at launch",
+    () async {
+      final SharedPreferences prefs = await prefsWith({
+        SavedAttachmentsProvider.storageKey: [savedEntry('cat.jpg', '1')],
+        SavedAttachmentsProvider.placeholdersKey: jsonEncode({'1': 5}),
+      });
+      final File preview = File('${folders.thumbnails}/1.preview.jpg')
+        ..writeAsStringSync('small cat');
+      final a = await app(prefs);
+      await pumpEventQueue();
+      expect(a.saved.attachments, isEmpty);
+      expect(preview.existsSync(), isFalse);
+    },
+  );
+
   test('an older record from another device brings nothing read back, and '
       'what it lacked goes back to it', () async {
     final SharedPreferences prefs = await prefsWith({});

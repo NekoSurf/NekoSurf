@@ -1540,6 +1540,8 @@ final actor CloudSync: CKSyncEngineDelegate {
   /// Saved files whose records came, to download, in the order Dart asked
   /// for them; the one coming down now, and how far.
   private var downloads: [String] = []
+  /// Saved files being asked about (see queueDownloads).
+  private var lookingUp = Set<String>()
   private var download: (id: String, operation: CKFetchRecordsOperation)?
   private var downloadProgress = 0.0
   private var downloadSent = Date.distantPast
@@ -1551,7 +1553,12 @@ final actor CloudSync: CKSyncEngineDelegate {
   /// be there before its record says so, its device having gone on
   /// uploading after it was left.
   private func queueDownloads(_ ids: [String]) async throws {
-    let asked = ids.filter { download?.id != $0 && !downloads.contains($0) }
+    // Nor those another ask is looking up now, as at launch.
+    let asked = ids.filter {
+      download?.id != $0 && !downloads.contains($0) && !lookingUp.contains($0)
+    }
+    lookingUp.formUnion(asked)
+    defer { lookingUp.subtract(asked) }
     var there: [String] = []
     for start in stride(from: 0, to: asked.count, by: 200) {
       let chunk = asked[start..<min(start + 200, asked.count)].map(Self.fileRecordID)

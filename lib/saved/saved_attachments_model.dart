@@ -123,9 +123,29 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
     }
     if (!_sync.isOn && _placeholders.isNotEmpty) {
       // They'd never come down: they come back if sync is turned on again.
-      _attachments.removeWhere((a) => _placeholders.containsKey(a.id));
+      final List<SavedAttachment> dropped = <SavedAttachment>[
+        for (final SavedAttachment a in _attachments)
+          if (_placeholders.containsKey(a.id)) a,
+      ];
+      _attachments.removeWhere(dropped.contains);
       _placeholders.clear();
       unawaited(_storePlaceholders());
+      unawaited(_deletePreviews(dropped));
+    }
+  }
+
+  /// Deletes the previews of placeholders [dropped] (see [_keepPreview]).
+  Future<void> _deletePreviews(List<SavedAttachment> dropped) async {
+    try {
+      final SavedFolders folders = await _syncFolders();
+      for (final SavedAttachment attachment in dropped) {
+        final File preview = File(folders.previewPath(attachment));
+        if (await preview.exists()) {
+          await preview.delete();
+        }
+      }
+    } on Object catch (e) {
+      debugPrint('Could not delete previews: $e');
     }
   }
 
