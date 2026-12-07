@@ -1,1 +1,0 @@
-The app now starts out in NekoSurf's own look, dark like its website with its grid and glow, and can look like 4chan in any of its six styles, from Yotsuba to Tomorrow.
