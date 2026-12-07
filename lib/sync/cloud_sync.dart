@@ -184,6 +184,7 @@ class CloudSync extends ChangeNotifier {
   static const String _joinedKey = 'sync.joined';
   static const String _askedKey = 'sync.asked';
   static const String _checkedKey = 'sync.checkedICloud';
+  static const String _previewsKey = 'sync.addedPreviews';
 
   final bool _supported;
 
@@ -252,6 +253,40 @@ class CloudSync extends ChangeNotifier {
     if (value) {
       // So the sync log shows when what's too old here could go.
       unawaited(_note('Caught up: what changed elsewhere is applied'));
+      unawaited(_addPreviewsOnce());
+    }
+  }
+
+  bool _addingPreviews = false;
+
+  /// Once, after updating to a NekoSurf that sends a saved picture with a
+  /// small preview: the pictures here that went before it did get one in
+  /// iCloud, so other devices show them while they download.
+  Future<void> _addPreviewsOnce() async {
+    final SharedPreferences? prefs = _prefs;
+    if (_addingPreviews ||
+        _joining ||
+        !isOn ||
+        prefs == null ||
+        (prefs.getBool(_previewsKey) ?? false)) {
+      return;
+    }
+    _addingPreviews = true;
+    try {
+      final List<Map<String, Object?>> pictures = <Map<String, Object?>>[
+        for (final SyncItem item in await snapshot())
+          // A video has a thumbnail of its own.
+          if (item.kind == SyncKind.saved &&
+              item.media != null &&
+              item.thumbnail == null)
+            <String, Object?>{'id': item.id, 'media': item.media},
+      ];
+      await _invoke('addPreviews', pictures);
+      await prefs.setBool(_previewsKey, true);
+    } on SyncFailed catch (e) {
+      debugPrint('iCloud sync could not add previews: $e');
+    } finally {
+      _addingPreviews = false;
     }
   }
 
@@ -715,6 +750,8 @@ class CloudSync extends ChangeNotifier {
     final SharedPreferences prefs = _prefs!;
     await prefs.setBool(onKey, false);
     await prefs.setBool(_joinedKey, false);
+    // Turned on again, what's in iCloud from before may lack them.
+    await prefs.remove(_previewsKey);
     _puts.clear();
     _deletes.clear();
     _applyRetry?.cancel();

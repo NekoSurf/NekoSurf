@@ -34,6 +34,8 @@ void main() {
   late List<String> calls;
   late List<String> downloadsAsked;
   late List<String> notes;
+  late List<List<Object?>> previewsAsked;
+  String? previewsFail;
   // What iCloud has, by record id; null as if it had no zone.
   List<String>? cloudIds;
   String? fetchFails;
@@ -56,6 +58,8 @@ void main() {
     calls = [];
     downloadsAsked = [];
     notes = [];
+    previewsAsked = [];
+    previewsFail = null;
     cloudIds = null;
     fetchFails = null;
     signInOnStart = false;
@@ -109,6 +113,12 @@ void main() {
               return null;
             case 'cloudIds':
               return cloudIds;
+            case 'addPreviews':
+              previewsAsked.add(call.arguments as List<Object?>);
+              if (previewsFail != null) {
+                throw PlatformException(code: previewsFail!);
+              }
+              return 0;
             case 'note':
               notes.add(call.arguments as String);
               return null;
@@ -1140,6 +1150,52 @@ void main() {
     await a.sync.fetchQuietly();
     await pumpEventQueue();
     expect(notes, hasLength(2));
+  });
+
+  test('once caught up, pictures here that went up without a preview get '
+      'one, once', () async {
+    final SharedPreferences prefs = await prefsWith({
+      CloudSync.onKey: true,
+      'sync.joined': true,
+      'sync.checkedICloud': true,
+      SavedAttachmentsProvider.storageKey: [
+        savedEntry('cat.jpg', '1'),
+        jsonEncode({
+          'savedAttachmentType': 'video',
+          'fileName': 'dog.mp4',
+          'thumbnail': 'dog.jpg',
+          'id': '2',
+        }),
+        savedEntry('owl.png', '3'),
+      ],
+      // Still coming down: no file here to make one of.
+      SavedAttachmentsProvider.placeholdersKey: jsonEncode({'3': 5}),
+    });
+    previewsFail = 'offline';
+    final a = await app(prefs);
+    await a.sync.fetchQuietly();
+    await pumpEventQueue();
+    expect(previewsAsked, [
+      [
+        {
+          'id': syncId(SyncKind.saved, '1'),
+          'media': '${folders.media}/cat.jpg',
+        },
+      ],
+    ]);
+
+    // Tried again the next time, as it couldn't be done.
+    previewsFail = null;
+    await a.sync.flush();
+    await a.sync.fetchQuietly();
+    await pumpEventQueue();
+    expect(previewsAsked, hasLength(2));
+
+    // Not after that.
+    await a.sync.flush();
+    await a.sync.fetchQuietly();
+    await pumpEventQueue();
+    expect(previewsAsked, hasLength(2));
   });
 
   test('an older record from another device brings nothing read back, and '

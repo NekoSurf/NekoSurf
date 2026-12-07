@@ -390,6 +390,9 @@ final actor CloudSync: CKSyncEngineDelegate {
     case "cloudIds":
       _ = try engineOrThrow()
       return try await cloudIDs()
+    case "addPreviews":
+      _ = try engineOrThrow()
+      return try await addPreviews(arguments as? [[String: Any]] ?? [])
     case "send":
       // What failed before goes again too ("Sync now").
       let engine = try engineOrThrow()
@@ -1847,6 +1850,68 @@ final actor CloudSync: CKSyncEngineDelegate {
     CGImageDestinationAddImage(
       destination, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
     return CGImageDestinationFinalize(destination) ? url.path : nil
+  }
+
+  /// Gives the records of saved pictures in iCloud from before they went
+  /// with a preview (see record(for:)) one, made from [items]' files here
+  /// (id and media), so another device shows them while they come down.
+  /// Only the thumbnail is saved, over what's there: their files stay as
+  /// they are. Dart asks once; throws, to be asked again, if iCloud can't
+  /// be reached. How many it added.
+  private func addPreviews(_ items: [[String: Any]]) async throws -> Int {
+    let known: [(String, String, CKRecord)] = items.compactMap { item in
+      guard let id = item["id"] as? String, let media = item["media"] as? String,
+        outbox[id] == nil, let record = serverRecords[id].flatMap(Self.decodeRecord)
+      else { return nil }
+      return (id, media, record)
+    }
+    var added = 0
+    var failed: CKError?
+    for start in stride(from: 0, to: known.count, by: 50) {
+      let chunk = known[start..<min(start + 50, known.count)]
+      let files = chunk.map { id, media, _ in (id, media) }
+      // Made off the actor: a few hundred pictures take a while.
+      let previews: [String: String] = await Task.detached {
+        var made: [String: String] = [:]
+        for (id, media) in files {
+          if FileManager.default.fileExists(atPath: media),
+            let preview = Self.preview(of: media, for: id)
+          {
+            made[id] = preview
+          }
+        }
+        return made
+      }.value
+      let records: [CKRecord] = chunk.compactMap { id, _, record in
+        guard let preview = previews[id], engine != nil else { return nil }
+        record["thumbnail"] = CKAsset(fileURL: URL(fileURLWithPath: preview))
+        return record
+      }
+      if records.isEmpty { continue }
+      let (saved, _) = try await container.privateCloudDatabase.configuredWith(
+        group: Self.soon("Previews")
+      ) {
+        try await $0.modifyRecords(
+          saving: records, deleting: [], savePolicy: .changedKeys, atomically: false)
+      }
+      for (recordID, result) in saved {
+        let id = recordID.recordName
+        try? FileManager.default.removeItem(at: Self.previewFile(for: id))
+        switch result {
+        case .success(let record):
+          // As it is now: fetched back, it's not taken as new.
+          if serverRecords[id] != nil { serverRecords[id] = Self.encodeSystemFields(record) }
+          added += 1
+        case .failure(let error):
+          // Deleted meanwhile is fine; offline, it's all tried again.
+          if let error = error as? CKError, Self.retriedByEngine(error.code) { failed = error }
+        }
+      }
+      persistRecords()
+    }
+    log("Previews added in iCloud: \(added) of \(known.count) saved file(s)")
+    if let failed { throw failed }
+    return added
   }
 
   /// Where the record [id]'s preview is kept till it's in iCloud.
