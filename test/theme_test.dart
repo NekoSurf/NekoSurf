@@ -403,11 +403,17 @@ void main() {
     await tester.pump();
     expect(_Probe.accent, ThemeColor.christmas.accent);
 
-    // OLED keeps its black.
+    // And so does OLED, black again after.
     await settings.themeColor.set(ThemeColor.oled);
     await tester.pump();
+    expect(_Probe.accent, ThemeColor.christmas.accent);
+    expect(_Probe.page, isNot(const Color(0xFF000000)));
+    await settings.holidayColors.set(false);
+    await tester.pump();
     expect(_Probe.page, const Color(0xFF000000));
-    // And 4chan's styles theirs.
+    await settings.holidayColors.set(true);
+
+    // 4chan's styles keep their look.
     await settings.themeColor.set(ThemeColor.yotsubaB);
     await tester.pump();
     expect(_Probe.page, const Color(0xFFEEF2FF));

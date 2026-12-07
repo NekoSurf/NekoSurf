@@ -6,6 +6,9 @@ NekoSurf's own look
 4chan's own styles
 • Choose Yotsuba, Yotsuba B, Futaba, Burichan, Tomorrow or Photon under Settings → Theme to make the app look like 4chan in that style: its page and post boxes, and names, subjects, greentext and quotes in its colors, with Futaba and Burichan in a serif font like 4chan's Times. Tomorrow is always dark and the others always light, and they keep their look on holidays
 
+Holiday colors in OLED
+• With OLED chosen, the app now wears the holiday's colors on holidays too, light or dark as set under Settings → Theme → Appearance, and turns black again after
+
 WHAT'S FIXED
 
 • Quotes in a thread that was open while you changed the theme take its colors right away, instead of keeping the old ones

@@ -138,17 +138,12 @@ enum HolidayChoice {
 }
 
 /// The theme the app wears when [chosen] is chosen: on [holiday], with its
-/// colors on, the holiday's, and [chosen] again after. OLED's black stays:
-/// it's chosen for the screen, not the look; and so do 4chan's styles, which
-/// look as the site does.
+/// colors on, the holiday's, and [chosen] again after. 4chan's styles keep
+/// theirs, to look as the site does.
 ThemeColor wornTheme(
   ThemeColor chosen,
   Holiday? holiday, {
   required bool holidayColors,
-}) =>
-    holiday != null &&
-        holidayColors &&
-        chosen != ThemeColor.oled &&
-        chosen.chanStyle == null
+}) => holiday != null && holidayColors && chosen.chanStyle == null
     ? holiday.theme
     : chosen;
