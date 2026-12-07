@@ -1,18 +1,20 @@
 WHAT'S NEW
 
-A new list for threads
-• Threads are now shown by a new scrolling list. Opening at your place, jumping to a post, folding replies and the scrollbar should work as before: please report a thread that jumps or loses your place
+Clearer iCloud sync status
+• Settings → iCloud sync says when everything is up to date, when this phone hasn't caught up with your other devices yet, and how far a saved file coming down is, next to what's going up
 
-Placeholders for pictures and videos
-• A picture or video in a thread shows a soft grey box where it will be while it loads, so scrolling doesn't pass empty gaps
+Search your saved files
+• In the Saved tab's viewer, the search button looks for a picture, or the frame a video is showing, on Google Lens, Yandex, SauceNAO, IQDB or trace.moe
 
-Cleaner bars
-• The bar at the top is solid with a line under it once you scroll, and the tab bar and the unread button float over the page on a soft shadow
+Pinch the Saved tab
+• Pinch the Saved tab to show one, two or three files across on iPhone, more on iPad, and it stays that way on that device. Your files are one grid now, without the Today, Yesterday and This week headings
+
+Tidier cards
+• Cards all over the app have slightly smaller corners, and in the grids of a board, Bookmarks, Search and the Saved tab they sit closer together
 
 WHAT'S FIXED
 
-• Right after the app starts, threads saved for offline show their saved images and videos, instead of downloading them again or failing without a connection
-• In a thread, the next few videos above and below the screen download ahead of time, so they start sooner when you scroll to them
-• Scrolling a long thread you haven't read yet is smoother, and so is scrolling while videos are downloading
-• Videos in the full-screen viewer play more smoothly, as the blurred background behind them is no longer redrawn for every frame
-• Pulling to refresh a thread again while it's still checking waits for the answer, rather than saying there are no new posts at once
+• Searching a video's frame has back, forward, share and open-in-browser buttons, and a result you tap opens in your browser, so the results are still there when you come back
+• With iCloud sync, a phone opened after a week or more no longer forgets your place, unread replies and hidden posts in threads you read on another device meanwhile
+• With iCloud sync, what changed on your other devices shows up at once when you open the app, rather than Continue reading and the Saved tab changing again and again while it comes in
+• In the Saved tab, a picture saved on another device shows a small preview in its own shape while it downloads, instead of a grey square, and the newest come down first. Pictures saved before get one once a phone that has them opens this version
