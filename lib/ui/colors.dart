@@ -47,6 +47,25 @@ enum ThemeColor {
   /// dark, with Cyan's colors on it.
   oled('OLED', Color(0xFF6DD4EC), Color(0xFFA78BFA), Color(0xFF0E7C9B)),
 
+  /// 4chan's own styles, the ones it offers in its Style menu, from its
+  /// stylesheets (see ChanStyle): on its page with its posts' boxes, and
+  /// names, subjects, greentext and quotes in its colors. Light but for
+  /// Tomorrow. Yotsuba is the red, NSFW boards' style, in maroon on cream,
+  /// and Yotsuba B the blue, worksafe boards'; Futaba and Burichan are the
+  /// same in Times, without the fade at the top or edges to the boxes. Each
+  /// accent is the color of 4chan's form labels, or its links.
+  yotsuba('Yotsuba', Color(0xFFEEAA88), Color(0xFF117743), Color(0xFF800000)),
+  yotsubaB(
+    'Yotsuba B',
+    Color(0xFF9988EE),
+    Color(0xFF117743),
+    Color(0xFF34345C),
+  ),
+  futaba('Futaba', Color(0xFFEEAA88), Color(0xFF117743), Color(0xFF800000)),
+  burichan('Burichan', Color(0xFF9988EE), Color(0xFF117743), Color(0xFF34345C)),
+  tomorrow('Tomorrow', Color(0xFF81A2BE), Color(0xFFB294BB), Color(0xFF4B6F8F)),
+  photon('Photon', Color(0xFFFF6600), Color(0xFF004A99), Color(0xFFB34700)),
+
   // A holiday's, worn while it lasts (see Holiday) and not offered in
   // Settings. Their pages are tinted by a hue of their own, so the second
   // color shows too: Christmas's red on green, Halloween's orange on purple.
@@ -126,8 +145,26 @@ enum ThemeColor {
   /// A holiday's colors, which the app wears by itself, not one to choose.
   final bool isHoliday;
 
-  /// Whether the app is dark in this theme, whatever the appearance is.
-  bool get isAlwaysDark => this == ThemeColor.oled || isNekoSurf;
+  /// Whether the app is light or dark in this theme, whatever the appearance
+  /// is, or null when it goes by the appearance.
+  Brightness? get fixedBrightness => switch (this) {
+    ThemeColor.oled ||
+    ThemeColor.nekosurf ||
+    ThemeColor.tomorrow => Brightness.dark,
+    ThemeColor(chanStyle: _?) => Brightness.light,
+    _ => null,
+  };
+
+  /// 4chan's colors, in one of its styles.
+  ChanStyle? get chanStyle => switch (this) {
+    ThemeColor.yotsuba => ChanStyle.yotsuba,
+    ThemeColor.yotsubaB => ChanStyle.yotsubaB,
+    ThemeColor.futaba => ChanStyle.futaba,
+    ThemeColor.burichan => ChanStyle.burichan,
+    ThemeColor.tomorrow => ChanStyle.tomorrow,
+    ThemeColor.photon => ChanStyle.photon,
+    _ => null,
+  };
 
   /// Whether pages look like NekoSurf's website: a grid glowing at their top,
   /// and titles fading from [accent] into [accent2].
@@ -135,13 +172,15 @@ enum ThemeColor {
 
   /// The pages, cards and text, light or dark: tinted with [accent]'s hue,
   /// except Cyan's, which are the app's colors from before there were themes,
-  /// and OLED's and NekoSurf's, which are dark either way.
+  /// OLED's and NekoSurf's, which are dark either way, and 4chan's, which
+  /// are its own either way.
   DashPalette palette(Brightness brightness) => _palettes.putIfAbsent(
     (this, brightness),
     () => switch (this) {
       ThemeColor.cyan => DashPalette.classic(brightness),
       ThemeColor.oled => DashPalette.black(),
       ThemeColor.nekosurf => DashPalette.nekosurf(),
+      ThemeColor(chanStyle: final ChanStyle style?) => style.palette,
       _ => DashPalette.tinted(
         paletteHue ?? HSLColor.fromColor(accent).hue,
         brightness,
@@ -232,6 +271,167 @@ class DashPalette {
   final Color muted;
   final Color text;
 }
+
+/// One of 4chan's styles, with the colors of its stylesheet: its page, its
+/// posts' boxes for cards, the fade at the top of a page, a board's title,
+/// and a post's name, subject, greentext and links. 4chan's own, so its
+/// greentext is as pale as it is there, and Photon's links as bright.
+@immutable
+class ChanStyle {
+  const ChanStyle({
+    required this.palette,
+    required this.title,
+    required this.name,
+    required this.subject,
+    required this.greentext,
+    required this.link,
+    required this.quoteLink,
+    this.trip,
+    this.fade,
+    this.serif = false,
+  });
+
+  static const ChanStyle yotsuba = ChanStyle(
+    palette: _yotsubaPalette,
+    fade: Color(0xFFFED6AF),
+    title: Color(0xFF800000),
+    name: Color(0xFF117743),
+    subject: Color(0xFFCC1105),
+    greentext: Color(0xFF789922),
+    link: Color(0xFF0000EE),
+    quoteLink: Color(0xFF000080),
+  );
+
+  static const ChanStyle yotsubaB = ChanStyle(
+    palette: _yotsubaBPalette,
+    fade: Color(0xFFD1D5EE),
+    title: Color(0xFFAF0A0F),
+    name: Color(0xFF117743),
+    subject: Color(0xFF0F0C5D),
+    greentext: Color(0xFF789922),
+    link: Color(0xFF34345C),
+    quoteLink: Color(0xFFDD0000),
+  );
+
+  /// Yotsuba in Times, without its fade, its boxes without edges.
+  static const ChanStyle futaba = ChanStyle(
+    palette: DashPalette(
+      page: Color(0xFFFFFFEE),
+      card: Color(0xFFF0E0D6),
+      // An edge the color of the box, to keep lines between rows.
+      border: Color(0xFFE6CFC4),
+      muted: Color(0xFF8F5547),
+      text: Color(0xFF800000),
+    ),
+    title: Color(0xFF800000),
+    name: Color(0xFF117743),
+    subject: Color(0xFFCC1105),
+    greentext: Color(0xFF789922),
+    link: Color(0xFF0000EE),
+    quoteLink: Color(0xFF000080),
+    serif: true,
+  );
+
+  /// Yotsuba B in Times, without its fade, its boxes without edges.
+  static const ChanStyle burichan = ChanStyle(
+    palette: DashPalette(
+      page: Color(0xFFEEF2FF),
+      card: Color(0xFFD6DAF0),
+      border: Color(0xFFC4CAE6),
+      muted: Color(0xFF595D7C),
+      text: Color(0xFF000000),
+    ),
+    title: Color(0xFFAF0A0F),
+    name: Color(0xFF117743),
+    subject: Color(0xFF0F0C5D),
+    greentext: Color(0xFF789922),
+    link: Color(0xFF34345C),
+    quoteLink: Color(0xFFDD0000),
+    serif: true,
+  );
+
+  /// 4chan's dark style.
+  static const ChanStyle tomorrow = ChanStyle(
+    palette: DashPalette(
+      page: Color(0xFF1D1F21),
+      card: Color(0xFF282A2E),
+      // 4chan's boxes are edged in their own color: this is the line color
+      // of the Tomorrow colors they're from, to keep lines between rows.
+      border: Color(0xFF373B41),
+      muted: Color(0xFF969896),
+      text: Color(0xFFC5C8C6),
+    ),
+    title: Color(0xFFC5C8C6),
+    name: Color(0xFFC5C8C6),
+    subject: Color(0xFFB294BB),
+    greentext: Color(0xFFB5BD68),
+    link: Color(0xFF81A2BE),
+    quoteLink: Color(0xFF5F89AC),
+  );
+
+  static const ChanStyle photon = ChanStyle(
+    palette: DashPalette(
+      page: Color(0xFFEEEEEE),
+      card: Color(0xFFDDDDDD),
+      border: Color(0xFFCCCCCC),
+      muted: Color(0xFF5C5C5C),
+      text: Color(0xFF333333),
+    ),
+    title: Color(0xFF004A99),
+    name: Color(0xFF004A99),
+    trip: Color(0xFFFF3300),
+    subject: Color(0xFF111111),
+    greentext: Color(0xFF789922),
+    link: Color(0xFFFF6600),
+    quoteLink: Color(0xFFFF6600),
+  );
+
+  /// The page, the posts' boxes, their edges and the text. [DashPalette.muted]
+  /// is the app's own: 4chan has none.
+  final DashPalette palette;
+
+  /// The top of a page, fading into it, in the styles that have one.
+  final Color? fade;
+
+  /// A page's title, as a board's is on 4chan.
+  final Color title;
+
+  /// A poster's name, and tripcode unless [trip] says otherwise.
+  final Color name;
+  final Color? trip;
+  final Color subject;
+  final Color greentext;
+
+  /// A web address in a post.
+  final Color link;
+
+  /// A post's quote of another, like >>123.
+  final Color quoteLink;
+
+  /// Whether posts and titles are in Times, as Futaba and Burichan are.
+  final bool serif;
+
+  /// The font of posts and titles: Times where there is one (as on iPhone),
+  /// and the phone's serif where there isn't; the app's own unless [serif].
+  String? get fontFamily => serif ? 'Times New Roman' : null;
+  List<String>? get fontFamilyFallback => serif ? const ['serif'] : null;
+}
+
+const DashPalette _yotsubaPalette = DashPalette(
+  page: Color(0xFFFFFFEE),
+  card: Color(0xFFF0E0D6),
+  border: Color(0xFFD9BFB7),
+  muted: Color(0xFF8F5547),
+  text: Color(0xFF800000),
+);
+
+const DashPalette _yotsubaBPalette = DashPalette(
+  page: Color(0xFFEEF2FF),
+  card: Color(0xFFD6DAF0),
+  border: Color(0xFFB7C5D9),
+  muted: Color(0xFF595D7C),
+  text: Color(0xFF000000),
+);
 
 /// Hands the chosen [ThemeColor] down to everything below it.
 class DashTheme extends InheritedWidget {

@@ -522,6 +522,9 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     final Post post = widget.post;
     final int? place = widget.thread.places[post.no];
     final Color muted = DashColors.muted(context);
+    // In 4chan's styles, names and subjects are in its colors, and in Times
+    // in the ones in Times.
+    final ChanStyle? chan = context.themeColor.chanStyle;
     final DateTime? postedAt = post.postedAt;
     final String? country = post.country;
     // What's interactive inside, like media or links, takes its own taps.
@@ -547,7 +550,9 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w700,
-            color: DashColors.text(context),
+            color: chan?.subject ?? DashColors.text(context),
+            fontFamily: chan?.fontFamily,
+            fontFamilyFallback: chan?.fontFamilyFallback,
           ),
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
@@ -609,6 +614,8 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                         fontSize: 12,
                         letterSpacing: -0.05,
                         color: muted,
+                        fontFamily: chan?.fontFamily,
+                        fontFamilyFallback: chan?.fontFamilyFallback,
                       ),
                       children: [
                         TextSpan(
@@ -617,10 +624,14 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.1,
-                            color: DashColors.text(context),
+                            color: chan?.name ?? DashColors.text(context),
                           ),
                         ),
-                        if (post.trip != null) TextSpan(text: ' ${post.trip}'),
+                        if (post.trip != null)
+                          TextSpan(
+                            text: ' ${post.trip}',
+                            style: TextStyle(color: chan?.trip ?? chan?.name),
+                          ),
                         if (post.capcode != null)
                           TextSpan(
                             text: ' ## ${post.capcode}',

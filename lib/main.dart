@@ -375,11 +375,11 @@ class _AppWithThemeState extends State<AppWithTheme>
         context.select<SettingsProvider, bool>((s) => s.holidayFall.value)
         ? holiday
         : null;
-    final Brightness brightness = themeColor.isAlwaysDark
-        ? Brightness.dark
-        : context
-              .select<SettingsProvider, Appearance>((s) => s.appearance.value)
-              .brightness(_phoneBrightness);
+    final Brightness brightness =
+        themeColor.fixedBrightness ??
+        context
+            .select<SettingsProvider, Appearance>((s) => s.appearance.value)
+            .brightness(_phoneBrightness);
     final bool isDark = brightness == Brightness.dark;
     // Covered in the app switcher, videos needn't play on there.
     VideoPlayers.instance.pausesWhileInactive = context

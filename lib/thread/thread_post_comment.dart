@@ -64,6 +64,7 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
 
   List<Widget>? _lines;
   bool? _linesDark;
+  ThemeColor? _linesTheme;
   final List<TapGestureRecognizer> _recognizers = <TapGestureRecognizer>[];
 
   @override
@@ -177,7 +178,9 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
             text,
             onTap: _handleTextTap,
             style: _bodyStyle(isDark).copyWith(
-              color: isDark ? const Color(0xFF9CBF5B) : const Color(0xFF5F7F1E),
+              color:
+                  context.themeColor.chanStyle?.greentext ??
+                  (isDark ? const Color(0xFF9CBF5B) : const Color(0xFF5F7F1E)),
             ),
           ),
         );
@@ -352,7 +355,9 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
         TextSpan(
           text: url,
           style: TextStyle(
-            color: isDark ? const Color(0xFF81a2be) : const Color(0xFF1d9bf0),
+            color:
+                context.themeColor.chanStyle?.link ??
+                (isDark ? const Color(0xFF81a2be) : const Color(0xFF1d9bf0)),
           ),
           recognizer: _track(
             TapGestureRecognizer()..onTap = () => openUrl(url),
@@ -404,14 +409,19 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
   }
 
   // The theme's accent is too pale to read as text on a light background.
+  // 4chan's styles have a color of their own.
   Color _quoteColor(bool isDark) =>
-      isDark ? context.accent : context.themeColor.ink;
+      context.themeColor.chanStyle?.quoteLink ??
+      (isDark ? context.accent : context.themeColor.ink);
 
   TextStyle _bodyStyle(bool isDark) => TextStyle(
     color: DashColors.text(context),
     fontSize: 14.5,
     height: 1.4,
     letterSpacing: -0.15,
+    // Times, in 4chan's styles in Times.
+    fontFamily: context.themeColor.chanStyle?.fontFamily,
+    fontFamilyFallback: context.themeColor.chanStyle?.fontFamilyFallback,
   );
 
   void _handleTextTap() => widget.onTap?.call();
@@ -424,9 +434,12 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
   @override
   Widget build(BuildContext context) {
     final bool isDark = context.isDark;
-    if (_lines == null || _linesDark != isDark) {
+    // Quotes, greentext and links are in the theme's colors.
+    final ThemeColor theme = context.themeColor;
+    if (_lines == null || _linesDark != isDark || _linesTheme != theme) {
       _lines = _formatComment(widget.com, isDark);
       _linesDark = isDark;
+      _linesTheme = theme;
     }
 
     return Column(

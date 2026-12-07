@@ -86,12 +86,16 @@ void main() {
     });
 
     test('has pages of its own', () {
+      // On 4chan, Futaba and Burichan are on Yotsuba's and Yotsuba B's.
+      final List<ThemeColor> themes = [
+        for (final ThemeColor theme in ThemeColor.values)
+          if (theme != ThemeColor.futaba && theme != ThemeColor.burichan) theme,
+      ];
       for (final Brightness brightness in Brightness.values) {
         final Set<Color> pages = <Color>{
-          for (final ThemeColor theme in ThemeColor.values)
-            theme.palette(brightness).page,
+          for (final ThemeColor theme in themes) theme.palette(brightness).page,
         };
-        expect(pages, hasLength(ThemeColor.values.length));
+        expect(pages, hasLength(themes.length));
       }
     });
 
@@ -99,8 +103,14 @@ void main() {
       final Set<Color> accents = <Color>{};
       for (final ThemeColor theme in ThemeColor.values) {
         expect(theme.accent2, isNot(theme.accent), reason: theme.name);
-        // OLED is Cyan's colors on black, and NekoSurf's are Cyan's too.
-        if (theme != ThemeColor.oled && theme != ThemeColor.nekosurf) {
+        // OLED is Cyan's colors on black, and NekoSurf's are Cyan's too;
+        // Futaba's and Burichan's are Yotsuba's and Yotsuba B's, as on 4chan.
+        if (![
+          ThemeColor.oled,
+          ThemeColor.nekosurf,
+          ThemeColor.futaba,
+          ThemeColor.burichan,
+        ].contains(theme)) {
           expect(accents.add(theme.accent), isTrue, reason: theme.name);
         }
       }
@@ -111,14 +121,91 @@ void main() {
     for (final Brightness brightness in Brightness.values) {
       expect(ThemeColor.oled.palette(brightness).page, const Color(0xFF000000));
     }
-    expect(ThemeColor.oled.isAlwaysDark, isTrue);
+    expect(ThemeColor.oled.fixedBrightness, Brightness.dark);
+  });
+
+  test('only OLED, NekoSurf and 4chan keep to light or dark', () {
+    expect(
+      {
+        for (final ThemeColor theme in ThemeColor.values)
+          if (theme.fixedBrightness case final Brightness fixed) theme: fixed,
+      },
+      {
+        ThemeColor.oled: Brightness.dark,
+        ThemeColor.nekosurf: Brightness.dark,
+        ThemeColor.yotsuba: Brightness.light,
+        ThemeColor.yotsubaB: Brightness.light,
+        ThemeColor.futaba: Brightness.light,
+        ThemeColor.burichan: Brightness.light,
+        ThemeColor.tomorrow: Brightness.dark,
+        ThemeColor.photon: Brightness.light,
+      },
+    );
+  });
+
+  test("4chan's styles are in its stylesheets' colors", () {
     expect(
       [
         for (final ThemeColor theme in ThemeColor.values)
-          if (theme.isAlwaysDark) theme,
+          if (theme.chanStyle != null) theme,
       ],
-      [ThemeColor.nekosurf, ThemeColor.oled],
+      [
+        ThemeColor.yotsuba,
+        ThemeColor.yotsubaB,
+        ThemeColor.futaba,
+        ThemeColor.burichan,
+        ThemeColor.tomorrow,
+        ThemeColor.photon,
+      ],
     );
+    // Its page, its posts' boxes and its text; then a post's name, subject
+    // and quotes, and whether it's in Times.
+    final Map<ThemeColor, List<Object?>> colors = {
+      ThemeColor.yotsuba: [0xFFFFFFEE, 0xFFF0E0D6, 0xFF800000],
+      ThemeColor.yotsubaB: [0xFFEEF2FF, 0xFFD6DAF0, 0xFF000000],
+      ThemeColor.futaba: [0xFFFFFFEE, 0xFFF0E0D6, 0xFF800000],
+      ThemeColor.burichan: [0xFFEEF2FF, 0xFFD6DAF0, 0xFF000000],
+      ThemeColor.tomorrow: [0xFF1D1F21, 0xFF282A2E, 0xFFC5C8C6],
+      ThemeColor.photon: [0xFFEEEEEE, 0xFFDDDDDD, 0xFF333333],
+    };
+    final Map<ThemeColor, List<Object?>> posts = {
+      ThemeColor.yotsuba: [0xFF117743, 0xFFCC1105, 0xFF000080, false],
+      ThemeColor.yotsubaB: [0xFF117743, 0xFF0F0C5D, 0xFFDD0000, false],
+      ThemeColor.futaba: [0xFF117743, 0xFFCC1105, 0xFF000080, true],
+      ThemeColor.burichan: [0xFF117743, 0xFF0F0C5D, 0xFFDD0000, true],
+      ThemeColor.tomorrow: [0xFFC5C8C6, 0xFFB294BB, 0xFF5F89AC, false],
+      ThemeColor.photon: [0xFF004A99, 0xFF111111, 0xFFFF6600, false],
+    };
+    for (final ThemeColor theme in colors.keys) {
+      for (final Brightness brightness in Brightness.values) {
+        final DashPalette palette = theme.palette(brightness);
+        expect(
+          [
+            palette.page.toARGB32(),
+            palette.card.toARGB32(),
+            palette.text.toARGB32(),
+          ],
+          colors[theme],
+          reason: theme.name,
+        );
+      }
+      final ChanStyle style = theme.chanStyle!;
+      expect(
+        [
+          style.name.toARGB32(),
+          style.subject.toARGB32(),
+          style.quoteLink.toARGB32(),
+          style.serif,
+        ],
+        posts[theme],
+        reason: theme.name,
+      );
+    }
+    // Only Yotsuba and Yotsuba B fade in at the top.
+    expect(ChanStyle.yotsuba.fade, isNotNull);
+    expect(ChanStyle.yotsubaB.fade, isNotNull);
+    expect(ChanStyle.futaba.fade, isNull);
+    expect(ChanStyle.burichan.fade, isNull);
   });
 
   test("NekoSurf is its website's colors, dark either way", () {
@@ -162,6 +249,28 @@ void main() {
     await pumpPage(ThemeColor.cyan);
     expect(find.byType(GridGlow), findsNothing);
     expect(titleGradient(), findsNothing);
+  });
+
+  testWidgets("a page in 4chan's colors has its board title's color", (
+    tester,
+  ) async {
+    Future<void> pumpPage(ThemeColor theme) => tester.pumpWidget(
+      DashTheme(
+        color: theme,
+        child: const MaterialApp(
+          home: DashScaffold(title: 'Boards', slivers: []),
+        ),
+      ),
+    );
+    Color? titleColor() =>
+        tester.widget<Text>(find.text('Boards')).style?.color;
+
+    await pumpPage(ThemeColor.yotsubaB);
+    expect(titleColor(), const Color(0xFFAF0A0F));
+    expect(find.byType(GridGlow), findsNothing);
+
+    await pumpPage(ThemeColor.yotsuba);
+    expect(titleColor(), const Color(0xFF800000));
   });
 
   test('Cyan keeps the colors from before there were themes', () {
@@ -247,6 +356,22 @@ void main() {
     await tester.pump();
     expect(_Probe.isDark, isTrue);
     expect(_Probe.page, const Color(0xFF08090D));
+
+    // And 4chan's stay light, even when dark is chosen.
+    await settings.appearance.set(Appearance.dark);
+    await settings.themeColor.set(ThemeColor.yotsuba);
+    await tester.pump();
+    expect(_Probe.isDark, isFalse);
+    expect(_Probe.page, const Color(0xFFFFFFEE));
+    // Light, buttons and text cursors take its maroon.
+    expect(_Probe.primary, const Color(0xFF800000));
+
+    // But for Tomorrow, which stays dark.
+    await settings.appearance.set(Appearance.light);
+    await settings.themeColor.set(ThemeColor.tomorrow);
+    await tester.pump();
+    expect(_Probe.isDark, isTrue);
+    expect(_Probe.page, const Color(0xFF1D1F21));
   });
 
   testWidgets('on a holiday the app wears its colors, unless turned off', (
@@ -282,6 +407,11 @@ void main() {
     await settings.themeColor.set(ThemeColor.oled);
     await tester.pump();
     expect(_Probe.page, const Color(0xFF000000));
+    // And 4chan's styles theirs.
+    await settings.themeColor.set(ThemeColor.yotsubaB);
+    await tester.pump();
+    expect(_Probe.page, const Color(0xFFEEF2FF));
+    expect(_Probe.accent, ThemeColor.yotsubaB.accent);
   });
 
   testWidgets("a holiday's snow falls over the app, on its own switch", (

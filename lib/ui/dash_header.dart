@@ -180,7 +180,13 @@ class DashHeader extends StatelessWidget {
                           height: 1.1,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.6,
-                          color: DashColors.text(context),
+                          // In 4chan's styles, as a board's title is there.
+                          color:
+                              context.themeColor.chanStyle?.title ??
+                              DashColors.text(context),
+                          fontFamily: context.themeColor.chanStyle?.fontFamily,
+                          fontFamilyFallback:
+                              context.themeColor.chanStyle?.fontFamilyFallback,
                         ),
                       ),
                     ),

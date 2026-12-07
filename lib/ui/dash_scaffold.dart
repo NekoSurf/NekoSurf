@@ -99,7 +99,8 @@ class _DashScaffoldState extends State<DashScaffold> {
           children: [
             // The top of the page, tinted with the theme's colours and fading
             // into it, scrolling away with the list. NekoSurf's is its
-            // website's grid and glow, which reach a little further down.
+            // website's grid and glow, which reach a little further down, and
+            // 4chan's its fade, in the styles that have one.
             Positioned(
               top: 0,
               left: -bleed.left,
@@ -116,9 +117,13 @@ class _DashScaffoldState extends State<DashScaffold> {
                     offset: Offset(0, scrolled > 0 ? -scrolled : 0),
                     child: child,
                   ),
-                  child: context.themeColor.isNekoSurf
-                      ? const GridGlow()
-                      : _Wash(isDark: context.isDark),
+                  child: switch (context.themeColor) {
+                    ThemeColor(isNekoSurf: true) => const GridGlow(),
+                    ThemeColor(chanStyle: ChanStyle(fade: final Color fade?)) =>
+                      _Fade(color: fade),
+                    ThemeColor(chanStyle: _?) => const SizedBox.shrink(),
+                    _ => _Wash(isDark: context.isDark),
+                  },
                 ),
               ),
             ),
@@ -206,6 +211,36 @@ class _Wash extends StatelessWidget {
             context.accent2.withValues(alpha: 0),
           ],
           stops: const [0, 0.45, 1],
+        ),
+      ),
+    );
+  }
+}
+
+/// The top of a page on 4chan: [color] fading into the page, as far down
+/// below the status bar as 4chan's fade goes.
+class _Fade extends StatelessWidget {
+  const _Fade({required this.color});
+
+  final Color color;
+
+  static const double _height = 200;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SizedBox(
+        width: double.infinity,
+        height: MediaQuery.paddingOf(context).top + _height,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [color, color.withValues(alpha: 0)],
+            ),
+          ),
         ),
       ),
     );

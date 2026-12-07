@@ -9,6 +9,7 @@ import 'package:flutter_chan/thread/quoted_post_page.dart';
 import 'package:flutter_chan/thread/thread_page_post.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_replies.dart';
+import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -224,6 +225,98 @@ void main() {
       find.textContaining('#38   110175321', findRichText: true),
       findsOneWidget,
     );
+  });
+
+  testWidgets("in 4chan's styles, names, subjects and greentext are in its "
+      'colors and fonts', (tester) async {
+    final Post post = Post(
+      board: 'g',
+      no: 2,
+      time: 1700000000,
+      name: 'Anonymous',
+      trip: '!Trip',
+      sub: 'A subject',
+      com: '<span class="quote">&gt;be me</span><br>Text',
+    );
+    Future<void> pumpPost(ThemeColor theme) async {
+      await tester.pumpWidget(
+        DashTheme(
+          color: theme,
+          child: MaterialApp(
+            home: Scaffold(
+              body: ThreadPagePost(
+                post: post,
+                thread: ThreadPosts(
+                  board: 'g',
+                  number: 1,
+                  posts: [
+                    Post(board: 'g', no: 1),
+                    post,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    Color? spanColor(String text) {
+      Color? color;
+      for (final RichText rich in tester.widgetList<RichText>(
+        find.byType(RichText),
+      )) {
+        rich.text.visitChildren((span) {
+          if (span is TextSpan && span.text == text) {
+            color = span.style?.color;
+          }
+          return true;
+        });
+      }
+      return color;
+    }
+
+    Color? nameColor() => spanColor('Anonymous');
+
+    Color? subjectColor() =>
+        tester.widget<Text>(find.text('A subject')).style?.color;
+    TextStyle? greentextStyle() => tester
+        .widget<SelectableText>(
+          find.byWidgetPredicate(
+            (w) => w is SelectableText && w.data == '>be me',
+          ),
+        )
+        .style;
+    Color? greentextColor() => greentextStyle()?.color;
+
+    await pumpPost(ThemeColor.yotsuba);
+    expect(nameColor(), const Color(0xFF117743));
+    expect(spanColor(' !Trip'), const Color(0xFF117743));
+    expect(subjectColor(), const Color(0xFFCC1105));
+    expect(greentextColor(), const Color(0xFF789922));
+    expect(greentextStyle()?.fontFamily, isNull);
+
+    await pumpPost(ThemeColor.yotsubaB);
+    expect(subjectColor(), const Color(0xFF0F0C5D));
+
+    // Futaba's posts are in Times.
+    await pumpPost(ThemeColor.futaba);
+    expect(greentextStyle()?.fontFamily, 'Times New Roman');
+    expect(
+      tester.widget<Text>(find.text('A subject')).style?.fontFamily,
+      'Times New Roman',
+    );
+
+    // Photon's tripcodes are in a color of their own.
+    await pumpPost(ThemeColor.photon);
+    expect(nameColor(), const Color(0xFF004A99));
+    expect(spanColor(' !Trip'), const Color(0xFFFF3300));
+
+    // The app's own themes keep theirs.
+    await pumpPost(ThemeColor.cyan);
+    expect(nameColor(), isNot(const Color(0xFF117743)));
+    expect(greentextColor(), isNot(const Color(0xFF789922)));
   });
 
   testWidgets('a post whose file was deleted says so', (tester) async {

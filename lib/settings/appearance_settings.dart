@@ -36,6 +36,12 @@ class AppearanceSettings extends StatelessWidget {
 
     final HolidayChoice choice = settings.holiday.value;
     final Holiday? today = choice.on(Holiday.clock());
+    // Light or dark, whatever the appearance, in the theme worn now.
+    final Brightness? fixed = wornTheme(
+      chosen,
+      today,
+      holidayColors: settings.holidayColors.value,
+    ).fixedBrightness;
     // A holiday chosen to keep has no end.
     final String until = today == null || choice.fixed != null
         ? ''
@@ -45,22 +51,17 @@ class AppearanceSettings extends StatelessWidget {
       title: 'Theme',
       footer:
           "Auto follows your phone's light or dark mode. On holidays, the app "
-          "wears the holiday's colors (OLED stays black), and your color comes "
-          'back after. Choose a holiday to keep it all year.',
+          "wears the holiday's colors (OLED stays black, and 4chan's styles "
+          'stay as they are), and your color comes back after. Choose a '
+          'holiday to keep it all year.',
       children: [
-        // On a holiday in its colors, the appearance applies even to a theme
-        // that's otherwise always dark.
-        if (wornTheme(
-          chosen,
-          today,
-          holidayColors: settings.holidayColors.value,
-        ).isAlwaysDark)
+        if (fixed != null)
           SettingsRow(
             icon: CupertinoIcons.circle_lefthalf_fill,
             color: const Color(0xFF60A5FA),
             title: 'Appearance',
-            subtitle: '${chosen.title} is always dark',
-            value: 'Dark',
+            subtitle: '${chosen.title} is always ${fixed.name}',
+            value: fixed == Brightness.dark ? 'Dark' : 'Light',
           )
         else
           DashMenuAnchor(
@@ -219,13 +220,18 @@ class ThemeSwatch extends StatelessWidget {
           ),
           // OLED's is its black, with a gleam of its accent, and NekoSurf's
           // its page, with a glow of each color; both with an edge to see them
-          // by on a dark card.
+          // by on a dark card. 4chan's go from the top of its page through
+          // its posts' boxes to its titles, edged as those boxes are.
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: theme.isAlwaysDark
-                  ? Border.all(color: const Color(0x40FFFFFF))
-                  : null,
+              border: switch (theme.fixedBrightness) {
+                Brightness.dark => Border.all(color: const Color(0x40FFFFFF)),
+                Brightness.light => Border.all(
+                  color: theme.palette(Brightness.light).border,
+                ),
+                null => null,
+              },
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -240,11 +246,17 @@ class ThemeSwatch extends StatelessWidget {
                     theme.palette(Brightness.dark).page,
                     theme.accent2,
                   ],
+                  ThemeColor(chanStyle: final ChanStyle style?) => [
+                    style.fade ?? style.palette.page,
+                    theme.palette(Brightness.light).card,
+                    style.title,
+                  ],
                   _ => [theme.accent, theme.accent, theme.accent2],
                 },
                 stops: switch (theme) {
                   ThemeColor.oled => const [0, 0.6, 1.4],
                   ThemeColor.nekosurf => const [0.1, 0.5, 0.9],
+                  ThemeColor(chanStyle: _?) => const [0.1, 0.55, 1.05],
                   _ => const [0, 0.45, 1],
                 },
               ),
@@ -253,7 +265,7 @@ class ThemeSwatch extends StatelessWidget {
                 ? Icon(
                     CupertinoIcons.check_mark,
                     size: 14,
-                    color: theme.isAlwaysDark
+                    color: theme.fixedBrightness == Brightness.dark
                         ? CupertinoColors.white
                         : CupertinoColors.black,
                   )

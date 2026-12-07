@@ -348,6 +348,22 @@ void main() {
     expect(find.text('NekoSurf is always dark'), findsOneWidget);
   });
 
+  testWidgets("4chan's styles say they are always light", (tester) async {
+    await pumpSettings(tester);
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ThemeSwatch && widget.theme == ThemeColor.yotsubaB,
+      ),
+    );
+    await tester.pump();
+    expect(settings.themeColor.value, ThemeColor.yotsubaB);
+    expect(find.text('Yotsuba B'), findsOneWidget);
+    expect(find.text('Yotsuba B is always light'), findsOneWidget);
+    expect(find.text('Light'), findsOneWidget);
+  });
+
   testWidgets('the NSFW choices can be changed once NSFW boards are allowed', (
     tester,
   ) async {
