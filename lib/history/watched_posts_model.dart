@@ -422,10 +422,15 @@ class WatchedPostsProvider
     unawaited(_clearOldWatchedPosts());
   }
 
+  /// Forgets what's known of threads not read for [_keptFor], here and in
+  /// iCloud. Not till what changed elsewhere is here ([CloudSync.isCaughtUp]):
+  /// a phone opened after weeks would otherwise go by what it knew then,
+  /// and delete from iCloud what another device read, bookmarked or saved
+  /// since. [keepThreads] is called again once it is.
   Future<void> _clearOldWatchedPosts() async {
     final Set<int>? kept = _keptThreads;
     // Till it's known which are bookmarked or saved, theirs might go.
-    if (kept == null) {
+    if (kept == null || !_sync.isCaughtUp) {
       return;
     }
     final DateTime cutoffDate = DateTime.now().subtract(_keptFor);

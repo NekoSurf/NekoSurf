@@ -546,12 +546,12 @@ void main() {
     expect(a.saved.isInICloud(a.saved.attachments.single), isTrue);
     expect(downloadsAsked, [syncId(SyncKind.saved, '333')]);
 
-    // Asked for again on the next launch.
+    // Asked for again on the next launch (and once it's asked iCloud).
     downloadsAsked.clear();
     final again = await app(await SharedPreferences.getInstance());
     await pumpEventQueue();
     expect(again.saved.hasFile(again.saved.attachments.single), isFalse);
-    expect(downloadsAsked, [syncId(SyncKind.saved, '333')]);
+    expect(downloadsAsked.toSet(), {syncId(SyncKind.saved, '333')});
 
     final File media = File('${dir.path}/incoming-dog')
       ..writeAsStringSync('woof');
@@ -1024,6 +1024,54 @@ void main() {
     inbox.add({...deletion(SyncKind.threadMemory, '7'), 'seq': ++seq});
     await a.sync.processInbox();
     expect(a.watched.unseenPosts(7), {15});
+    a.watched.dispose();
+  });
+
+  test("an old thread's memory isn't forgotten, nor deleted in iCloud, till "
+      'what changed elsewhere is here', () async {
+    String ago(int days) =>
+        DateTime.now().subtract(Duration(days: days)).toIso8601String();
+    Map<String, Object?> memory(String lastRead) => {
+      'newest': 20,
+      'unseen': <int>[15],
+      'lastRead': lastRead,
+      'changedAt': lastRead,
+    };
+    // Last open weeks ago, both threads read then.
+    final SharedPreferences prefs = await prefsWith({
+      CloudSync.onKey: true,
+      'sync.joined': true,
+      'sync.checkedICloud': true,
+      'threadMemory': jsonEncode({'7': memory(ago(20)), '8': memory(ago(20))}),
+    });
+    // iCloud can't be reached at first.
+    fetchFails = 'offline';
+    final a = await app(prefs);
+    await pumpEventQueue();
+    a.watched.keepThreads(const {});
+    await pumpEventQueue();
+    expect(a.sync.isCaughtUp, isFalse);
+    expect(a.watched.threadMemory(7), isNotNull);
+    expect(deleted, isEmpty);
+
+    // 7 was read on the other phone yesterday.
+    fetchFails = null;
+    cloud = [change(SyncKind.threadMemory, '7', memory(ago(1)))];
+    int pinged = 0;
+    a.sync.caughtUpChanged.addListener(() => pinged++);
+    await a.sync.fetchQuietly();
+    expect(a.sync.isCaughtUp, isTrue);
+    expect(pinged, 1);
+    // As keepThreadCopiesOf does once it's caught up.
+    a.watched.keepThreads(const {});
+    await pumpEventQueue();
+    expect(a.watched.unseenPosts(7), {15});
+    expect(a.watched.threadMemory(8), isNull);
+    expect(deleted, [syncId(SyncKind.threadMemory, '8')]);
+
+    // Left, and back: not till iCloud's asked again.
+    await a.sync.flush();
+    expect(a.sync.isCaughtUp, isFalse);
     a.watched.dispose();
   });
 

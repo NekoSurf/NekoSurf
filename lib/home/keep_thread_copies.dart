@@ -6,21 +6,26 @@ import 'package:flutter_chan/bookmarks/bookmarks_model.dart';
 import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
+import 'package:flutter_chan/sync/cloud_sync.dart';
 import 'package:provider/provider.dart';
 
 /// Keeps the text in [store] to the threads saved for offline, and deletes
 /// the rest, as the copies of threads opened before that versions before
 /// kept: now, whenever what's saved changes, and whenever the app is back.
 /// What's known of the threads bookmarked or saved, in [watched], is kept as
-/// long as they are. Returns what stops it.
+/// long as they are; the rest of it is forgotten only once what changed on
+/// other devices is here ([CloudSync.isCaughtUp]), their bookmarks with
+/// it. Returns what stops it.
 VoidCallback keepThreadCopiesOf(
   BookmarksProvider bookmarks, {
   WatchedPostsProvider? watched,
   ThreadStore? store,
   OfflineThreads? offline,
+  CloudSync? sync,
 }) {
   final ThreadStore kept = store ?? ThreadStore.instance;
   final OfflineThreads saved = offline ?? OfflineThreads.instance;
+  final CloudSync cloud = sync ?? CloudSync.instance;
   Timer? soon;
   Set<String>? lastSaved;
   Set<String>? lastWatched;
@@ -74,14 +79,25 @@ VoidCallback keepThreadCopiesOf(
       tidy(aged: true);
     },
   );
+  // Caught up: what other devices bookmarked or saved is here, so what's
+  // known of their threads is kept.
+  void caughtUp() {
+    if (cloud.isCaughtUp) {
+      soon?.cancel();
+      tidy(aged: true);
+    }
+  }
+
   bookmarks.addListener(changed);
   saved.addListener(changed);
+  cloud.caughtUpChanged.addListener(caughtUp);
   tidy();
   return () {
     soon?.cancel();
     lifecycle.dispose();
     bookmarks.removeListener(changed);
     saved.removeListener(changed);
+    cloud.caughtUpChanged.removeListener(caughtUp);
   };
 }
 

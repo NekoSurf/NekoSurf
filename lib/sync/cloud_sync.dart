@@ -232,6 +232,32 @@ class CloudSync extends ChangeNotifier {
   Listenable get filesMayHaveCome => _filesMayHaveCome;
   final _Signal _filesMayHaveCome = _Signal();
 
+  /// Whether what changed elsewhere is applied here, as far as this device
+  /// can know: since it was last left (or launched), iCloud was asked, and
+  /// what came is applied. Always, with sync off. What's forgotten here as
+  /// too old waits for it, as another device may have used it since.
+  bool get isCaughtUp => !isOn || _caughtUp;
+  bool _caughtUp = false;
+
+  /// Notifies when [isCaughtUp] may have changed.
+  Listenable get caughtUpChanged => _caughtUpChanged;
+  final _Signal _caughtUpChanged = _Signal();
+
+  void _setCaughtUp(bool value) {
+    if (_caughtUp != value) {
+      _caughtUp = value;
+      _caughtUpChanged.ping();
+    }
+  }
+
+  /// Applies what came, once every [SyncTarget] is there, and says it's
+  /// caught up then.
+  Future<void> _applyFetched() async {
+    await _whenTargetsThere();
+    await processInbox();
+    _setCaughtUp(true);
+  }
+
   /// How the saved file of [key] (its attachment id) stands with iCloud:
   /// null if it's there, or sync is off.
   FileUpload? fileUpload(String key) {
@@ -329,6 +355,7 @@ class CloudSync extends ChangeNotifier {
       return;
     }
     await _resume();
+    unawaited(fetchQuietly());
   }
 
   Future<Object?> _onCall(MethodCall call) async {
@@ -688,6 +715,9 @@ class CloudSync extends ChangeNotifier {
     _applyRetry?.cancel();
     _applyFailures = 0;
     _status = const SyncStatus();
+    _caughtUp = false;
+    // Caught up, being off.
+    _caughtUpChanged.ping();
   }
 
   // Turning it on and off.
@@ -728,6 +758,7 @@ class CloudSync extends ChangeNotifier {
     try {
       await _invoke('fetch');
       await processInbox();
+      _setCaughtUp(true);
       await _pushEverything(except: received);
       await _prefs!.setBool(_joinedKey, true);
       unawaited(_invoke('send').catchError((Object _) => null));
@@ -802,7 +833,7 @@ class CloudSync extends ChangeNotifier {
       _invoke('fetch'),
     ], eagerError: true);
     _filesMayHaveCome.ping();
-    await processInbox();
+    await _applyFetched();
     await _sendWhatICloudLacks();
   }
 
@@ -818,6 +849,7 @@ class CloudSync extends ChangeNotifier {
     try {
       await _invoke('fetch');
       await processInbox();
+      _setCaughtUp(true);
       if (await _sendWhatICloudLacks()) {
         await _prefs!.setBool(_checkedKey, true);
       }
@@ -852,8 +884,10 @@ class CloudSync extends ChangeNotifier {
     return true;
   }
 
-  /// The app is left: sends what's waiting while it still can.
+  /// The app is left: sends what's waiting while it still can. Till it's
+  /// back and has asked iCloud again, it isn't [isCaughtUp].
   Future<void> flush() async {
+    _setCaughtUp(false);
     if (!isOn) {
       return;
     }
@@ -865,15 +899,21 @@ class CloudSync extends ChangeNotifier {
     }
   }
 
-  /// The app is back: fetches what changed meanwhile, in case a push was
-  /// missed.
-  Future<void> fetchQuietly() async {
+  /// The app is back (or launched): fetches what changed meanwhile, in
+  /// case a push was missed, and applies it ([isCaughtUp]). Once at a
+  /// time.
+  Future<void> fetchQuietly() => _fetchingQuietly ??= _fetchQuietly()
+      .whenComplete(() => _fetchingQuietly = null);
+  Future<void>? _fetchingQuietly;
+
+  Future<void> _fetchQuietly() async {
     if (!isOn || _joining) {
       return;
     }
     try {
       await _invoke('fetch');
       _filesMayHaveCome.ping();
+      await _applyFetched();
     } on SyncFailed {
       // Fetched next time.
     }
