@@ -177,4 +177,53 @@ void main() {
       expect(find.text('my_cool_image.jpg'), findsNothing);
     },
   );
+
+  testWidgets('a saved picture can be searched for, uploaded', (tester) async {
+    final SavedAttachment attachment = SavedAttachment.fromStored(
+      jsonEncode({
+        'savedAttachmentType': 'image',
+        'fileName': 'cat.jpg',
+        'thumbnail': 'cat.jpg',
+        'id': '1700000000000',
+      }),
+    )!;
+    await tester.runAsync(
+      () => File(
+        folders.mediaPath(attachment),
+      ).writeAsBytes(<int>[0xFF, 0xD8, 0xFF, 1, 2, 3]),
+    );
+    SharedPreferences.setMockInitialValues({});
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsProvider>.value(
+            value: SettingsProvider(prefs),
+          ),
+          ChangeNotifierProvider<SavedAttachmentsProvider>.value(
+            value: SavedAttachmentsProvider(prefs),
+          ),
+        ],
+        child: MaterialApp(
+          home: SavedMediaViewerPage(
+            attachments: [attachment],
+            initialIndex: 0,
+            folders: folders,
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.runAsync(() async {
+      await tester.tap(find.bySemanticsLabel('Search for this image'));
+      // The file's read.
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Search this image on…'), findsOneWidget);
+    expect(find.text('Google Lens'), findsOneWidget);
+    expect(find.text('trace.moe'), findsOneWidget);
+  });
 }

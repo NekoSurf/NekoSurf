@@ -3,6 +3,9 @@ WHAT'S NEW
 Clearer iCloud sync status
 • Settings → iCloud sync says when everything is up to date, when this phone hasn't caught up with your other devices yet, and how far a saved file coming down is, next to what's going up
 
+Search your saved files
+• In the Saved tab's viewer, the search button looks for a picture, or the frame a video is showing, on Google Lens, Yandex, SauceNAO, IQDB or trace.moe
+
 WHAT'S FIXED
 
 • Searching a video's frame has back, forward, share and open-in-browser buttons, and a result you tap opens in your browser, so the results are still there when you come back

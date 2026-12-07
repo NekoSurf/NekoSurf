@@ -1,6 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_chan/media/frame_search.dart';
+import 'package:flutter_chan/media/media_video.dart';
+import 'package:flutter_chan/media/reverse_image_search.dart';
 import 'package:flutter_chan/media/shared_media_viewer.dart';
 import 'package:flutter_chan/saved/download_folder.dart';
 import 'package:flutter_chan/saved/give_media.dart';
@@ -14,6 +18,7 @@ import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/saved/saved_lists_ui.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
+import 'package:flutter_chan/ui/toast.dart';
 import 'package:provider/provider.dart';
 
 class SavedMediaViewerPage extends StatefulWidget {
@@ -78,6 +83,37 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
           );
         })
         .toList(growable: false);
+  }
+
+  /// Asks where to search for the picture, or the frame the video shows:
+  /// uploaded, as a saved file has no address the sites could fetch.
+  Future<void> _search(BuildContext anchor) async {
+    final SavedAttachment attachment = _current;
+    final String path = widget.folders.mediaPath(attachment);
+    final SearchImage? image;
+    if (attachment.isVideo) {
+      final Uint8List? frame = await MediaVideo.showing(path)?.currentFrame();
+      image = frame == null ? null : SearchImage(frame);
+    } else {
+      image = await searchImageOf(File(path));
+    }
+    if (!anchor.mounted) {
+      return;
+    }
+    if (image == null) {
+      showToast(
+        anchor,
+        attachment.isVideo
+            ? "The video hasn't shown a frame yet"
+            : "Couldn't read this picture",
+      );
+      return;
+    }
+    await showUploadSearchMenu(
+      anchor,
+      image,
+      what: attachment.isVideo ? 'This frame' : 'This image',
+    );
   }
 
   Future<void> _saveToPhotos() async {
@@ -202,6 +238,13 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
           label: 'Add to list',
           onPressed: (BuildContext button) =>
               showAddToList(context, button, <String>{_current.id}),
+        ),
+        SharedMediaViewerAction(
+          icon: CupertinoIcons.search,
+          label: _current.isVideo
+              ? 'Search for this frame'
+              : 'Search for this image',
+          onPressed: _search,
         ),
       ],
     );

@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -22,6 +25,69 @@ class SearchImage {
 
   /// What the sites are told it's called.
   String get fileName => mimeType == 'image/png' ? 'image.png' : 'image.jpg';
+}
+
+/// Above this, a picture is made smaller before it's uploaded: no search
+/// needs more, and some sites refuse big files (IQDB takes 8 MB).
+const int _largestUpload = 4 * 1024 * 1024;
+const int _longestSide = 2000;
+
+/// The saved picture [file], to upload to search for it: as it is, if it's
+/// a JPEG or PNG that isn't too big, or else made smaller, as a PNG. Null
+/// if it can't be read.
+Future<SearchImage?> searchImageOf(File file) async {
+  final Uint8List bytes;
+  try {
+    bytes = await file.readAsBytes();
+  } on FileSystemException {
+    return null;
+  }
+  final String? type = _imageType(bytes);
+  if (type != null && bytes.length <= _largestUpload) {
+    return SearchImage(bytes, mimeType: type);
+  }
+  try {
+    final ui.ImmutableBuffer buffer = await ui.ImmutableBuffer.fromUint8List(
+      bytes,
+    );
+    final ui.ImageDescriptor descriptor = await ui.ImageDescriptor.encoded(
+      buffer,
+    );
+    final double scale =
+        _longestSide / max(descriptor.width, descriptor.height);
+    final ui.Codec codec = await descriptor.instantiateCodec(
+      targetWidth: scale < 1 ? (descriptor.width * scale).round() : null,
+      targetHeight: scale < 1 ? (descriptor.height * scale).round() : null,
+    );
+    final ui.Image image = (await codec.getNextFrame()).image;
+    final ByteData? png = await image.toByteData(
+      format: ui.ImageByteFormat.png,
+    );
+    image.dispose();
+    codec.dispose();
+    descriptor.dispose();
+    buffer.dispose();
+    return png == null
+        ? null
+        : SearchImage(png.buffer.asUint8List(), mimeType: 'image/png');
+  } on Object {
+    return null;
+  }
+}
+
+/// "image/jpeg" or "image/png", by [bytes]' first ones; null for others.
+String? _imageType(Uint8List bytes) {
+  if (bytes.length > 3 && bytes[0] == 0xFF && bytes[1] == 0xD8) {
+    return 'image/jpeg';
+  }
+  if (bytes.length > 8 &&
+      bytes[0] == 0x89 &&
+      bytes[1] == 0x50 &&
+      bytes[2] == 0x4E &&
+      bytes[3] == 0x47) {
+    return 'image/png';
+  }
+  return null;
 }
 
 /// A site that takes an uploaded picture. A video's frame is only on the
