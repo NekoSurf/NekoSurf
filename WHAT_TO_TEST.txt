@@ -1,3 +1,8 @@
+WHAT'S NEW
+
+Clearer iCloud sync status
+• Settings → iCloud sync says when everything is up to date, when this phone hasn't caught up with your other devices yet, and how far a saved file coming down is, next to what's going up
+
 WHAT'S FIXED
 
 • With iCloud sync, a phone opened after a week or more no longer forgets your place, unread replies and hidden posts in threads you read on another device meanwhile

@@ -250,6 +250,8 @@ class CloudSync extends ChangeNotifier {
     }
     _caughtUp = value;
     _caughtUpChanged.ping();
+    // For Settings' summary.
+    notifyListeners();
     if (value) {
       // So the sync log shows when what's too old here could go.
       unawaited(_note('Caught up: what changed elsewhere is applied'));

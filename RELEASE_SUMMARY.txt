@@ -1,1 +1,1 @@
-iCloud sync catches up at once when the app opens without forgetting threads read on another device, and pictures saved on another device show a preview while they download.
+iCloud sync catches up at once when the app opens without forgetting threads read on another device, says in Settings whether it's up to date, and pictures saved on another device show a preview while they download.

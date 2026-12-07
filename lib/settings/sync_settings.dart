@@ -99,6 +99,65 @@ String _uploading(SyncStatus status) {
 int _comingDown(SyncStatus status) =>
     (status.downloadId == null ? 0 : 1) + status.downloadIds.length;
 
+/// How far the saved file coming down now is, as " 42 %." (or " 42 % of
+/// the first." when more are to come).
+String _downloading(SyncStatus status, int count) {
+  final double? progress = status.downloadProgress;
+  if (status.downloadId == null || progress == null) {
+    return '';
+  }
+  final String percent = '${(progress * 100).floor()} %';
+  return count > 1 ? ' $percent of the first.' : ' $percent.';
+}
+
+/// What iCloud sync is doing, in a line or two, while it's on: what's going
+/// up, what's coming down, or whether this device is caught up with the
+/// others ([caughtUp], see [CloudSync.isCaughtUp]).
+@visibleForTesting
+String syncSummary(
+  SyncStatus status, {
+  required bool caughtUp,
+  bool joining = false,
+  int broughtIn = 0,
+}) {
+  switch (status.problem) {
+    case 'quotaExceeded':
+      return "Your iCloud storage is full: what's changed here waits until "
+          'there is room. Then tap Sync now.';
+    case 'failed':
+      return "iCloud didn't take some changes from here, so your other "
+          "devices may not have them. They're tried again with Sync now. "
+          "iCloud said: ${status.error ?? 'nothing more'}";
+  }
+  if (joining) {
+    return 'Bringing in from iCloud… ${_things(broughtIn)}';
+  }
+  final int down = _comingDown(status);
+  final String files = down == 1 ? '1 saved file' : '$down saved files';
+  // Until iCloud has taken it, it's not on the other devices.
+  final String up = status.syncing
+      ? '${_waiting(status)} going up to iCloud…${_uploading(status)}'
+      : '${_waiting(status)} waiting to go up to iCloud, when there is a '
+            'connection.';
+  final List<String> lines = [
+    if (status.pending > 0) up,
+    if (down > 0)
+      '$files coming down from iCloud…${_downloading(status, down)}',
+  ];
+  if (lines.isNotEmpty) {
+    return lines.join('\n');
+  }
+  if (status.syncing) {
+    return 'Syncing…';
+  }
+  if (!caughtUp) {
+    return 'Not caught up with your other devices yet: NekoSurf asks iCloud '
+        "when there's a connection.";
+  }
+  return 'Up to date. Your $_whatSyncs stay the same on all your devices '
+      'with iCloud sync on.';
+}
+
 /// What's waiting to go up, as "2 saved files and 1 change".
 String _waiting(SyncStatus status) {
   final int files = status.pendingMedia;
@@ -427,31 +486,12 @@ class _CloudSyncSettingsState extends State<CloudSyncSettings> {
 
     final SyncStatus status = _sync.status;
     final DateTime? last = status.lastSynced;
-    final String subtitle = switch (status.problem) {
-      'quotaExceeded' =>
-        "Your iCloud storage is full: what's changed here waits until "
-            'there is room. Then tap Sync now.',
-      'failed' =>
-        "iCloud didn't take some changes from here, so your other devices "
-            "may not have them. They're tried again with Sync now. iCloud "
-            'said: ${status.error ?? 'nothing more'}',
-      _ when _sync.joining =>
-        'Bringing in from iCloud… ${_things(_sync.broughtIn)}',
-      // Until iCloud has taken it, it's not on the other devices.
-      _ when status.pending > 0 && status.syncing =>
-        '${_waiting(status)} going up to iCloud…${_uploading(status)}',
-      _ when status.pending > 0 =>
-        '${_waiting(status)} waiting to go up to iCloud, when there is a '
-            'connection.',
-      _ when _comingDown(status) == 1 =>
-        '1 saved file coming down from iCloud…',
-      _ when _comingDown(status) > 1 =>
-        '${_comingDown(status)} saved files coming down from iCloud…',
-      _ when status.syncing => 'Syncing…',
-      _ =>
-        'Your $_whatSyncs, the same on all your devices with iCloud sync '
-            'on.',
-    };
+    final String subtitle = syncSummary(
+      status,
+      caughtUp: _sync.isCaughtUp,
+      joining: _sync.joining,
+      broughtIn: _sync.broughtIn,
+    );
     // Always opens, for the Sync log; what can't be done while it's being
     // turned on is left out until then.
     return DashMenuAnchor(
