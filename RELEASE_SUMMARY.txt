@@ -1,1 +1,1 @@
-With iCloud sync, a phone opened after a week or more no longer forgets threads read on another device meanwhile.
+iCloud sync catches up at once when the app opens, and a phone opened after a week or more no longer forgets threads read on another device meanwhile.

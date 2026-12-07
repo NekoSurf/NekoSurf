@@ -150,6 +150,10 @@ final actor CloudSync: CKSyncEngineDelegate {
   private var nextVersion = 0
 
   private var busy = 0
+  /// Since when what's fetched waits in the inbox, the engine still
+  /// fetching (see holdingInbox).
+  private var holdingSince: Date?
+  private var fetching = 0
   private var problem: String?
   /// What iCloud said, when it took a change from here but wouldn't save
   /// it (problem "failed"), and which changes those are, till they're
@@ -371,7 +375,9 @@ final actor CloudSync: CKSyncEngineDelegate {
       return nil
     case "fetch":
       // The engine's first, as when joining, so asking iCloud after finds
-      // what it brought in already here.
+      // what it brought in already here. All of it is there for Dart after,
+      // at once, even if the engine hasn't said it's done.
+      defer { releaseInbox() }
       try await engineOrThrow().fetchChanges(Self.fetchSoon("Fetch"))
       try await askICloud()
       return nil
@@ -396,7 +402,7 @@ final actor CloudSync: CKSyncEngineDelegate {
       await flush()
       return nil
     case "takeInbox":
-      return inbox.map(\.asMap)
+      return holdingInbox ? [] : inbox.map(\.asMap)
     case "ackInbox":
       let seq = arguments as? Int ?? -1
       let applied = inbox.filter { $0.seq <= seq }.count
@@ -759,6 +765,7 @@ final actor CloudSync: CKSyncEngineDelegate {
       }
     case .willFetchChanges, .willSendChanges:
       busy += 1
+      if case .willFetchChanges = event { holdInbox() }
       if case .willSendChanges(let will) = event, let engine {
         let why = will.context.reason == .manual ? "asked" : "on the engine's schedule"
         log("Sending (\(why)); \(waitingSummary(engine))")
@@ -766,6 +773,10 @@ final actor CloudSync: CKSyncEngineDelegate {
       sendStatus()
     case .didFetchChanges, .didSendChanges:
       busy = max(0, busy - 1)
+      if case .didFetchChanges = event {
+        fetching = max(0, fetching - 1)
+        if fetching == 0 { releaseInbox() }
+      }
       if case .didSendChanges = event { log("Sending done; \(outbox.count) not in iCloud yet") }
       UserDefaults.standard.set(
         Date().timeIntervalSince1970 * 1000, forKey: "cloudSync.lastSynced")
@@ -1773,7 +1784,36 @@ final actor CloudSync: CKSyncEngineDelegate {
     }
     UserDefaults.standard.set(seq, forKey: "cloudSync.seq")
     persistInbox()
-    notify("inbox", nil)
+    if !holdingInbox { notify("inbox", nil) }
+  }
+
+  /// What the engine fetches waits in the inbox till it's done, and goes
+  /// to Dart at once: a catch-up comes in batches, and each applied on its
+  /// own changed Continue reading and the Saved tab again and again. Not
+  /// for longer than holdLimit, in case the engine never says it's done.
+  private var holdingInbox: Bool {
+    guard let holdingSince else { return false }
+    return Date().timeIntervalSince(holdingSince) < Self.holdLimit
+  }
+
+  private static let holdLimit: TimeInterval = 30
+
+  private func holdInbox() {
+    fetching += 1
+    guard holdingSince == nil else { return }
+    let since = Date()
+    holdingSince = since
+    Task {
+      try? await Task.sleep(for: .seconds(Self.holdLimit))
+      if holdingSince == since { releaseInbox() }
+    }
+  }
+
+  private func releaseInbox() {
+    fetching = 0
+    guard holdingSince != nil else { return }
+    holdingSince = nil
+    if !inbox.isEmpty { notify("inbox", nil) }
   }
 
   /// A copy of [asset]'s file, which CloudKit may clear out of its cache.
