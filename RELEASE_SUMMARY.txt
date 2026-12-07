@@ -1,1 +1,1 @@
-Search saved pictures and videos from the Saved tab; iCloud sync catches up at once without forgetting threads read on another device and says in Settings whether it's up to date, and pictures saved on another device show a preview while they download.
+Search saved pictures and videos from the Saved tab, and pinch it to show more or fewer at once; iCloud sync catches up at once without forgetting threads read on another device and says in Settings whether it's up to date, and pictures saved on another device show a preview while they download.

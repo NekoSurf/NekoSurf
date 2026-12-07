@@ -16,6 +16,7 @@ import 'package:flutter_chan/ui/dash_header.dart';
 import 'package:flutter_chan/ui/dash_menu.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/haptics.dart';
+import 'package:flutter_chan/ui/pinch_to_resize.dart';
 import 'package:flutter_chan/ui/toast.dart';
 import 'package:provider/provider.dart';
 
@@ -304,17 +305,20 @@ class _SavedTabState extends State<SavedTab> {
         Provider.of<SavedAttachmentsProvider>(context);
     return ListenableBuilder(
       listenable: browsing,
-      builder: (context, _) => DashScaffold(
-        title: !browsing.selecting
-            ? 'Saved'
-            : browsing.selected.isEmpty
-            ? 'Select Items'
-            : '${browsing.selected.length} Selected',
-        actions: browsing.selecting
-            ? _selectingActions(saved)
-            : _browsingActions(saved),
-        reserveTabBarSpace: !widget.asPage,
-        slivers: [SavedGrid(browsing: browsing)],
+      builder: (context, _) => PinchToResize(
+        onPinch: browsing.resize,
+        child: DashScaffold(
+          title: !browsing.selecting
+              ? 'Saved'
+              : browsing.selected.isEmpty
+              ? 'Select Items'
+              : '${browsing.selected.length} Selected',
+          actions: browsing.selecting
+              ? _selectingActions(saved)
+              : _browsingActions(saved),
+          reserveTabBarSpace: !widget.asPage,
+          slivers: [SavedGrid(browsing: browsing)],
+        ),
       ),
     );
   }

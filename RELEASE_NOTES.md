@@ -6,6 +6,9 @@
 ### 🔍 Search your saved files
 - In the Saved tab's viewer, the search button looks for a picture, or the frame a video is showing, on Google Lens, Yandex, SauceNAO, IQDB or trace.moe
 
+### 🤏 Pinch the Saved tab
+- Pinch the Saved tab to show one, two or three files across on iPhone, more on iPad, and it stays that way on that device. Your files are one grid now, without the Today, Yesterday and This week headings
+
 ### 🃏 Tidier cards
 - Cards all over the app have slightly smaller corners, and in the grids of a board, Bookmarks, Search and the Saved tab they sit closer together
 

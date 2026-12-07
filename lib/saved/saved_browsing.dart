@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_lists_model.dart';
@@ -21,6 +24,33 @@ class SavedBrowsing with ChangeNotifier {
   String? list;
 
   bool get newestFirst => _settings.savedNewestFirst.value;
+
+  /// How big the cards are.
+  SavedTileSize get tileSize => _settings.savedTileSize.value;
+
+  /// How many columns of cards fit across [width]: as many as are at least
+  /// so wide, for the size pinched to. On a phone one, two (as on a board's
+  /// grid) or three; more on an iPad.
+  int columnsFor(double width) {
+    final (double narrowest, int fewest) = switch (tileSize) {
+      SavedTileSize.large => (400, 1),
+      SavedTileSize.medium => (230, 2),
+      SavedTileSize.small => (140, 3),
+    };
+    return max(fewest, (width / narrowest).floor());
+  }
+
+  /// Makes the cards a size [bigger], or smaller, as a pinch does; whether
+  /// they changed, not being at that end already.
+  bool resize({required bool bigger}) {
+    final SavedTileSize next = bigger ? tileSize.bigger : tileSize.smaller;
+    if (next == tileSize) {
+      return false;
+    }
+    unawaited(_settings.savedTileSize.set(next));
+    notifyListeners();
+    return true;
+  }
 
   void setFilter(MediaFilter value) {
     filter = value;

@@ -53,7 +53,7 @@
 - Videos (WebM and MP4) start quickly, even on a slow connection, and play as you scroll
 - A fullscreen gallery to swipe through a thread's images and videos, zoom, scrub, change the speed and hold a video to fast-forward
 - A grid of a thread's media that you can narrow to only images or only videos
-- Save to the Saved tab, and sort it into lists like Wallpapers or Cats; or save to Photos, or share, several at once, with a ring showing how far along each is; on Android, into a folder you choose, with a folder per thread
+- Save to the Saved tab, pinch it to see more or fewer at once, and sort it into lists like Wallpapers or Cats; or save to Photos, or share, several at once, with a ring showing how far along each is; on Android, into a folder you choose, with a folder per thread
 - Save a whole thread for offline, with all its images and videos, to read later without a connection or once it's deleted
 - Search for an image or video on Google, Google Lens, Yandex, Bing, SauceNAO, IQDB, TinEye or trace.moe, or find the same file in 4chan's archives; for a video, search the frame it's showing
 - Turn on iCloud sync to keep your saved media, bookmarks, history, favorite boards, filters and settings the same on your iPhone and iPad, and get them back after reinstalling; or back them up to a file

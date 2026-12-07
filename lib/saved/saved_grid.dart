@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -10,13 +9,12 @@ import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_browsing.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
-import 'package:flutter_chan/saved/saved_groups.dart';
 import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/saved/saved_lists_ui.dart';
 import 'package:flutter_chan/saved/saved_media_viewer_page.dart';
+import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/sync/cloud_sync.dart';
 import 'package:flutter_chan/ui/colors.dart';
-import 'package:flutter_chan/ui/dash_widgets.dart';
 import 'package:flutter_chan/ui/empty_state.dart';
 import 'package:flutter_chan/ui/image_frost.dart';
 import 'package:flutter_chan/ui/pills.dart';
@@ -291,10 +289,10 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
       });
     }
 
-    // As many as fit, as on a board's grid: two on a phone, more on an iPad.
-    final int columns = max(
-      2,
-      (MediaQuery.sizeOf(context).width / 230).floor(),
+    // As many as fit of the size pinched to: on a phone, one, two (as on a
+    // board's grid) or three; more on an iPad.
+    final int columns = widget.browsing.columnsFor(
+      MediaQuery.sizeOf(context).width,
     );
 
     final Widget placeholder = SliverPadding(
@@ -363,7 +361,10 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
             : _Coming.goingUpElsewhere,
         thumb: File(_shownThumb(folders, a, here)),
         title: _title(a),
-        details: _details(folders, a),
+        // Too narrow for more than the name at the smallest size.
+        details: browsing.tileSize == SavedTileSize.small
+            ? ''
+            : _details(folders, a),
         isVideo: a.isVideo,
         isGif: key.toLowerCase().endsWith('.gif'),
         selecting: browsing.selecting,
@@ -449,38 +450,28 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
             ),
           )
         else
-          for (final SavedGroup group in groupByDay(visible, DateTime.now()))
-            SliverMainAxisGroup(
-              slivers: [
-                SliverToBoxAdapter(
-                  child: DashSectionHeader(
-                    title: group.title,
-                    top: 20,
-                    trailing: DashSectionCount(
-                      '${group.items.length} '
-                      '${group.items.length == 1 ? 'file' : 'files'}',
-                    ),
-                  ),
-                ),
-                SliverPadding(
-                  // In line with the other tabs.
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  sliver: SavedColumns(
-                    columns: intoColumns(
-                      group.items,
-                      columns,
-                      (a) => _ratioOf(folders, a),
-                    ),
-                    gap: _gap,
-                    tile: (a) => AspectRatio(
-                      key: ValueKey(a.fileName),
-                      aspectRatio: _ratioOf(folders, a),
-                      child: tile(a),
-                    ),
-                  ),
-                ),
-              ],
+          SliverPadding(
+            // In line with the other tabs.
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            sliver: SliverMasonryGrid.count(
+              // A new grid for each number of columns: changing a grid's
+              // count can leave its cards drawn where the old columns were,
+              // off the edge and with gaps between, after a pinch.
+              key: ValueKey<int>(columns),
+              crossAxisCount: columns,
+              mainAxisSpacing: _gap,
+              crossAxisSpacing: _gap,
+              childCount: visible.length,
+              itemBuilder: (context, i) {
+                final SavedAttachment a = visible[i];
+                return AspectRatio(
+                  key: ValueKey(a.fileName),
+                  aspectRatio: _ratioOf(folders, a),
+                  child: tile(a),
+                );
+              },
             ),
+          ),
       ],
     );
   }

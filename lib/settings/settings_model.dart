@@ -68,6 +68,18 @@ enum PostMediaSize {
   final String title;
 }
 
+/// How big the Saved tab's cards are, pinched bigger or smaller as in
+/// Photos; how many fit is the Saved tab's to say.
+enum SavedTileSize {
+  large,
+  medium,
+  small;
+
+  /// The next size up, or down; itself at either end.
+  SavedTileSize get bigger => values[(index - 1).clamp(0, values.length - 1)];
+  SavedTileSize get smaller => values[(index + 1).clamp(0, values.length - 1)];
+}
+
 class Setting<T> {
   Setting._(
     this._key,
@@ -328,6 +340,14 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
 
   /// The Saved tab shows the latest saves first.
   late final Setting<bool> savedNewestFirst = _bool('savedNewestFirst', true);
+
+  /// How big the Saved tab's tiles are. This device's own, as how many fit
+  /// depends on its screen: not synced.
+  late final Setting<SavedTileSize> savedTileSize = _enum(
+    'savedTileSize',
+    SavedTileSize.values,
+    SavedTileSize.medium,
+  );
 
   /// Fullscreen videos move on to the next item when they end, instead of
   /// looping.
