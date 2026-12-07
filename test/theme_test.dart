@@ -1,7 +1,10 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_chan/main.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/colors.dart';
+import 'package:flutter_chan/ui/dash_header.dart';
+import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/holiday_fall.dart';
 import 'package:flutter_chan/ui/holidays.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,8 +99,8 @@ void main() {
       final Set<Color> accents = <Color>{};
       for (final ThemeColor theme in ThemeColor.values) {
         expect(theme.accent2, isNot(theme.accent), reason: theme.name);
-        // OLED is Cyan's colors on black.
-        if (theme != ThemeColor.oled) {
+        // OLED is Cyan's colors on black, and NekoSurf's are Cyan's too.
+        if (theme != ThemeColor.oled && theme != ThemeColor.nekosurf) {
           expect(accents.add(theme.accent), isTrue, reason: theme.name);
         }
       }
@@ -114,8 +117,51 @@ void main() {
         for (final ThemeColor theme in ThemeColor.values)
           if (theme.isAlwaysDark) theme,
       ],
-      [ThemeColor.oled],
+      [ThemeColor.nekosurf, ThemeColor.oled],
     );
+  });
+
+  test("NekoSurf is its website's colors, dark either way", () {
+    expect(ThemeColor.nekosurf.accent, const Color(0xFF6DD4EC));
+    expect(ThemeColor.nekosurf.accent2, const Color(0xFFA78BFA));
+    for (final Brightness brightness in Brightness.values) {
+      final DashPalette palette = ThemeColor.nekosurf.palette(brightness);
+      expect(palette.page, const Color(0xFF08090D));
+      expect(palette.text, const Color(0xFFE8EAF0));
+      expect(palette.muted, const Color(0xFF8A8FA8));
+    }
+    expect(
+      [
+        for (final ThemeColor theme in ThemeColor.values)
+          if (theme.isNekoSurf) theme,
+      ],
+      [ThemeColor.nekosurf],
+    );
+  });
+
+  testWidgets("a page in NekoSurf's colors has its grid and glow and a "
+      'gradient title', (tester) async {
+    Future<void> pumpPage(ThemeColor theme) => tester.pumpWidget(
+      DashTheme(
+        color: theme,
+        child: const MaterialApp(
+          home: DashScaffold(title: 'Boards', slivers: []),
+        ),
+      ),
+    );
+    Finder titleGradient() => find.descendant(
+      of: find.byType(DashHeader),
+      matching: find.byType(ShaderMask),
+    );
+
+    await pumpPage(ThemeColor.nekosurf);
+    expect(find.byType(GridGlow), findsOneWidget);
+    expect(titleGradient(), findsOneWidget);
+    expect(find.text('Boards'), findsOneWidget);
+
+    await pumpPage(ThemeColor.cyan);
+    expect(find.byType(GridGlow), findsNothing);
+    expect(titleGradient(), findsNothing);
   });
 
   test('Cyan keeps the colors from before there were themes', () {
@@ -161,6 +207,13 @@ void main() {
         child: const AppWithTheme(home: _Probe()),
       ),
     );
+    // NekoSurf's own to begin with, dark on a light phone.
+    expect(settings.themeColor.value, ThemeColor.nekosurf);
+    expect(_Probe.isDark, isTrue);
+    expect(_Probe.page, const Color(0xFF08090D));
+
+    await settings.themeColor.set(ThemeColor.cyan);
+    await tester.pump();
     expect(_Probe.isDark, isFalse);
     expect(_Probe.accent, ThemeColor.cyan.accent);
     // Light, buttons and text cursors take the darker shade.
@@ -188,6 +241,12 @@ void main() {
     await settings.appearance.set(Appearance.light);
     await tester.pump();
     expect(_Probe.isDark, isTrue);
+
+    // So does NekoSurf.
+    await settings.themeColor.set(ThemeColor.nekosurf);
+    await tester.pump();
+    expect(_Probe.isDark, isTrue);
+    expect(_Probe.page, const Color(0xFF08090D));
   });
 
   testWidgets('on a holiday the app wears its colors, unless turned off', (
@@ -213,8 +272,13 @@ void main() {
     await tester.pump();
     expect(_Probe.accent, ThemeColor.blue.accent);
 
-    // OLED keeps its black.
+    // NekoSurf, the first, wears them too.
     await settings.holidayColors.set(true);
+    await settings.themeColor.set(ThemeColor.nekosurf);
+    await tester.pump();
+    expect(_Probe.accent, ThemeColor.christmas.accent);
+
+    // OLED keeps its black.
     await settings.themeColor.set(ThemeColor.oled);
     await tester.pump();
     expect(_Probe.page, const Color(0xFF000000));

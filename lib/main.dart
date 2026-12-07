@@ -366,11 +366,11 @@ class _AppWithThemeState extends State<AppWithTheme>
     final bool holidayColors = context.select<SettingsProvider, bool>(
       (s) => s.holidayColors.value,
     );
-    // OLED's black stays: it's chosen for the screen, not the look.
-    final ThemeColor themeColor =
-        holiday != null && holidayColors && !chosen.isAlwaysDark
-        ? holiday.theme
-        : chosen;
+    final ThemeColor themeColor = wornTheme(
+      chosen,
+      holiday,
+      holidayColors: holidayColors,
+    );
     final Holiday? falling =
         context.select<SettingsProvider, bool>((s) => s.holidayFall.value)
         ? holiday

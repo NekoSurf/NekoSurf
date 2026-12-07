@@ -98,12 +98,16 @@ class _DashScaffoldState extends State<DashScaffold> {
           clipBehavior: Clip.none,
           children: [
             // The top of the page, tinted with the theme's colours and fading
-            // into it, scrolling away with the list.
+            // into it, scrolling away with the list. NekoSurf's is its
+            // website's grid and glow, which reach a little further down.
             Positioned(
               top: 0,
               left: -bleed.left,
               right: -bleed.right,
-              height: top + kDashHeaderHeight + 320,
+              height:
+                  top +
+                  kDashHeaderHeight +
+                  (context.themeColor.isNekoSurf ? GridGlow.height : 320),
               child: IgnorePointer(
                 child: ValueListenableBuilder<double>(
                   valueListenable: _scrolled,
@@ -112,7 +116,9 @@ class _DashScaffoldState extends State<DashScaffold> {
                     offset: Offset(0, scrolled > 0 ? -scrolled : 0),
                     child: child,
                   ),
-                  child: _Wash(isDark: context.isDark),
+                  child: context.themeColor.isNekoSurf
+                      ? const GridGlow()
+                      : _Wash(isDark: context.isDark),
                 ),
               ),
             ),
@@ -204,6 +210,88 @@ class _Wash extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The top of NekoSurf's website, at the top of a page in its theme: a glow of
+/// each of the theme's colors, one at the top left and one lower down on the
+/// right, under a faint grid of [ThemeColors.accent]'s lines, clearest in
+/// the middle and fading out towards the edges.
+class GridGlow extends StatelessWidget {
+  const GridGlow({super.key});
+
+  /// How far below the header it reaches.
+  static const double height = 440;
+
+  @override
+  Widget build(BuildContext context) {
+    // Drawn once, and moved as it is when the list scrolls.
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _GridGlowPainter(
+          accent: context.accent,
+          accent2: context.accent2,
+        ),
+        child: const SizedBox.expand(),
+      ),
+    );
+  }
+}
+
+class _GridGlowPainter extends CustomPainter {
+  const _GridGlowPainter({required this.accent, required this.accent2});
+
+  final Color accent;
+  final Color accent2;
+
+  /// The side of a square of the grid.
+  static const double _cell = 44;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double width = size.width;
+    final double height = size.height;
+
+    // As soft as the website's blurred ones: from the color in the middle to
+    // nothing at the edge.
+    void glow(Offset center, double radius, Color color, double alpha) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              color.withValues(alpha: alpha),
+              color.withValues(alpha: alpha * 0.45),
+              color.withValues(alpha: 0),
+            ],
+            stops: const [0, 0.4, 1],
+          ).createShader(Rect.fromCircle(center: center, radius: radius)),
+      );
+    }
+
+    glow(Offset(width * 0.18, height * 0.08), width * 0.95, accent, 0.26);
+    glow(Offset(width * 0.98, height * 0.5), width * 0.75, accent2, 0.2);
+
+    // Lines a pixel wide, lined up on the middle so the grid's even on both
+    // sides, and fading out with the same gradient wherever they are.
+    final Paint line = Paint()
+      ..strokeWidth = 1
+      ..shader = RadialGradient(
+        center: const Alignment(0, -0.25),
+        radius: 0.75,
+        colors: [accent.withValues(alpha: 0.1), accent.withValues(alpha: 0)],
+      ).createShader(Offset.zero & size);
+    for (double x = (width / 2) % _cell - _cell / 2; x < width; x += _cell) {
+      canvas.drawLine(Offset(x, 0), Offset(x, height), line);
+    }
+    for (double y = 0; y < height; y += _cell) {
+      canvas.drawLine(Offset(0, y), Offset(width, y), line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridGlowPainter oldDelegate) =>
+      accent != oldDelegate.accent || accent2 != oldDelegate.accent2;
 }
 
 /// Custom header around a non-sliver body (e.g. the thread list).

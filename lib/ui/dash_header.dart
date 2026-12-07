@@ -169,16 +169,19 @@ class DashHeader extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 21,
-                        height: 1.1,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
-                        color: DashColors.text(context),
+                    _DashTitle(
+                      gradient: context.themeColor.isNekoSurf,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 21,
+                          height: 1.1,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                          color: DashColors.text(context),
+                        ),
                       ),
                     ),
                     if (subtitle != null)
@@ -199,6 +202,34 @@ class DashHeader extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A page's title, in NekoSurf's theme fading from its one color into the
+/// other, as the headings of its website do.
+class _DashTitle extends StatelessWidget {
+  const _DashTitle({required this.gradient, required this.child});
+
+  final bool gradient;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!gradient) {
+      return child;
+    }
+    final Color accent = context.accent;
+    final Color accent2 = context.accent2;
+    // Across the title, however long it is.
+    return ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [accent, accent2],
+      ).createShader(bounds),
+      child: child,
     );
   }
 }

@@ -32,7 +32,7 @@ class AppearanceSettings extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = Provider.of<SettingsProvider>(context);
 
-    final bool isAlwaysDark = settings.themeColor.value.isAlwaysDark;
+    final ThemeColor chosen = settings.themeColor.value;
 
     final HolidayChoice choice = settings.holiday.value;
     final Holiday? today = choice.on(Holiday.clock());
@@ -48,12 +48,18 @@ class AppearanceSettings extends StatelessWidget {
           "wears the holiday's colors (OLED stays black), and your color comes "
           'back after. Choose a holiday to keep it all year.',
       children: [
-        if (isAlwaysDark)
-          const SettingsRow(
+        // On a holiday in its colors, the appearance applies even to a theme
+        // that's otherwise always dark.
+        if (wornTheme(
+          chosen,
+          today,
+          holidayColors: settings.holidayColors.value,
+        ).isAlwaysDark)
+          SettingsRow(
             icon: CupertinoIcons.circle_lefthalf_fill,
-            color: Color(0xFF60A5FA),
+            color: const Color(0xFF60A5FA),
             title: 'Appearance',
-            subtitle: 'OLED is always dark',
+            subtitle: '${chosen.title} is always dark',
             value: 'Dark',
           )
         else
@@ -82,7 +88,7 @@ class AppearanceSettings extends StatelessWidget {
               icon: CupertinoIcons.paintbrush_fill,
               color: context.accent,
               title: 'Color',
-              value: settings.themeColor.value.title,
+              value: chosen.title,
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
@@ -104,7 +110,7 @@ class AppearanceSettings extends StatelessWidget {
                         if (!theme.isHoliday)
                           ThemeSwatch(
                             theme: theme,
-                            selected: theme == settings.themeColor.value,
+                            selected: theme == chosen,
                             onTap: () => settings.themeColor.set(theme),
                           ),
                     ],
@@ -211,8 +217,9 @@ class ThemeSwatch extends StatelessWidget {
               width: 2,
             ),
           ),
-          // OLED's is its black, with a gleam of its accent and an edge to see
-          // it by on a dark card.
+          // OLED's is its black, with a gleam of its accent, and NekoSurf's
+          // its page, with a glow of each color; both with an edge to see them
+          // by on a dark card.
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
@@ -222,16 +229,24 @@ class ThemeSwatch extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: theme.isAlwaysDark
-                    ? [
-                        CupertinoColors.black,
-                        CupertinoColors.black,
-                        theme.accent,
-                      ]
-                    : [theme.accent, theme.accent, theme.accent2],
-                stops: theme.isAlwaysDark
-                    ? const [0, 0.6, 1.4]
-                    : const [0, 0.45, 1],
+                colors: switch (theme) {
+                  ThemeColor.oled => [
+                    CupertinoColors.black,
+                    CupertinoColors.black,
+                    theme.accent,
+                  ],
+                  ThemeColor.nekosurf => [
+                    theme.accent,
+                    theme.palette(Brightness.dark).page,
+                    theme.accent2,
+                  ],
+                  _ => [theme.accent, theme.accent, theme.accent2],
+                },
+                stops: switch (theme) {
+                  ThemeColor.oled => const [0, 0.6, 1.4],
+                  ThemeColor.nekosurf => const [0.1, 0.5, 0.9],
+                  _ => const [0, 0.45, 1],
+                },
               ),
             ),
             child: selected

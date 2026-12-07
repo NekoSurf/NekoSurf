@@ -136,3 +136,14 @@ enum HolidayChoice {
 
   String get title => fixed?.title ?? 'By date';
 }
+
+/// The theme the app wears when [chosen] is chosen: on [holiday], with its
+/// colors on, the holiday's, and [chosen] again after. OLED's black stays:
+/// it's chosen for the screen, not the look.
+ThemeColor wornTheme(
+  ThemeColor chosen,
+  Holiday? holiday, {
+  required bool holidayColors,
+}) => holiday != null && holidayColors && chosen != ThemeColor.oled
+    ? holiday.theme
+    : chosen;

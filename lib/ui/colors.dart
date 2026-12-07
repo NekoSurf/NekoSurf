@@ -22,6 +22,11 @@ extension ThemeColors on BuildContext {
 /// Every [accent] is light enough for black text on it, like the selected
 /// segment of a choice.
 enum ThemeColor {
+  /// The app's own, and the first: the look of NekoSurf's website, always
+  /// dark, its near-black with Cyan's colors, a faint grid glowing at the top
+  /// of a page (see GridGlow) and page titles fading from one color into the
+  /// other.
+  nekosurf('NekoSurf', Color(0xFF6DD4EC), Color(0xFFA78BFA), Color(0xFF0E7C9B)),
   cyan('Cyan', Color(0xFF6DD4EC), Color(0xFFA78BFA), Color(0xFF0E7C9B)),
   blue('Blue', Color(0xFF60A5FA), Color(0xFFC084FC), Color(0xFF1D4ED8)),
   indigo('Indigo', Color(0xFF818CF8), Color(0xFFE879F9), Color(0xFF4338CA)),
@@ -122,16 +127,21 @@ enum ThemeColor {
   final bool isHoliday;
 
   /// Whether the app is dark in this theme, whatever the appearance is.
-  bool get isAlwaysDark => this == ThemeColor.oled;
+  bool get isAlwaysDark => this == ThemeColor.oled || isNekoSurf;
+
+  /// Whether pages look like NekoSurf's website: a grid glowing at their top,
+  /// and titles fading from [accent] into [accent2].
+  bool get isNekoSurf => this == ThemeColor.nekosurf;
 
   /// The pages, cards and text, light or dark: tinted with [accent]'s hue,
   /// except Cyan's, which are the app's colors from before there were themes,
-  /// and OLED's, which are black either way.
+  /// and OLED's and NekoSurf's, which are dark either way.
   DashPalette palette(Brightness brightness) => _palettes.putIfAbsent(
     (this, brightness),
     () => switch (this) {
       ThemeColor.cyan => DashPalette.classic(brightness),
       ThemeColor.oled => DashPalette.black(),
+      ThemeColor.nekosurf => DashPalette.nekosurf(),
       _ => DashPalette.tinted(
         paletteHue ?? HSLColor.fromColor(accent).hue,
         brightness,
@@ -182,6 +192,16 @@ class DashPalette {
     text: const Color(0xFFECECEF),
   );
 
+  /// NekoSurf's website's: its page, cards like its frosted ones lying on
+  /// it, with edges catching the accent, and its text.
+  factory DashPalette.nekosurf() => DashPalette(
+    page: const Color(0xFF08090D),
+    card: const Color(0xFF10111A),
+    border: const Color(0xFF6DD4EC).withValues(alpha: 0.16),
+    muted: const Color(0xFF8A8FA8),
+    text: const Color(0xFFE8EAF0),
+  );
+
   /// Colors of [hue]: dark ones deep and tinted, light ones pale. Text is
   /// near black or white, and [muted] still reads on the page and cards.
   factory DashPalette.tinted(double hue, Brightness brightness) {
@@ -219,7 +239,8 @@ class DashTheme extends InheritedWidget {
 
   final ThemeColor color;
 
-  /// The first theme, for what's built without one, like in tests.
+  /// Cyan, which goes by the brightness, for what's built without one, like
+  /// in tests; the app's own is NekoSurf, which is dark either way.
   static ThemeColor of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DashTheme>()?.color ??
       ThemeColor.cyan;

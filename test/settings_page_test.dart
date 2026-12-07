@@ -11,6 +11,7 @@ import 'package:flutter_chan/settings/settings_widgets.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
+import 'package:flutter_chan/ui/holidays.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +20,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   late SettingsProvider settings;
   late WatchedPostsProvider watched;
+
+  // A day that's no holiday, whose colors would change what Theme offers.
+  setUp(() => Holiday.clock = () => DateTime(2026, 11, 20));
+  tearDown(() => Holiday.clock = DateTime.now);
 
   Future<void> pumpSettings(WidgetTester tester) async {
     PackageInfo.setMockInitialValues(
@@ -34,7 +39,8 @@ void main() {
     watched = WatchedPostsProvider(prefs);
     addTearDown(watched.dispose);
 
-    await tester.binding.setSurfaceSize(const Size(400, 4400));
+    // Tall enough for the whole page, so every row can be tapped.
+    await tester.binding.setSurfaceSize(const Size(400, 6800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MultiProvider(
@@ -97,7 +103,8 @@ void main() {
     ]) {
       expect(find.text(title), findsOneWidget, reason: title);
     }
-    expect(find.text('NekoSurf'), findsOneWidget);
+    // The app's, and the theme's.
+    expect(find.text('NekoSurf'), findsNWidgets(2));
     expect(find.text('View on GitHub'), findsOneWidget);
     expect(find.text('Sponsor'), findsOneWidget);
     // One for threads, one for posts.
@@ -241,12 +248,25 @@ void main() {
 
   testWidgets('the theme is chosen right there', (tester) async {
     await pumpSettings(tester);
-    expect(find.text('Cyan'), findsOneWidget);
+    // NekoSurf's own, first among them.
+    expect(settings.themeColor.value, ThemeColor.nekosurf);
+    expect(
+      tester.widget<ThemeSwatch>(find.byType(ThemeSwatch).first).theme,
+      ThemeColor.nekosurf,
+    );
     // Holidays' colors aren't to choose: the app wears them by itself.
     expect(
       find.byType(ThemeSwatch),
       findsNWidgets(ThemeColor.values.where((t) => !t.isHoliday).length),
     );
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is ThemeSwatch && widget.theme == ThemeColor.cyan,
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Cyan'), findsOneWidget);
 
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
@@ -283,6 +303,49 @@ void main() {
     await tester.tap(find.text('Appearance'));
     await tester.pumpAndSettle();
     expect(find.text('Light'), findsNothing);
+  });
+
+  testWidgets('NekoSurf says it is always dark too', (tester) async {
+    await pumpSettings(tester);
+    await settings.themeColor.set(ThemeColor.red);
+    await tester.pump();
+
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is ThemeSwatch && widget.theme == ThemeColor.nekosurf,
+      ),
+    );
+    await tester.pump();
+    expect(settings.themeColor.value, ThemeColor.nekosurf);
+    // The app's name is in Settings too: this is the Color row's.
+    expect(
+      find.descendant(
+        of: find.widgetWithText(SettingsRow, 'Color'),
+        matching: find.text('NekoSurf'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('NekoSurf is always dark'), findsOneWidget);
+  });
+
+  testWidgets('on a holiday in its colors, NekoSurf goes by the appearance', (
+    tester,
+  ) async {
+    Holiday.clock = () => DateTime(2026, 12, 24);
+    await pumpSettings(tester);
+    expect(find.text('NekoSurf is always dark'), findsNothing);
+
+    await tester.tap(find.text('Appearance'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Light'));
+    await tester.pumpAndSettle();
+    expect(settings.appearance.value, Appearance.light);
+
+    // Without them, it's dark again.
+    await settings.holidayColors.set(false);
+    await tester.pump();
+    expect(find.text('NekoSurf is always dark'), findsOneWidget);
   });
 
   testWidgets('the NSFW choices can be changed once NSFW boards are allowed', (

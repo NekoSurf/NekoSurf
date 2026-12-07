@@ -251,10 +251,12 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     Appearance.values,
     Appearance.system,
   );
+
+  /// NekoSurf's own look, unless another is chosen.
   late final Setting<ThemeColor> themeColor = _enum(
     'themeColor',
     ThemeColor.values,
-    ThemeColor.cyan,
+    ThemeColor.nekosurf,
   );
 
   /// The holiday the app dresses up for: by the date, or one all year.
