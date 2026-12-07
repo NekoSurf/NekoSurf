@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B336/Runner.ipa",
+          "size": 32668590,
+          "version": "0.13.1",
+          "buildVersion": "336",
+          "date": "2026-12-07T18:55:17+00:00",
+          "localizedDescription": "The app now starts out in NekoSurf's own look, dark like its website with its grid and glow, and can look like 4chan in any of its six styles, from Yotsuba to Tomorrow.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B334/Runner.ipa",
           "size": 32663163,
           "version": "0.13.1",
