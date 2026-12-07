@@ -1,6 +1,8 @@
 import CloudKit
 import Flutter
+import ImageIO
 import UIKit
+import UniformTypeIdentifiers
 
 /// iCloud sync (lib/sync/cloud_sync.dart): what's kept the same on every
 /// device with it on, as one CloudKit record per item, in a zone of the
@@ -851,7 +853,12 @@ final actor CloudSync: CKSyncEngineDelegate {
     // saved.
     let thumbnailThere = known != nil && item.sentVersion != nil
     if !thumbnailThere {
-      record["thumbnail"] = item.thumbnail.flatMap {
+      // A picture has none of its own: a small copy goes, so it shows on
+      // other devices, at its shape, till it's come down.
+      let thumbnail =
+        item.thumbnail
+        ?? (item.kind == "saved" ? item.media.flatMap { Self.preview(of: $0, for: id) } : nil)
+      record["thumbnail"] = thumbnail.flatMap {
         fileManager.fileExists(atPath: $0) ? CKAsset(fileURL: URL(fileURLWithPath: $0)) : nil
       }
     }
@@ -1175,6 +1182,7 @@ final actor CloudSync: CKSyncEngineDelegate {
     for record in event.savedRecords {
       let id = record.recordID.recordName
       serverRecords[id] = Self.encodeSystemFields(record)
+      try? FileManager.default.removeItem(at: Self.previewFile(for: id))
       // Changed again while it was on its way: that goes too.
       if let sentVersion = inFlight.removeValue(forKey: id), outbox[id]?.version == sentVersion {
         if needsUpload(id) {
@@ -1814,6 +1822,37 @@ final actor CloudSync: CKSyncEngineDelegate {
     guard holdingSince != nil else { return }
     holdingSince = nil
     if !inbox.isEmpty { notify("inbox", nil) }
+  }
+
+  /// A small JPEG of the saved picture [media], for the record [id] (see
+  /// record(for:)); nil if it isn't a picture ImageIO can read, as a video.
+  private static func preview(of media: String, for id: String) -> String? {
+    let url = previewFile(for: id)
+    if FileManager.default.fileExists(atPath: url.path) { return url.path }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: 480,
+    ]
+    guard
+      let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: media) as CFURL, nil),
+      let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    else { return nil }
+    try? FileManager.default.createDirectory(
+      at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+    guard
+      let destination = CGImageDestinationCreateWithURL(
+        url as CFURL, UTType.jpeg.identifier as CFString, 1, nil)
+    else { return nil }
+    CGImageDestinationAddImage(
+      destination, image, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary)
+    return CGImageDestinationFinalize(destination) ? url.path : nil
+  }
+
+  /// Where the record [id]'s preview is kept till it's in iCloud.
+  private static func previewFile(for id: String) -> URL {
+    file("previews").appendingPathComponent(
+      (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? tag(id)) + ".jpg")
   }
 
   /// A copy of [asset]'s file, which CloudKit may clear out of its cache.

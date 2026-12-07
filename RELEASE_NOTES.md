@@ -2,3 +2,4 @@
 
 - With iCloud sync, a phone opened after a week or more no longer forgets your place, unread replies and hidden posts in threads you read on another device meanwhile
 - With iCloud sync, what changed on your other devices shows up at once when you open the app, rather than Continue reading and the Saved tab changing again and again while it comes in
+- In the Saved tab, a picture saved on another device shows a small preview in its own shape while it downloads, instead of a grey square, and the newest come down first (for pictures saved from this version on)

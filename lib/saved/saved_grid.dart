@@ -104,6 +104,26 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
     return size == null ? 1 : (size.$1 / size.$2).clamp(_tallest, _widest);
   }
 
+  /// What [a]'s tile shows: its thumbnail, or till a picture from another
+  /// device comes down, the small copy that came with its record.
+  static String _shownThumb(
+    SavedFolders folders,
+    SavedAttachment a,
+    bool here,
+  ) => here || a.hasOwnThumbnail
+      ? folders.thumbnailPath(a)
+      : folders.previewPath(a);
+
+  /// [a]'s tile's shape: its picture's, or its preview's till that's
+  /// measured, so it keeps its shape as its file comes down.
+  double _ratioOf(SavedFolders folders, SavedAttachment a) {
+    final String path = folders.thumbnailPath(a);
+    final String preview = folders.previewPath(a);
+    return _ratio(
+      !_sizes.containsKey(path) && _sizes.containsKey(preview) ? preview : path,
+    );
+  }
+
   /// What the line under a file's name says: its extension, its width and
   /// height, and how big it is, as far as they're known.
   String _details(SavedFolders folders, SavedAttachment a) {
@@ -316,7 +336,9 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
     if (_sizeKey != sizeKey) {
       _sizeKey = sizeKey;
       _sizeFuture = _totalSize(folders, all);
-      _measure([for (final a in all) folders.thumbnailPath(a)]);
+      _measure([
+        for (final a in all) _shownThumb(folders, a, provider.hasFile(a)),
+      ]);
     }
     if (!_measured) {
       return placeholder;
@@ -339,7 +361,7 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
             : provider.isInICloud(a)
             ? _Coming.inICloud
             : _Coming.goingUpElsewhere,
-        thumb: File(folders.thumbnailPath(a)),
+        thumb: File(_shownThumb(folders, a, here)),
         title: _title(a),
         details: _details(folders, a),
         isVideo: a.isVideo,
@@ -447,12 +469,12 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
                     columns: intoColumns(
                       group.items,
                       columns,
-                      (a) => _ratio(folders.thumbnailPath(a)),
+                      (a) => _ratioOf(folders, a),
                     ),
                     gap: _gap,
                     tile: (a) => AspectRatio(
                       key: ValueKey(a.fileName),
-                      aspectRatio: _ratio(folders.thumbnailPath(a)),
+                      aspectRatio: _ratioOf(folders, a),
                       child: tile(a),
                     ),
                   ),
@@ -548,6 +570,9 @@ class _Tile extends StatelessWidget {
                     thumb,
                     fit: BoxFit.cover,
                     cacheWidth: 500,
+                    // The preview stays till the picture, come down, is
+                    // ready to show.
+                    gaplessPlayback: true,
                     errorBuilder: (_, _, _) => ColoredBox(
                       color: DashColors.muted(context).withValues(alpha: 0.12),
                       child: Icon(

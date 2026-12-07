@@ -40,6 +40,12 @@ class SavedFolders {
   String thumbnailPath(SavedAttachment attachment) => attachment.hasOwnThumbnail
       ? '$thumbnails/${attachment.thumbnail}'
       : mediaPath(attachment);
+
+  /// What a picture saved on another device shows till its file comes down
+  /// from iCloud, as a video shows its thumbnail: a small copy from its
+  /// record, if it came with one.
+  String previewPath(SavedAttachment attachment) =>
+      '$thumbnails/${attachment.id}.preview.jpg';
 }
 
 /// The folders for saved files, there when this returns.

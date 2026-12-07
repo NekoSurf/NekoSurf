@@ -1075,6 +1075,46 @@ void main() {
     a.watched.dispose();
   });
 
+  test('a picture from another device shows the small copy that came with '
+      'its record till it comes down', () async {
+    final a = await app(await prefsWith({}));
+    await a.sync.turnOn();
+    final File preview = File('${dir.path}/incoming-preview')
+      ..writeAsStringSync('small cat');
+    inbox.add({
+      ...change(SyncKind.saved, '444', {
+        'savedAttachmentType': 'image',
+        'fileName': 'cat.jpg',
+        'thumbnail': 'cat.jpg',
+        'id': '444',
+      }),
+      'thumbnail': preview.path,
+      'fileBytes': 9,
+      'seq': ++seq,
+    });
+    await a.sync.processInbox();
+    final SavedAttachment cat = a.saved.attachments.single;
+    expect(a.saved.hasFile(cat), isFalse);
+    expect(File(folders.previewPath(cat)).readAsStringSync(), 'small cat');
+    // Not as its file.
+    expect(File(folders.mediaPath(cat)).existsSync(), isFalse);
+
+    final File media = File('${dir.path}/incoming-cat')
+      ..writeAsStringSync('meow');
+    inbox.add({
+      'id': syncId(SyncKind.saved, '444'),
+      'kind': 'saved',
+      'media': media.path,
+      'fileOnly': true,
+      'deleted': false,
+      'seq': ++seq,
+    });
+    await a.sync.processInbox();
+    expect(a.saved.hasFile(a.saved.attachments.single), isTrue);
+    expect(File(folders.mediaPath(cat)).readAsStringSync(), 'meow');
+    expect(File(folders.previewPath(cat)).existsSync(), isFalse);
+  });
+
   test('an older record from another device brings nothing read back, and '
       'what it lacked goes back to it', () async {
     final SharedPreferences prefs = await prefsWith({});

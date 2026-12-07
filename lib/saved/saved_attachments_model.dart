@@ -239,6 +239,7 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
     for (final String path in <String>{
       folders.mediaPath(attachment),
       folders.thumbnailPath(attachment),
+      folders.previewPath(attachment),
     }) {
       final File file = File(path);
       if (await file.exists()) {
@@ -356,7 +357,10 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
         if (change.media != null) {
           // Saved by an older NekoSurf, with its file in the record.
           changed |= await _fileCame(folders, current, change.media);
-        } else if (_placeholders[current.id] != change.fileBytes) {
+          continue;
+        }
+        changed |= await _keepPreview(folders, current, change.thumbnail);
+        if (_placeholders[current.id] != change.fileBytes) {
           _placeholders[current.id] = change.fileBytes;
           changed = true;
           toDownload.add(current.id);
@@ -381,6 +385,7 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
       if (media != null) {
         await _moveFile(media, folders.mediaPath(added));
       } else {
+        await _keepPreview(folders, added, thumbnail);
         _placeholders[added.id] = change.fileBytes;
         toDownload.add(added.id);
       }
@@ -392,7 +397,31 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
       await _store();
       await _storePlaceholders();
     }
-    unawaited(_sync.downloadFiles(toDownload));
+    // Newest first, as the Saved tab lists them first.
+    unawaited(
+      _sync.downloadFiles(<String>[
+        for (final SavedAttachment a in _attachments.reversed)
+          if (toDownload.contains(a.id)) a.id,
+      ]),
+    );
+  }
+
+  /// Keeps [thumbnail], from the record of the placeholder [attachment] of a
+  /// picture, to show till its file is here ([SavedFolders.previewPath]);
+  /// whether it did. A video has a thumbnail of its own.
+  Future<bool> _keepPreview(
+    SavedFolders folders,
+    SavedAttachment attachment,
+    String? thumbnail,
+  ) async {
+    if (attachment.hasOwnThumbnail ||
+        thumbnail == null ||
+        !await File(thumbnail).exists() ||
+        await File(folders.previewPath(attachment)).exists()) {
+      return false;
+    }
+    await _moveFile(thumbnail, folders.previewPath(attachment));
+    return true;
   }
 
   /// [existing], with when [remote] says it was saved, moved to where that
@@ -472,6 +501,10 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
     }
     await _moveFile(media, folders.mediaPath(done));
     _placeholders.remove(attachment.id);
+    final File preview = File(folders.previewPath(attachment));
+    if (await preview.exists()) {
+      await preview.delete();
+    }
     return true;
   }
 
