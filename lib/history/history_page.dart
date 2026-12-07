@@ -227,7 +227,6 @@ class _HistoryRow extends StatelessWidget {
             // A right click, with a trackpad or mouse, does what holding does.
             onSecondaryTap: () => _showMenu(context, headline),
             child: DashCard(
-              radius: 18,
               onTap: onTap,
               padding: const EdgeInsets.all(10),
               child: Row(

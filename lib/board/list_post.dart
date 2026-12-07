@@ -79,7 +79,7 @@ class ListPost extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             decoration: BoxDecoration(
               color: cardColor,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(DashColors.cardRadius),
               border: Border.all(color: DashColors.border(context)),
               boxShadow: DashColors.cardShadow(isDark),
             ),

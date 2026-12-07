@@ -247,6 +247,14 @@ mixin DashColors {
 
   static Color text(BuildContext context) => palette(context).text;
 
+  /// How round the corners of a card are, in a grid or a list: a board's
+  /// threads, the Saved tab's files, Settings' groups. Menus and sheets,
+  /// floating above, are rounder; chips and buttons on a card, less.
+  static const double cardRadius = 16;
+
+  /// The space between a grid's cards.
+  static const double cardGap = 6;
+
   /// What lifts a card off a light page.
   static List<BoxShadow> cardShadow(bool isDark) => isDark
       ? const <BoxShadow>[]

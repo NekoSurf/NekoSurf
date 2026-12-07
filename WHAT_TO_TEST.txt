@@ -6,6 +6,9 @@ Clearer iCloud sync status
 Search your saved files
 • In the Saved tab's viewer, the search button looks for a picture, or the frame a video is showing, on Google Lens, Yandex, SauceNAO, IQDB or trace.moe
 
+Tidier cards
+• Cards all over the app have slightly smaller corners, and in the grids of a board, Bookmarks, Search and the Saved tab they sit closer together
+
 WHAT'S FIXED
 
 • Searching a video's frame has back, forward, share and open-in-browser buttons, and a result you tap opens in your browser, so the results are still there when you come back

@@ -119,7 +119,7 @@ class _Card extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               ClipRRect(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(DashColors.cardRadius),
                 child: SizedBox(
                   height: imageHeight,
                   width: width,

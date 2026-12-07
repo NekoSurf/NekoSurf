@@ -224,7 +224,7 @@ class _ArchiveRowState extends State<_ArchiveRow> {
     return Container(
       decoration: BoxDecoration(
         color: DashColors.card(context),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(DashColors.cardRadius),
         border: Border.all(color: DashColors.border(context)),
       ),
       clipBehavior: Clip.antiAlias,
@@ -284,7 +284,7 @@ class _ArchiveRowState extends State<_ArchiveRow> {
       height: 190,
       decoration: BoxDecoration(
         color: DashColors.card(context),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(DashColors.cardRadius),
         border: Border.all(color: DashColors.border(context)),
       ),
       child: Row(

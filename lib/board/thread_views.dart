@@ -6,6 +6,7 @@ import 'package:flutter_chan/board/grid_post.dart';
 import 'package:flutter_chan/board/list_post.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/thread_status.dart';
+import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/open.dart';
 
 /// How threads are laid out on a page, as a grid of tiles or a list of cards.
@@ -20,7 +21,7 @@ class ThreadsLayout extends StatelessWidget {
 
   /// How far list cards keep from the sides of their own.
   static const double _cardInset = 10;
-  static const double _gridSpacing = 10;
+  static const double _gridSpacing = DashColors.cardGap;
 
   /// How far tiles and cards are from the sides of the page: a board's are
   /// close to them, a tab's in line with its header.

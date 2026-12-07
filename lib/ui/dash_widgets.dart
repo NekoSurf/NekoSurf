@@ -10,7 +10,7 @@ class DashCard extends StatelessWidget {
     required this.child,
     this.padding = EdgeInsets.zero,
     this.onTap,
-    this.radius = 20,
+    this.radius = DashColors.cardRadius,
   });
 
   final Widget child;
@@ -161,7 +161,7 @@ ActionPane swipeActions({
   Color foregroundColor = Colors.white,
   // Rounded like the cards a row is usually on; square in a grouped list.
   BorderRadius borderRadius = const BorderRadius.horizontal(
-    right: Radius.circular(20),
+    right: Radius.circular(DashColors.cardRadius),
   ),
 }) {
   return ActionPane(

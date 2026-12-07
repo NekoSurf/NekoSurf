@@ -123,7 +123,7 @@ class _SettingsGroupState extends State<SettingsGroup> {
               Container(
                 decoration: BoxDecoration(
                   color: DashColors.card(context),
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(DashColors.cardRadius),
                   border: Border.all(color: DashColors.border(context)),
                 ),
                 clipBehavior: Clip.antiAlias,

@@ -60,16 +60,16 @@ class GridPost extends StatelessWidget {
       // A right click, with a trackpad or mouse, does what holding does.
       onSecondaryTap: () => showThreadFilterMenu(context, post),
       child: HoverHighlight(
-        radius: 22,
+        radius: DashColors.cardRadius,
         child: Container(
           decoration: BoxDecoration(
             color: cardColor,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(DashColors.cardRadius),
             border: Border.all(color: DashColors.border(context)),
             boxShadow: DashColors.cardShadow(isDark),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(DashColors.cardRadius),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final Size card = constraints.biggest;

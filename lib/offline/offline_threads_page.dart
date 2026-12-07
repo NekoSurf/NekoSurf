@@ -176,7 +176,6 @@ class _OfflineRow extends StatelessWidget {
       // A right click, with a trackpad or mouse, does what holding does.
       onSecondaryTap: removable ? () => _showMenu(context, headline) : null,
       child: DashCard(
-        radius: 18,
         onTap: onTap,
         padding: const EdgeInsets.all(10),
         child: Row(

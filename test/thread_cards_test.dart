@@ -146,8 +146,8 @@ void main() {
 
     expect(tester.takeException(), isNull);
     final Size tile = tester.getSize(find.byType(GridPost));
-    expect(tile.width, 145);
-    expect(tile.height, lessThan(145 / 0.82));
+    expect(tile.width, 147);
+    expect(tile.height, lessThan(147 / 0.82));
   });
 
   testWidgets("beside a thread, the list's narrow column has one tile a row", (

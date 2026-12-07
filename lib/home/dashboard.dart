@@ -222,7 +222,7 @@ class _DashboardState extends State<Dashboard> {
       child: DashCard(
         // What swiping a row shows stays inside the card's corners.
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(DashColors.cardRadius),
           child: Column(
             children: [
               for (int i = 0; i < rows.length; i++) ...[
@@ -252,7 +252,7 @@ class _DashboardState extends State<Dashboard> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: DashCard(
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(DashColors.cardRadius),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

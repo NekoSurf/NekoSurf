@@ -28,8 +28,8 @@ import 'package:provider/provider.dart';
 const Color _amber = Color(0xFFFBBF24);
 // As on the cards of a board's grid.
 const Color _chipTint = Color(0x40000000);
-const double _radius = 22;
-const double _gap = 10;
+const double _radius = DashColors.cardRadius;
+const double _gap = DashColors.cardGap;
 // Where the type chip and the button in the other corner sit on the tile.
 const double _chipInset = 10;
 
