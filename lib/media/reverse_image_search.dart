@@ -123,22 +123,33 @@ Future<void> _searchFrame(
     showToast(anchor, "The video hasn't shown a frame yet");
     return;
   }
+  await showUploadSearchMenu(anchor, SearchImage(jpeg), what: 'This frame');
+}
+
+/// A menu of the sites that take an uploaded picture, to search [image] on:
+/// [what] it is ("This frame") heads the page each opens.
+Future<void> showUploadSearchMenu(
+  BuildContext anchor,
+  SearchImage image, {
+  required String what,
+}) async {
   void open(Widget page) =>
       Navigator.of(anchor).push(BackSwipePageRoute<void>(builder: (_) => page));
   await showDashMenu(
     anchor,
-    title: 'Search this frame on…',
+    title: 'Search ${what.toLowerCase()} on…',
     entries: [
       for (final FrameSearchSite site in frameSearchSites)
         DashMenuEntry(
           title: site.name,
           icon: CupertinoIcons.search,
-          onPressed: () => open(FrameSearchPage(site: site, jpeg: jpeg)),
+          onPressed: () =>
+              open(FrameSearchPage(site: site, image: image, what: what)),
         ),
       DashMenuEntry(
         title: 'trace.moe',
         icon: CupertinoIcons.search,
-        onPressed: () => open(TraceMoePage(jpeg: jpeg)),
+        onPressed: () => open(TraceMoePage(image: image, what: what)),
       ),
     ],
   );

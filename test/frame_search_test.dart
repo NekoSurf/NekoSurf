@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 final Uint8List _jpeg = Uint8List.fromList(<int>[0xFF, 0xD8, 1, 2, 3]);
+final SearchImage _frame = SearchImage(_jpeg);
 
 Map<String, dynamic> _answer() => <String, dynamic>{
   'error': '',
@@ -39,7 +40,7 @@ void main() {
     final FrameSearchSite sauce = frameSearchSites.firstWhere(
       (s) => s.name == 'SauceNAO',
     );
-    final String page = frameUploadPage(sauce, _jpeg);
+    final String page = frameUploadPage(sauce, _frame);
     expect(page, contains('action="https://saucenao.com/search.php"'));
     expect(page, contains('name="file"'));
     expect(page, contains(base64Encode(_jpeg)));
@@ -47,8 +48,55 @@ void main() {
     expect(page, contains('Sending this frame to SauceNAO…'));
   });
 
+  test('the upload page goes back out of the search, not up again', () {
+    final String page = frameUploadPage(
+      frameSearchSites.first,
+      SearchImage(_jpeg, mimeType: 'image/png'),
+      what: 'this image',
+    );
+    expect(page, contains('Sending this image to Google Lens…'));
+    expect(page, contains('"image.png", { type: "image/png" }'));
+    expect(page, contains('sessionStorage.getItem("nekosurf-sent")'));
+    expect(page, contains('$uploadChannel.postMessage("back")'));
+  });
+
+  test('a result on another site is told apart from the search site', () {
+    final Uri lens = frameSearchSites.first.action;
+    expect(
+      sameSite(Uri.parse('https://www.google.com/search?q=x'), lens),
+      isTrue,
+    );
+    expect(
+      sameSite(Uri.parse('https://danbooru.donmai.us/posts/1'), lens),
+      isFalse,
+    );
+    expect(
+      sameSite(Uri.parse('https://iqdb.org/'), Uri.https('iqdb.org', '/')),
+      isTrue,
+    );
+  });
+
+  test("the page a picture was sent to isn't given as an address", () {
+    final Uri sauce = Uri.https('saucenao.com', '/search.php');
+    expect(
+      sameAddress(Uri.parse('https://saucenao.com/search.php'), sauce),
+      isTrue,
+    );
+    expect(
+      sameAddress(Uri.parse('https://iqdb.org'), Uri.https('iqdb.org', '/')),
+      isTrue,
+    );
+    expect(
+      sameAddress(
+        Uri.parse('https://yandex.com/images/search?rpt=imageview&cbir_id=1'),
+        Uri.https('yandex.com', '/images/search'),
+      ),
+      isFalse,
+    );
+  });
+
   test("escapes the address's & in the form", () {
-    final String page = frameUploadPage(frameSearchSites.first, _jpeg);
+    final String page = frameUploadPage(frameSearchSites.first, _frame);
     expect(
       page,
       contains('https://lens.google.com/v3/upload?ep=ccm&amp;s&amp;st='),
@@ -77,7 +125,7 @@ void main() {
   test('sends trace.moe the frame itself', () async {
     late http.Request sent;
     final List<TraceMoeMatch> matches = await searchTraceMoe(
-      _jpeg,
+      _frame,
       client: MockClient((request) async {
         sent = request;
         return http.Response(jsonEncode(_answer()), 200);
@@ -92,7 +140,7 @@ void main() {
   test('gets the results page for a frame from Yandex', () async {
     late http.BaseRequest sent;
     final Uri page = await uploadToYandex(
-      _jpeg,
+      _frame,
       MockClient((request) async {
         sent = request;
         return http.Response(
@@ -118,7 +166,7 @@ void main() {
   test("says when Yandex doesn't give a results page", () {
     expect(
       uploadToYandex(
-        _jpeg,
+        _frame,
         MockClient((_) async => http.Response('<html>captcha</html>', 200)),
       ),
       throwsA(isA<FrameSearchFailed>()),

@@ -1,13 +1,28 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_chan/chan/http_client.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/open_url.dart';
 import 'package:http/http.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
+/// A picture to search for by uploading it: a video's frame, or a saved
+/// file, which only the phone has.
+class SearchImage {
+  const SearchImage(this.bytes, {this.mimeType = 'image/jpeg'});
+
+  final Uint8List bytes;
+  final String mimeType;
+
+  /// What the sites are told it's called.
+  String get fileName => mimeType == 'image/png' ? 'image.png' : 'image.jpg';
+}
 
 /// A site that takes an uploaded picture. A video's frame is only on the
 /// phone, so it's uploaded, not given by its address: through the site's
@@ -23,7 +38,7 @@ class FrameSearchSite {
   final String field;
 
   /// Uploads the picture and gives the results page, instead of the form.
-  final Future<Uri> Function(Uint8List jpeg, Client client)? upload;
+  final Future<Uri> Function(SearchImage image, Client client)? upload;
 
   /// Where the form is sent.
   Uri get action => _action();
@@ -41,15 +56,24 @@ class FrameSearchFailed implements Exception {
 /// Yandex's form sends the picture on through a redirect, which a browser
 /// view loses; asked for JSON, it gives an id for the results page instead.
 @visibleForTesting
-Future<Uri> uploadToYandex(Uint8List jpeg, Client client) async {
-  final MultipartRequest request = MultipartRequest(
-    'POST',
-    Uri.https('yandex.com', '/images/search', <String, String>{
-      'rpt': 'imageview',
-      'format': 'json',
-      'request': '{"blocks":[{"block":"b-page_type_search-by-image__link"}]}',
-    }),
-  )..files.add(MultipartFile.fromBytes('upfile', jpeg, filename: 'frame.jpg'));
+Future<Uri> uploadToYandex(SearchImage image, Client client) async {
+  final MultipartRequest request =
+      MultipartRequest(
+          'POST',
+          Uri.https('yandex.com', '/images/search', <String, String>{
+            'rpt': 'imageview',
+            'format': 'json',
+            'request':
+                '{"blocks":[{"block":"b-page_type_search-by-image__link"}]}',
+          }),
+        )
+        ..files.add(
+          MultipartFile.fromBytes(
+            'upfile',
+            image.bytes,
+            filename: image.fileName,
+          ),
+        );
   final Response response = await Response.fromStream(
     await client.send(request),
   );
@@ -95,11 +119,17 @@ final List<FrameSearchSite> frameSearchSites = <FrameSearchSite>[
   FrameSearchSite('IQDB', () => Uri.https('iqdb.org', '/'), 'file'),
 ];
 
-/// A page that sends [jpeg] to [site] as soon as it's shown, as if picked
-/// in its form. It's sent from the browser that shows the results, since
-/// Google Lens only shows them to the browser that uploaded the picture.
+/// A page that sends [image] to [site] as soon as it's shown, as if picked
+/// in its form, saying it sends [what] ("this frame"). It's sent from the
+/// browser that shows the results, since Google Lens only shows them to the
+/// browser that uploaded the picture. Gone back to, it isn't sent again: it
+/// tells [uploadChannel] instead, and the search is left.
 @visibleForTesting
-String frameUploadPage(FrameSearchSite site, Uint8List jpeg) {
+String frameUploadPage(
+  FrameSearchSite site,
+  SearchImage image, {
+  String what = 'this frame',
+}) {
   const HtmlEscape escape = HtmlEscape(HtmlEscapeMode.attribute);
   return '''
 <!DOCTYPE html>
@@ -110,26 +140,47 @@ body { font: -apple-system-body, sans-serif; color: gray; text-align: center; ma
 form { display: none; }
 </style></head>
 <body>
-<p>Sending this frame to ${escape.convert(site.name)}…</p>
+<p>Sending ${escape.convert(what)} to ${escape.convert(site.name)}…</p>
 <form id="f" method="POST" enctype="multipart/form-data" action="${escape.convert(site.action.toString())}">
 <input id="i" type="file" name="${escape.convert(site.field)}">
 </form>
 <script>
-const bytes = Uint8Array.from(atob("${base64Encode(jpeg)}"), (c) => c.charCodeAt(0));
-const files = new DataTransfer();
-files.items.add(new File([bytes], "frame.jpg", { type: "image/jpeg" }));
-document.getElementById("i").files = files.files;
-document.getElementById("f").submit();
+const back = () => $uploadChannel.postMessage("back");
+window.addEventListener("pageshow", (e) => { if (e.persisted) back(); });
+if (sessionStorage.getItem("nekosurf-sent")) {
+  back();
+} else {
+  sessionStorage.setItem("nekosurf-sent", "1");
+  const bytes = Uint8Array.from(atob("${base64Encode(image.bytes)}"), (c) => c.charCodeAt(0));
+  const files = new DataTransfer();
+  files.items.add(new File([bytes], "${image.fileName}", { type: "${image.mimeType}" }));
+  document.getElementById("i").files = files.files;
+  document.getElementById("f").submit();
+}
 </script>
 </body></html>''';
 }
 
-/// Searches [site] for [jpeg] and shows the results in the app's browser.
+/// What the upload page ([frameUploadPage]) calls when it's gone back to.
+@visibleForTesting
+const String uploadChannel = 'NekoSurfUpload';
+
+/// Searches [site] for [image] and shows the results in the app's browser,
+/// with a bar to go back and forward, share the page or open it in the
+/// phone's browser. A link to another site opens in the phone's browser.
 class FrameSearchPage extends StatefulWidget {
-  const FrameSearchPage({super.key, required this.site, required this.jpeg});
+  const FrameSearchPage({
+    super.key,
+    required this.site,
+    required this.image,
+    this.what = 'This frame',
+  });
 
   final FrameSearchSite site;
-  final Uint8List jpeg;
+  final SearchImage image;
+
+  /// What's searched for, as the header says it: "This frame".
+  final String what;
 
   @override
   State<FrameSearchPage> createState() => _FrameSearchPageState();
@@ -138,13 +189,19 @@ class FrameSearchPage extends StatefulWidget {
 class _FrameSearchPageState extends State<FrameSearchPage> {
   late final WebViewController _controller = WebViewController()
     ..setJavaScriptMode(JavaScriptMode.unrestricted)
+    ..addJavaScriptChannel(uploadChannel, onMessageReceived: (_) => _leave())
     ..setNavigationDelegate(
       NavigationDelegate(
         // The upload page says the frame is on its way, and a site under
         // load (IQDB) shows its queue in a page that keeps loading for
         // minutes, so the first page shows at once.
-        onPageFinished: (_) => _showPage(),
-
+        onPageFinished: (_) {
+          _showPage();
+          _keepLinksHere();
+          _update();
+        },
+        onUrlChange: (_) => _update(),
+        onNavigationRequest: _navigate,
         onWebResourceError: (WebResourceError error) {
           if ((error.isForMainFrame ?? true) && mounted) {
             setState(() => _loading = false);
@@ -154,6 +211,8 @@ class _FrameSearchPageState extends State<FrameSearchPage> {
     );
   bool _loading = true;
   String? _failed;
+  bool _canGoForward = false;
+  Uri? _page;
 
   @override
   void initState() {
@@ -167,6 +226,90 @@ class _FrameSearchPageState extends State<FrameSearchPage> {
     }
   }
 
+  Future<void> _update() async {
+    final String? url = await _controller.currentUrl();
+    final bool forward = await _controller.canGoForward();
+    if (mounted) {
+      setState(() {
+        _page = url == null ? null : Uri.tryParse(url);
+        _canGoForward = forward;
+      });
+    }
+  }
+
+  /// A link that opens a new window would do nothing here: it opens in
+  /// this one, so [_navigate] sees it.
+  void _keepLinksHere() {
+    unawaited(
+      _controller
+          .runJavaScript(
+            'document.addEventListener("click", (e) => {'
+            ' const a = e.target.closest && e.target.closest("a[target]");'
+            ' if (a) a.target = "_self"; }, true);',
+          )
+          .catchError((Object _) {}),
+    );
+  }
+
+  /// Once the results are showing, a page on another site (a result's)
+  /// opens in the phone's browser, which can go back, and the results stay.
+  NavigationDecision _navigate(NavigationRequest request) {
+    final Uri? to = Uri.tryParse(request.url);
+    if (_loading ||
+        !request.isMainFrame ||
+        to == null ||
+        !to.isScheme('http') && !to.isScheme('https') ||
+        sameSite(to, widget.site.action)) {
+      return NavigationDecision.navigate;
+    }
+    unawaited(openUrl(request.url));
+    return NavigationDecision.prevent;
+  }
+
+  /// Back a page, or out of the search from the first: before it is the
+  /// page that uploaded the picture, which leaves when it's gone back to.
+  Future<void> _back() async {
+    if (await _controller.canGoBack()) {
+      await _controller.goBack();
+    } else {
+      _leave();
+    }
+  }
+
+  void _leave() {
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  /// The page shown, if it can be opened elsewhere: not the one the
+  /// picture was sent to, which shows nothing without it.
+  Uri? get _address {
+    final Uri? page = _page;
+    if (page == null ||
+        !page.isScheme('http') && !page.isScheme('https') ||
+        sameAddress(page, widget.site.action)) {
+      return null;
+    }
+    return page;
+  }
+
+  Future<void> _share(BuildContext button) async {
+    final Uri? address = _address;
+    if (address == null) {
+      return;
+    }
+    final RenderBox? box = button.findRenderObject() as RenderBox?;
+    await SharePlus.instance.share(
+      ShareParams(
+        uri: address,
+        sharePositionOrigin: box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size,
+      ),
+    );
+  }
+
   Future<void> _load() async {
     final Uri action = widget.site.action;
     if (action.host.endsWith('google.com')) {
@@ -176,10 +319,11 @@ class _FrameSearchPageState extends State<FrameSearchPage> {
         const WebViewCookie(name: 'SOCS', value: 'CAI', domain: '.google.com'),
       );
     }
-    final Future<Uri> Function(Uint8List, Client)? upload = widget.site.upload;
+    final Future<Uri> Function(SearchImage, Client)? upload =
+        widget.site.upload;
     if (upload != null) {
       try {
-        await _controller.loadRequest(await upload(widget.jpeg, httpClient));
+        await _controller.loadRequest(await upload(widget.image, httpClient));
       } on Object catch (e) {
         if (mounted) {
           setState(() {
@@ -191,34 +335,150 @@ class _FrameSearchPageState extends State<FrameSearchPage> {
       return;
     }
     await _controller.loadHtmlString(
-      frameUploadPage(widget.site, widget.jpeg),
+      frameUploadPage(
+        widget.site,
+        widget.image,
+        what: widget.what.toLowerCase(),
+      ),
       baseUrl: action.replace(path: '/', query: '').toString(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return DashBarScaffold(
-      title: widget.site.name,
-      subtitle: 'This frame',
-      body: Builder(
-        builder: (BuildContext context) => Padding(
-          padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
-          child: Stack(
-            children: [
-              WebViewWidget(controller: _controller),
-              if (_failed case final String failed)
-                ColoredBox(
-                  color: DashColors.page(context),
-                  child: _Message("Couldn't search: $failed"),
-                )
-              else if (_loading)
-                ColoredBox(
-                  color: DashColors.page(context),
-                  child: const Center(child: CupertinoActivityIndicator()),
+    final Uri? address = _address;
+    return PopScope(
+      // Android's back goes back a page first, as a browser's does.
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, _) {
+        if (!didPop) {
+          unawaited(_back());
+        }
+      },
+      child: DashBarScaffold(
+        title: widget.site.name,
+        subtitle: widget.what,
+        body: Builder(
+          builder: (BuildContext context) => Padding(
+            padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
+            child: Column(
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      WebViewWidget(controller: _controller),
+                      if (_failed case final String failed)
+                        ColoredBox(
+                          color: DashColors.page(context),
+                          child: _Message("Couldn't search: $failed"),
+                        )
+                      else if (_loading)
+                        ColoredBox(
+                          color: DashColors.page(context),
+                          child: const Center(
+                            child: CupertinoActivityIndicator(),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-            ],
+                _BrowserBar(
+                  onBack: _back,
+                  onForward: _canGoForward ? _controller.goForward : null,
+                  onShare: address == null ? null : _share,
+                  onOpen: address == null
+                      ? null
+                      : () => openUrl(address.toString()),
+                ),
+              ],
+            ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Whether [a] and [b] are of the same site: google.com for
+/// lens.google.com and www.google.com.
+@visibleForTesting
+bool sameSite(Uri a, Uri b) {
+  String site(Uri uri) {
+    final List<String> labels = uri.host.split('.');
+    return labels.length <= 2
+        ? uri.host
+        : labels.sublist(labels.length - 2).join('.');
+  }
+
+  return site(a) == site(b);
+}
+
+/// Whether [a] and [b] are the same address, an empty query or none alike.
+@visibleForTesting
+bool sameAddress(Uri a, Uri b) {
+  String plain(Uri uri) =>
+      '${uri.scheme}://${uri.host}${uri.path.isEmpty ? '/' : uri.path}'
+      '?${uri.query}';
+  return plain(a) == plain(b);
+}
+
+/// Back, forward, share and open in the phone's browser, under the page.
+class _BrowserBar extends StatelessWidget {
+  const _BrowserBar({
+    required this.onBack,
+    required this.onForward,
+    required this.onShare,
+    required this.onOpen,
+  });
+
+  final VoidCallback onBack;
+  final VoidCallback? onForward;
+  final void Function(BuildContext button)? onShare;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget button(IconData icon, String label, VoidCallback? onPressed) =>
+        Expanded(
+          child: Semantics(
+            label: label,
+            button: true,
+            child: CupertinoButton(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              onPressed: onPressed,
+              child: Icon(icon, size: 22),
+            ),
+          ),
+        );
+    final void Function(BuildContext)? share = onShare;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: DashColors.page(context),
+        border: Border(
+          top: BorderSide(color: context.accent.withValues(alpha: 0.18)),
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+        child: Row(
+          children: [
+            button(CupertinoIcons.chevron_back, 'Back', onBack),
+            button(CupertinoIcons.chevron_forward, 'Forward', onForward),
+            Expanded(
+              child: Builder(
+                builder: (BuildContext button) => Semantics(
+                  label: 'Share',
+                  button: true,
+                  child: CupertinoButton(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onPressed: share == null ? null : () => share(button),
+                    child: const Icon(CupertinoIcons.share, size: 22),
+                  ),
+                ),
+              ),
+            ),
+            button(CupertinoIcons.compass, 'Open in browser', onOpen),
+          ],
         ),
       ),
     );
@@ -318,9 +578,9 @@ class TraceMoeFailed implements Exception {
   String toString() => reason;
 }
 
-/// Asks trace.moe which anime scene [jpeg] is from.
+/// Asks trace.moe which anime scene [image] is from.
 Future<List<TraceMoeMatch>> searchTraceMoe(
-  Uint8List jpeg, {
+  SearchImage image, {
   Client? client,
 }) async {
   final Response response = await (client ?? httpClient).post(
@@ -328,8 +588,8 @@ Future<List<TraceMoeMatch>> searchTraceMoe(
       'anilistInfo': '',
       'cutBorders': '',
     }),
-    headers: <String, String>{'Content-Type': 'image/jpeg'},
-    body: jpeg,
+    headers: <String, String>{'Content-Type': image.mimeType},
+    body: image.bytes,
   );
   final Object? json;
   try {
@@ -343,25 +603,34 @@ Future<List<TraceMoeMatch>> searchTraceMoe(
   return parseTraceMoe(json);
 }
 
-/// The anime scenes trace.moe finds for a frame; tapping one opens the
-/// anime's page.
+/// The anime scenes trace.moe finds for a frame or picture; tapping one
+/// opens the anime's page.
 class TraceMoePage extends StatefulWidget {
-  const TraceMoePage({super.key, required this.jpeg});
+  const TraceMoePage({
+    super.key,
+    required this.image,
+    this.what = 'This frame',
+  });
 
-  final Uint8List jpeg;
+  final SearchImage image;
+
+  /// What's searched for, as the header says it.
+  final String what;
 
   @override
   State<TraceMoePage> createState() => _TraceMoePageState();
 }
 
 class _TraceMoePageState extends State<TraceMoePage> {
-  late final Future<List<TraceMoeMatch>> _matches = searchTraceMoe(widget.jpeg);
+  late final Future<List<TraceMoeMatch>> _matches = searchTraceMoe(
+    widget.image,
+  );
 
   @override
   Widget build(BuildContext context) {
     return DashBarScaffold(
       title: 'trace.moe',
-      subtitle: 'This frame',
+      subtitle: widget.what,
       body: FutureBuilder<List<TraceMoeMatch>>(
         future: _matches,
         builder: (BuildContext context, snapshot) {
