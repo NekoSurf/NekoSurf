@@ -166,6 +166,7 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'feedVideosStartMuted',
     'trackHistory',
     'savedNewestFirst',
+    'savedShuffled',
     'fullscreenAutoAdvance',
     'serverFileNames',
     'nsfwEachSession',
@@ -342,6 +343,10 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
 
   /// The Saved tab shows the latest saves first.
   late final Setting<bool> savedNewestFirst = _bool('savedNewestFirst', true);
+
+  /// The Saved tab shows its saves in a random order, over
+  /// [savedNewestFirst].
+  late final Setting<bool> savedShuffled = _bool('savedShuffled', false);
 
   /// How big the Saved tab's tiles are. This device's own, as how many fit
   /// depends on its screen: not synced.

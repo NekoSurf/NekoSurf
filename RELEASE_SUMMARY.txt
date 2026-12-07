@@ -1,0 +1,1 @@
+The Saved tab can show your saves in a random order, picked from its menu and kept for next time.

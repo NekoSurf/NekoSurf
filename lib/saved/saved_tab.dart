@@ -259,14 +259,20 @@ class _SavedTabState extends State<SavedTab> {
           DashMenuEntry(
             title: 'Newest first',
             icon: CupertinoIcons.arrow_down,
-            isSelected: browsing.newestFirst,
+            isSelected: !browsing.shuffled && browsing.newestFirst,
             onPressed: () => browsing.setNewestFirst(true),
           ),
           DashMenuEntry(
             title: 'Oldest first',
             icon: CupertinoIcons.arrow_up,
-            isSelected: !browsing.newestFirst,
+            isSelected: !browsing.shuffled && !browsing.newestFirst,
             onPressed: () => browsing.setNewestFirst(false),
+          ),
+          DashMenuEntry(
+            title: 'Random',
+            icon: CupertinoIcons.shuffle,
+            isSelected: browsing.shuffled,
+            onPressed: browsing.shuffle,
           ),
           const DashMenuDivider(),
           DashMenuEntry(

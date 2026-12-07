@@ -25,6 +25,13 @@ class SavedBrowsing with ChangeNotifier {
 
   bool get newestFirst => _settings.savedNewestFirst.value;
 
+  /// Shown in a random order, instead of newest or oldest first.
+  bool get shuffled => _settings.savedShuffled.value;
+
+  /// Which random order: a new one each time the app's opened, or Random's
+  /// picked again; the same meanwhile, so the cards stay put.
+  int _shuffleSeed = Random().nextInt(1 << 32);
+
   /// How big the cards are.
   SavedTileSize get tileSize => _settings.savedTileSize.value;
 
@@ -72,7 +79,17 @@ class SavedBrowsing with ChangeNotifier {
   }
 
   void setNewestFirst(bool value) {
+    if (shuffled) {
+      _settings.savedShuffled.set(false);
+    }
     _settings.savedNewestFirst.set(value);
+    notifyListeners();
+  }
+
+  /// Shows the saves in a random order; a new one, when they already were.
+  void shuffle() {
+    _shuffleSeed = Random().nextInt(1 << 32);
+    _settings.savedShuffled.set(true);
     notifyListeners();
   }
 
@@ -93,6 +110,14 @@ class SavedBrowsing with ChangeNotifier {
       attachments,
       list,
     ).where((a) => filter.shows(isVideo: a.isVideo)).toList();
+    if (shuffled) {
+      // Each by a number from its id, so a save made meanwhile takes its
+      // place without moving the others.
+      final Map<String, int> places = <String, int>{
+        for (final a in items) a.id: Object.hash(_shuffleSeed, a.id),
+      };
+      return items..sort((a, b) => places[a.id]!.compareTo(places[b.id]!));
+    }
     return newestFirst ? items.reversed.toList() : items;
   }
 
