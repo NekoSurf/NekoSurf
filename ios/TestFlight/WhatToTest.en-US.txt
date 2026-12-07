@@ -1,20 +1,14 @@
 WHAT'S NEW
 
-Clearer iCloud sync status
-• Settings → iCloud sync says when everything is up to date, when this phone hasn't caught up with your other devices yet, and how far a saved file coming down is, next to what's going up
+NekoSurf's own look
+• The app now starts out looking like NekoSurf's website: always dark, with its faint grid and cyan and violet glow at the top of the Boards, Saved, Bookmarks and Settings tabs, cards edged in cyan, and page titles fading from cyan into violet. It's first under Settings → Theme, and if you never picked a color, it's what you'll see after updating; Cyan and the others are still there. On holidays it wears the holiday's colors, as they do
 
-Search your saved files
-• In the Saved tab's viewer, the search button looks for a picture, or the frame a video is showing, on Google Lens, Yandex, SauceNAO, IQDB or trace.moe
+4chan's own styles
+• Choose Yotsuba, Yotsuba B, Futaba, Burichan, Tomorrow or Photon under Settings → Theme to make the app look like 4chan in that style: its page and post boxes, and names, subjects, greentext and quotes in its colors, with Futaba and Burichan in a serif font like 4chan's Times. Tomorrow is always dark and the others always light, and they keep their look on holidays
 
-Pinch the Saved tab
-• Pinch the Saved tab to show one, two or three files across on iPhone, more on iPad, and it stays that way on that device. Your files are one grid now, without the Today, Yesterday and This week headings
-
-Tidier cards
-• Cards all over the app have slightly smaller corners, and in the grids of a board, Bookmarks, Search and the Saved tab they sit closer together
+Holiday colors in OLED
+• With OLED chosen, the app now wears the holiday's colors on holidays too, light or dark as set under Settings → Theme → Appearance, and turns black again after
 
 WHAT'S FIXED
 
-• Searching a video's frame has back, forward, share and open-in-browser buttons, and a result you tap opens in your browser, so the results are still there when you come back
-• With iCloud sync, a phone opened after a week or more no longer forgets your place, unread replies and hidden posts in threads you read on another device meanwhile
-• With iCloud sync, what changed on your other devices shows up at once when you open the app, rather than Continue reading and the Saved tab changing again and again while it comes in
-• In the Saved tab, a picture saved on another device shows a small preview in its own shape while it downloads, instead of a grey square, and the newest come down first. Pictures saved before get one once a phone that has them opens this version
+• Quotes in a thread that was open while you changed the theme take its colors right away, instead of keeping the old ones
