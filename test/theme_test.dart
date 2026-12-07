@@ -413,8 +413,12 @@ void main() {
     expect(_Probe.page, const Color(0xFF000000));
     await settings.holidayColors.set(true);
 
-    // 4chan's styles keep their look.
+    // And 4chan's styles, theirs again after.
     await settings.themeColor.set(ThemeColor.yotsubaB);
+    await tester.pump();
+    expect(_Probe.accent, ThemeColor.christmas.accent);
+    expect(_Probe.page, isNot(const Color(0xFFEEF2FF)));
+    await settings.holidayColors.set(false);
     await tester.pump();
     expect(_Probe.page, const Color(0xFFEEF2FF));
     expect(_Probe.accent, ThemeColor.yotsubaB.accent);

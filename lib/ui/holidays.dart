@@ -138,12 +138,9 @@ enum HolidayChoice {
 }
 
 /// The theme the app wears when [chosen] is chosen: on [holiday], with its
-/// colors on, the holiday's, and [chosen] again after. 4chan's styles keep
-/// theirs, to look as the site does.
+/// colors on, the holiday's, whichever is chosen, and [chosen] again after.
 ThemeColor wornTheme(
   ThemeColor chosen,
   Holiday? holiday, {
   required bool holidayColors,
-}) => holiday != null && holidayColors && chosen.chanStyle == null
-    ? holiday.theme
-    : chosen;
+}) => holiday != null && holidayColors ? holiday.theme : chosen;

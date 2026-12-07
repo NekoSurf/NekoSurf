@@ -51,8 +51,8 @@ class AppearanceSettings extends StatelessWidget {
       title: 'Theme',
       footer:
           "Auto follows your phone's light or dark mode. On holidays, the app "
-          "wears the holiday's colors (4chan's styles stay as they are), and "
-          'your color comes back after. Choose a holiday to keep it all year.',
+          "wears the holiday's colors, and your color comes back after. "
+          'Choose a holiday to keep it all year.',
       children: [
         if (fixed != null)
           SettingsRow(
