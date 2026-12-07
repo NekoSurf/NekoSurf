@@ -33,6 +33,7 @@ void main() {
   late List<String> deleted;
   late List<String> calls;
   late List<String> downloadsAsked;
+  late List<String> notes;
   // What iCloud has, by record id; null as if it had no zone.
   List<String>? cloudIds;
   String? fetchFails;
@@ -54,6 +55,7 @@ void main() {
     deleted = [];
     calls = [];
     downloadsAsked = [];
+    notes = [];
     cloudIds = null;
     fetchFails = null;
     signInOnStart = false;
@@ -107,6 +109,9 @@ void main() {
               return null;
             case 'cloudIds':
               return cloudIds;
+            case 'note':
+              notes.add(call.arguments as String);
+              return null;
             case 'status':
               return <String, Object?>{};
           }
@@ -829,7 +834,7 @@ void main() {
     expect(inbox, isEmpty);
     expect(flaky.applied, 2);
     expect(a.boards.boards, ['g']);
-    expect(calls, isNot(contains('note')));
+    expect(notes.where((n) => !n.startsWith('Caught up')), isEmpty);
 
     flaky.failures = 100;
     inbox.add({
@@ -839,7 +844,7 @@ void main() {
     await a.sync.processInbox();
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(inbox, isEmpty);
-    expect(calls.where((c) => c == 'note'), hasLength(1));
+    expect(notes.where((n) => !n.startsWith('Caught up')), hasLength(1));
     a.sync.detach(flaky);
   });
 
@@ -1113,6 +1118,28 @@ void main() {
     expect(a.saved.hasFile(a.saved.attachments.single), isTrue);
     expect(File(folders.mediaPath(cat)).readAsStringSync(), 'meow');
     expect(File(folders.previewPath(cat)).existsSync(), isFalse);
+  });
+
+  test('the sync log says when the app has caught up, each time', () async {
+    final a = await app(
+      await prefsWith({
+        CloudSync.onKey: true,
+        'sync.joined': true,
+        'sync.checkedICloud': true,
+      }),
+    );
+    await a.sync.fetchQuietly();
+    await pumpEventQueue();
+    expect(notes, ['Caught up: what changed elsewhere is applied']);
+
+    // Not again till it's been left.
+    await a.sync.fetchQuietly();
+    await pumpEventQueue();
+    expect(notes, hasLength(1));
+    await a.sync.flush();
+    await a.sync.fetchQuietly();
+    await pumpEventQueue();
+    expect(notes, hasLength(2));
   });
 
   test('an older record from another device brings nothing read back, and '

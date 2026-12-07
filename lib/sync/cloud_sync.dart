@@ -244,9 +244,14 @@ class CloudSync extends ChangeNotifier {
   final _Signal _caughtUpChanged = _Signal();
 
   void _setCaughtUp(bool value) {
-    if (_caughtUp != value) {
-      _caughtUp = value;
-      _caughtUpChanged.ping();
+    if (_caughtUp == value) {
+      return;
+    }
+    _caughtUp = value;
+    _caughtUpChanged.ping();
+    if (value) {
+      // So the sync log shows when what's too old here could go.
+      unawaited(_note('Caught up: what changed elsewhere is applied'));
     }
   }
 
