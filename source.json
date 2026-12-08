@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B338/Runner.ipa",
+          "size": 177493899,
+          "version": "0.13.1",
+          "buildVersion": "338",
+          "date": "2026-12-08T12:42:38+00:00",
+          "localizedDescription": "A new app icon, the cat surfing a wave, with 24 more to pick from in Settings, the original among them; the developer's polls on the Boards tab; the Saved tab can show your saves in a random order; and swiping anywhere to go back can be turned off.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B336/Runner.ipa",
           "size": 32668590,
           "version": "0.13.1",
