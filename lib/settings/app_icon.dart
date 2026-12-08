@@ -43,6 +43,20 @@ enum AppIcon {
 
   static const MethodChannel _channel = MethodChannel('nekosurf/app_icon');
 
+  /// The icon on the home screen, for the logo in the app ([AppLogo]): null
+  /// till it's known, or where it can't be changed.
+  static final ValueNotifier<AppIcon?> worn = ValueNotifier<AppIcon?>(null);
+  static bool _askedWorn = false;
+
+  /// Fills in [worn], once.
+  static void _askWorn() {
+    if (_askedWorn) {
+      return;
+    }
+    _askedWorn = true;
+    current().then((icon) => worn.value = icon, onError: (Object _) {});
+  }
+
   /// The icon on the home screen now; null where it can't be changed.
   static Future<AppIcon?> current() async {
     if (kIsWeb ||
@@ -60,8 +74,54 @@ enum AppIcon {
 
   /// Puts this icon on the home screen. On iPhone, iOS says so in an alert;
   /// on Android, it changes once the app is left.
-  Future<void> wear() =>
-      _channel.invokeMethod<void>('set', <String, String>{'id': id});
+  Future<void> wear() async {
+    await _channel.invokeMethod<void>('set', <String, String>{'id': id});
+    worn.value = this;
+  }
+}
+
+/// NekoSurf's logo in the app, as on the home screen: the icon chosen in
+/// Settings, or the original where it can't be changed.
+class AppLogo extends StatefulWidget {
+  const AppLogo({super.key, required this.size, required this.radius});
+
+  final double size;
+
+  /// The corners' radius, for the original (the others' pictures have
+  /// their own).
+  final double radius;
+
+  @override
+  State<AppLogo> createState() => _AppLogoState();
+}
+
+class _AppLogoState extends State<AppLogo> {
+  @override
+  void initState() {
+    super.initState();
+    AppIcon._askWorn();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<AppIcon?>(
+    valueListenable: AppIcon.worn,
+    builder: (context, icon, _) => icon == null
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(widget.radius),
+            child: Image.asset(
+              'assets/icons/icon-round.png',
+              width: widget.size,
+              height: widget.size,
+            ),
+          )
+        : Image.asset(
+            icon.picture,
+            width: widget.size,
+            height: widget.size,
+            filterQuality: FilterQuality.medium,
+            gaplessPlayback: true,
+          ),
+  );
 }
 
 /// Settings' choice of app icon, shown only where it can be changed.

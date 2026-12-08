@@ -15,6 +15,7 @@ import 'package:flutter_chan/home/dashboard_widgets.dart';
 import 'package:flutter_chan/home/open_link_dialog.dart';
 import 'package:flutter_chan/home/thread_cards.dart';
 import 'package:flutter_chan/search/search_page.dart';
+import 'package:flutter_chan/settings/app_icon.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
@@ -315,14 +316,7 @@ class _DashboardState extends State<Dashboard> {
     return DashScaffold(
       title: 'NekoSurf',
       subtitle: 'Browse the boards',
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: Image.asset(
-          'assets/icons/icon-round.png',
-          width: 38,
-          height: 38,
-        ),
-      ),
+      leading: const AppLogo(size: 38, radius: 12),
       actions: [
         if (settings.allowNSFW.value && settings.nsfwEachSession.value)
           DashIconButton(

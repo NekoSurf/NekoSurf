@@ -95,14 +95,7 @@ class _AboutCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: Image.asset(
-              'assets/icons/icon-round.png',
-              width: 64,
-              height: 64,
-            ),
-          ),
+          const AppLogo(size: 64, radius: 18),
           const SizedBox(width: 16),
           Expanded(
             child: Column(

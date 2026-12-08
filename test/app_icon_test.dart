@@ -172,6 +172,39 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testOn('the logo in the app wears the chosen icon too', (tester) async {
+      worn = 'Sakura';
+      await tester.pumpWidget(
+        const CupertinoApp(
+          home: CupertinoPageScaffold(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [AppLogo(size: 38, radius: 12), AppIconSettings()],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      bool logoShows(AppIcon icon) => find
+          .descendant(
+            of: find.byType(AppLogo),
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is Image &&
+                  w.image is AssetImage &&
+                  (w.image as AssetImage).assetName == icon.picture,
+            ),
+          )
+          .evaluate()
+          .isNotEmpty;
+      expect(logoShows(AppIcon.sakura), isTrue);
+
+      await tester.tap(find.bySemanticsLabel('Graphite app icon'));
+      await tester.pumpAndSettle();
+      expect(logoShows(AppIcon.graphite), isTrue);
+    });
+
     testOn("isn't shown where the icon can't change", (tester) async {
       await pump(tester);
       expect(find.byType(AppIconTile), findsNothing);
