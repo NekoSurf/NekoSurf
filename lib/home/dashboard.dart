@@ -13,6 +13,8 @@ import 'package:flutter_chan/history/history_page.dart';
 import 'package:flutter_chan/history/new_replies.dart';
 import 'package:flutter_chan/home/dashboard_widgets.dart';
 import 'package:flutter_chan/home/open_link_dialog.dart';
+import 'package:flutter_chan/home/poll_card.dart';
+import 'package:flutter_chan/home/polls.dart';
 import 'package:flutter_chan/home/thread_cards.dart';
 import 'package:flutter_chan/search/search_page.dart';
 import 'package:flutter_chan/settings/app_icon.dart';
@@ -39,6 +41,10 @@ class _DashboardState extends State<Dashboard> {
   late Future<List<Board>> _boardsFuture;
   final TextEditingController _search = TextEditingController();
   String _query = '';
+
+  /// The developer's polls, asked for again with each refresh.
+  final Polls _polls = Polls();
+  int _refreshes = 0;
 
   /// Threads in "Continue reading", at most.
   static const int _continueCount = 10;
@@ -70,7 +76,10 @@ class _DashboardState extends State<Dashboard> {
   }
 
   Future<void> _refresh() {
-    setState(() => _load(refresh: true));
+    setState(() {
+      _load(refresh: true);
+      _refreshes++;
+    });
     return Future.wait([
       _boardsFuture.then((_) {}, onError: (_) {}),
       Provider.of<HistoryProvider>(
@@ -364,6 +373,8 @@ class _DashboardState extends State<Dashboard> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (settings.showPolls.value)
+                    PollCard(polls: _polls, reloadKey: _refreshes),
                   ..._continueReading(history, continueThreads),
                   if (snapshot.connectionState == ConnectionState.waiting)
                     const Padding(

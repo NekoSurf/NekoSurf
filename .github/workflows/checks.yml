@@ -39,3 +39,9 @@ jobs:
 
       # iCloud sync's rules, in Swift (the runner has it).
       - run: swift test --package-path ios/SyncRules
+
+      # The polls' server (worker/), against Node's own SQLite.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+      - run: node --test 'worker/test/*.test.js'

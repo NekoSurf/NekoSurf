@@ -1,0 +1,161 @@
+// Run with: node --test worker/test/*.test.js
+// The Worker against D1's API over Node's own SQLite, in memory.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { handle, SHOW_ENDED_FOR } from '../src/polls.js';
+
+// Just enough of D1: prepare, bind, first, all, run.
+function d1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8'));
+  return {
+    prepare(sql) {
+      const statement = db.prepare(sql);
+      let args = [];
+      const bound = {
+        bind: (...a) => ((args = a), bound),
+        first: async () => statement.get(...args) ?? null,
+        all: async () => ({ results: statement.all(...args) }),
+        run: async () => ({ meta: { changes: Number(statement.run(...args).changes) } }),
+      };
+      return bound;
+    },
+  };
+}
+
+const T0 = Date.parse('2026-12-10T12:00:00Z');
+const HOUR = 60 * 60 * 1000;
+const A = 'install-aaaaaaaaaaaaaaaa';
+const B = 'install-bbbbbbbbbbbbbbbb';
+
+function setUp() {
+  const env = { DB: d1(), ADMIN_TOKEN: 'secret' };
+  const call = async (method, path, body, { now = T0, token } = {}) => {
+    const headers = { 'content-type': 'application/json' };
+    if (token) headers.authorization = `Bearer ${token}`;
+    const response = await handle(
+      new Request(`https://polls.example${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined }),
+      env,
+      now,
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  const start = (id = 'icons', extra = {}) =>
+    call('PUT', `/v1/admin/polls/${id}`, {
+      question: 'Which icon should NekoSurf wear?',
+      options: [
+        { id: 'midnight', title: 'Midnight', icon: 'Midnight' },
+        { id: 'peek', title: 'Peek', icon: 'Peek' },
+      ],
+      ends: new Date(T0 + 48 * HOUR).toISOString(),
+      ...extra,
+    }, { token: 'secret' });
+  return { call, start };
+}
+
+test('no poll, nothing to show', async () => {
+  const { call } = setUp();
+  assert.deepEqual((await call('GET', `/v1/poll?install=${A}`)).body, { poll: null });
+});
+
+test('admin needs the token', async () => {
+  const { call } = setUp();
+  assert.equal((await call('PUT', '/v1/admin/polls/x', {}, { token: 'wrong' })).status, 401);
+  assert.equal((await call('GET', '/v1/admin/polls/x')).status, 401);
+});
+
+test('an option may show a picture from this server, and no other', async () => {
+  const { call, start } = setUp();
+  const options = (image) => [{ id: 'a', title: 'A', image }, { id: 'b', title: 'B' }];
+  assert.equal((await start('icons', { options: options('https://elsewhere.example/a.png') })).status, 400);
+  assert.equal((await start('icons', { options: options('/polls/../secret.png') })).status, 400);
+  assert.equal((await start('icons', { options: options('/polls/icons/glass.png') })).status, 200);
+  const { poll } = (await call('GET', `/v1/poll?install=${A}`)).body;
+  assert.deepEqual(poll.options, [{ id: 'a', title: 'A', image: '/polls/icons/glass.png' }, { id: 'b', title: 'B' }]);
+});
+
+test('admin refuses a poll without two options', async () => {
+  const { start } = setUp();
+  assert.equal((await start('icons', { options: [{ id: 'a', title: 'A' }] })).status, 400);
+});
+
+test('a running poll shows without results until voted', async () => {
+  const { call, start } = setUp();
+  assert.equal((await start()).status, 200);
+  const { poll } = (await call('GET', `/v1/poll?install=${A}`)).body;
+  assert.equal(poll.id, 'icons');
+  assert.equal(poll.options.length, 2);
+  assert.equal(poll.options[1].icon, 'Peek');
+  assert.equal(poll.ended, false);
+  assert.equal(poll.mine, null);
+  assert.equal(poll.results, undefined);
+});
+
+test('voting shows the results, and one install counts once', async () => {
+  const { call, start } = setUp();
+  await start();
+  let r = await call('POST', '/v1/vote', { install: A, poll: 'icons', option: 'peek' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.poll.mine, 'peek');
+  assert.deepEqual(r.body.poll.results, { peek: 1 });
+
+  await call('POST', '/v1/vote', { install: B, poll: 'icons', option: 'peek' });
+  r = await call('POST', '/v1/vote', { install: A, poll: 'icons', option: 'midnight' });
+  assert.equal(r.body.poll.mine, 'midnight');
+  assert.deepEqual(r.body.poll.results, { midnight: 1, peek: 1 });
+
+  r = await call('GET', `/v1/poll?install=${B}`);
+  assert.equal(r.body.poll.mine, 'peek');
+});
+
+test('refuses a bad vote', async () => {
+  const { call, start } = setUp();
+  await start();
+  assert.equal((await call('POST', '/v1/vote', { install: 'short', poll: 'icons', option: 'peek' })).status, 400);
+  assert.equal((await call('POST', '/v1/vote', { install: A, poll: 'icons', option: 'nope' })).status, 400);
+  assert.equal((await call('POST', '/v1/vote', { install: A, poll: 'other', option: 'peek' })).status, 404);
+});
+
+test('an ended poll shows its results to everyone for a while, and takes no votes', async () => {
+  const { call, start } = setUp();
+  await start();
+  await call('POST', '/v1/vote', { install: A, poll: 'icons', option: 'peek' });
+  const later = T0 + 49 * HOUR;
+  let r = await call('GET', `/v1/poll?install=${B}`, null, { now: later });
+  assert.equal(r.body.poll.ended, true);
+  assert.deepEqual(r.body.poll.results, { peek: 1 });
+  r = await call('POST', '/v1/vote', { install: B, poll: 'icons', option: 'peek' }, { now: later });
+  assert.equal(r.status, 410);
+  assert.deepEqual(r.body.poll.results, { peek: 1 });
+
+  r = await call('GET', `/v1/poll?install=${B}`, null, { now: T0 + 48 * HOUR + SHOW_ENDED_FOR + 1 });
+  assert.equal(r.body.poll, null);
+});
+
+test('ending a poll early, and reading its results', async () => {
+  const { call, start } = setUp();
+  await start();
+  await call('POST', '/v1/vote', { install: A, poll: 'icons', option: 'midnight' });
+  assert.equal((await call('POST', '/v1/admin/polls/icons/end', null, { token: 'secret', now: T0 + HOUR })).status, 200);
+  const r = await call('GET', '/v1/admin/polls/icons', null, { token: 'secret', now: T0 + HOUR });
+  assert.equal(r.body.poll.ended, true);
+  assert.deepEqual(r.body.poll.results, { midnight: 1 });
+});
+
+test('a poll that starts later stays hidden till then', async () => {
+  const { call, start } = setUp();
+  await start('later', { starts: new Date(T0 + HOUR).toISOString() });
+  assert.equal((await call('GET', `/v1/poll?install=${A}`)).body.poll, null);
+  assert.equal((await call('GET', `/v1/poll?install=${A}`, null, { now: T0 + 2 * HOUR })).body.poll.id, 'later');
+});
+
+test('admin sees the votes each day', async () => {
+  const { call, start } = setUp();
+  await start();
+  await call('POST', '/v1/vote', { install: A, poll: 'icons', option: 'peek' });
+  await call('POST', '/v1/vote', { install: B, poll: 'icons', option: 'midnight' }, { now: T0 + 24 * HOUR });
+  const r = await call('GET', '/v1/admin/polls/icons', null, { token: 'secret', now: T0 + 25 * HOUR });
+  assert.deepEqual(r.body.poll.days, { '2026-12-10': { peek: 1 }, '2026-12-11': { midnight: 1 } });
+});

@@ -1,0 +1,18 @@
+# The polls on NekoSurf's Boards tab. See README.md.
+name = "nekosurf-polls"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# The polls' pictures, served as they are: public/polls/...
+[assets]
+directory = "./public"
+
+# Keep no request logs: the votes are all it should know.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nekosurf-polls"
+database_id = "f69e408c-d287-4dc0-90d8-cfcb9114f5a2"

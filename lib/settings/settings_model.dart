@@ -177,6 +177,7 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'coverInAppSwitcher',
     'historyThisSessionOnly',
     'showContinueReading',
+    'showPolls',
     'archivesOff',
   };
 
@@ -340,6 +341,9 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'showContinueReading',
     true,
   );
+
+  /// The Boards tab shows the developer's polls, while one runs.
+  late final Setting<bool> showPolls = _bool('showPolls', true);
 
   /// The Saved tab shows the latest saves first.
   late final Setting<bool> savedNewestFirst = _bool('savedNewestFirst', true);
