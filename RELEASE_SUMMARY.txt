@@ -1,1 +1,1 @@
-A new app icon, the cat surfing a wave, with 24 more to pick from in Settings, the original among them; the developer's polls on the Boards tab; and the Saved tab can show your saves in a random order.
+A new app icon, the cat surfing a wave, with 24 more to pick from in Settings, the original among them; the developer's polls on the Boards tab; the Saved tab can show your saves in a random order; and swiping anywhere to go back can be turned off.

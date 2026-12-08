@@ -5,13 +5,21 @@ import 'package:flutter_test/flutter_test.dart';
 
 const Key _pageKey = Key('page');
 
-/// A home screen with [page] open over it, in a [BackSwipePageRoute].
-Future<NavigatorState> _openPage(WidgetTester tester, Widget page) async {
+/// A home screen with [page] open over it, in a [BackSwipePageRoute];
+/// [anywhere] off as with Swipe anywhere to go back off in Settings.
+Future<NavigatorState> _openPage(
+  WidgetTester tester,
+  Widget page, {
+  bool anywhere = true,
+}) async {
   final GlobalKey<NavigatorState> navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(
-    MaterialApp(
-      navigatorKey: navigator,
-      home: const Scaffold(body: Text('home')),
+    BackSwipeAnywhere(
+      enabled: anywhere,
+      child: MaterialApp(
+        navigatorKey: navigator,
+        home: const Scaffold(body: Text('home')),
+      ),
     ),
   );
   navigator.currentState!.push(
@@ -205,6 +213,71 @@ void main() {
       expect(_onPage(tester), isFalse);
     },
   );
+
+  group('with Swipe anywhere to go back off', () {
+    testWidgets('a swipe from the middle stays on the page', (tester) async {
+      final NavigatorState navigator = await _openPage(
+        tester,
+        const Text('page'),
+        anywhere: false,
+      );
+
+      await _drag(tester, const Offset(450, 0));
+
+      expect(_onPage(tester), isTrue);
+      expect(navigator.userGestureInProgress, isFalse);
+    });
+
+    testWidgets(
+      'a swipe from the left edge still goes back',
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      (tester) async {
+        await _openPage(tester, const Text('page'), anywhere: false);
+
+        await tester.timedDragFrom(
+          Offset(5, tester.getCenter(find.byKey(_pageKey)).dy),
+          const Offset(450, 0),
+          const Duration(seconds: 1),
+        );
+        await tester.pumpAndSettle();
+
+        expect(_onPage(tester), isFalse);
+      },
+    );
+
+    testWidgets('a row with actions keeps a swipe right to itself', (
+      tester,
+    ) async {
+      await _openPage(
+        tester,
+        ListView(
+          children: [
+            Slidable(
+              endActionPane: ActionPane(
+                motion: const BehindMotion(),
+                children: [
+                  SlidableAction(onPressed: (_) {}, icon: Icons.delete),
+                ],
+              ),
+              child: const SlidableBackSwipe(
+                child: SizedBox(height: 300, child: Text('row')),
+              ),
+            ),
+          ],
+        ),
+        anywhere: false,
+      );
+
+      await tester.timedDrag(
+        find.text('row'),
+        const Offset(450, 0),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+
+      expect(_onPage(tester), isTrue);
+    });
+  });
 
   testWidgets('does nothing on the first page, with nothing to go back to', (
     tester,

@@ -178,6 +178,7 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'historyThisSessionOnly',
     'showContinueReading',
     'showPolls',
+    'swipeAnywhereToGoBack',
     'archivesOff',
   };
 
@@ -323,6 +324,13 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     true,
   );
   late final Setting<bool> showStickyThreads = _bool('showStickyThreads', true);
+
+  /// A swipe to the right from anywhere on a page goes back; off, only one
+  /// from the screen's edge does.
+  late final Setting<bool> swipeAnywhereToGoBack = _bool(
+    'swipeAnywhereToGoBack',
+    true,
+  );
 
   /// Threads matching a thread filter are left out; when off, they're shown
   /// dimmed, to check what the filters catch.

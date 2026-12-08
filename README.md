@@ -46,7 +46,7 @@
 - Bookmarks that show when a thread is archived or deleted
 - Look for a deleted thread in the archives that keep its board, like Desuarchive, 4plebs, warosu or archived.moe, to read it after it's gone from 4chan, and turn off any archive you'd rather not have asked
 - Threads can open where you left off, with what you haven't read counted, a button to jump to the next unread post (or to mark them all as read in one go) and new replies marked until you've seen them, and a history keeps the ones you visited
-- Swipe right anywhere on a page to go back
+- Swipe right anywhere on a page to go back (or, set in Settings, only from the edge)
 
 ### 🎬 Watch and save
 

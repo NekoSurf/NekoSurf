@@ -128,6 +128,24 @@ class BrowsingSettings extends StatelessWidget {
     return Column(
       children: [
         SettingsGroup(
+          title: 'Navigation',
+          footer:
+              'Off, only a swipe from the left edge of the screen goes back, '
+              'so a sideways drag while scrolling stays on the page.',
+          children: [
+            SettingsRow(
+              icon: CupertinoIcons.hand_draw_fill,
+              color: const Color(0xFF38BDF8),
+              title: 'Swipe anywhere to go back',
+              subtitle: 'Swipe right from anywhere on a page',
+              trailing: SettingsSwitch(
+                value: settings.swipeAnywhereToGoBack.value,
+                onChanged: settings.swipeAnywhereToGoBack.set,
+              ),
+            ),
+          ],
+        ),
+        SettingsGroup(
           title: 'Boards',
           footer:
               'Boards open in this order. To change it for one board, use the '

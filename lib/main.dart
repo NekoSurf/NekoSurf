@@ -24,6 +24,7 @@ import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/settings/synced_items.dart';
 import 'package:flutter_chan/sync/cloud_sync.dart';
 import 'package:flutter_chan/ui/app_restart.dart';
+import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/holiday_fall.dart';
 import 'package:flutter_chan/ui/holidays.dart';
@@ -393,7 +394,12 @@ class _AppWithThemeState extends State<AppWithTheme>
           statusBarBrightness: brightness,
           statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
         ),
-        child: _buildApp(brightness, themeColor, falling),
+        child: BackSwipeAnywhere(
+          enabled: context.select<SettingsProvider, bool>(
+            (s) => s.swipeAnywhereToGoBack.value,
+          ),
+          child: _buildApp(brightness, themeColor, falling),
+        ),
       ),
     );
   }

@@ -12,3 +12,6 @@
 
 ### 🔀 Random order in the Saved tab
 - Pick Random in the Saved tab's menu, next to Newest first and Oldest first, to see your saves in a shuffled order; it stays that way next time, with a new shuffle each time you open the app or pick Random again
+
+### 👈 Turn off swiping anywhere to go back
+- Turn off Settings → Swipe anywhere to go back and only a swipe from the left edge of the screen goes back, so a sideways drag while scrolling stays on the page

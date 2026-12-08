@@ -11,6 +11,8 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 /// Drags that something on the page wants come first, so a video's scrubbing
 /// keeps working. A page that needs sideways drags for itself, like the
 /// fullscreen viewer, should stay a plain route.
+///
+/// Under a [BackSwipeAnywhere] that's off, only the edge swipe goes back.
 class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
   BackSwipePageRoute({
     required super.builder,
@@ -154,6 +156,28 @@ class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
   }
 }
 
+/// Whether the pages below go back when swiped from anywhere on them; off,
+/// only a swipe from the screen's edge does, so a sideways drag while
+/// scrolling stays on the page. On where there's none.
+class BackSwipeAnywhere extends InheritedWidget {
+  const BackSwipeAnywhere({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  final bool enabled;
+
+  /// Read as a swipe starts, so a page needn't be rebuilt when it changes.
+  static bool isEnabled(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<BackSwipeAnywhere>()?.enabled ??
+      true;
+
+  @override
+  bool updateShouldNotify(BackSwipeAnywhere oldWidget) =>
+      enabled != oldWidget.enabled;
+}
+
 class _BackSwipeDetector extends StatefulWidget {
   const _BackSwipeDetector({required this.route, required this.child});
 
@@ -171,8 +195,11 @@ class _BackSwipeDetectorState extends State<_BackSwipeDetector> {
 
   double get _width => context.size!.width;
 
+  bool get _canSwipe =>
+      widget.route.popGestureEnabled && BackSwipeAnywhere.isEnabled(context);
+
   void _addPointerFirst(PointerDownEvent event) {
-    if (widget.route.popGestureEnabled) {
+    if (_canSwipe) {
       _addedFirst = event.pointer;
       _recognizer.addPointer(event);
     }
@@ -211,7 +238,7 @@ class _BackSwipeDetectorState extends State<_BackSwipeDetector> {
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (PointerDownEvent event) {
-        if (event.pointer != _addedFirst && widget.route.popGestureEnabled) {
+        if (event.pointer != _addedFirst && _canSwipe) {
           _recognizer.addPointer(event);
         }
       },
