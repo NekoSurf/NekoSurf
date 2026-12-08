@@ -28,6 +28,18 @@
 		A1C0E1C0090000000000B009 /* AppIcon-Yotsuba.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0090000000000A009 /* AppIcon-Yotsuba.icon */; };
 		A1C0E1C00A0000000000B00A /* AppIcon-YotsubaB.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C00A0000000000A00A /* AppIcon-YotsubaB.icon */; };
 		A1C0E1C00B0000000000B00B /* AppIcon-Graphite.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C00B0000000000A00B /* AppIcon-Graphite.icon */; };
+		A1C0E1C00C0000000000B00C /* AppIcon-Glass.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C00C0000000000A00C /* AppIcon-Glass.icon */; };
+		A1C0E1C00D0000000000B00D /* AppIcon-Deep.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C00D0000000000A00D /* AppIcon-Deep.icon */; };
+		A1C0E1C00E0000000000B00E /* AppIcon-Frost.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C00E0000000000A00E /* AppIcon-Frost.icon */; };
+		A1C0E1C00F0000000000B00F /* AppIcon-Neon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C00F0000000000A00F /* AppIcon-Neon.icon */; };
+		A1C0E1C0100000000000B010 /* AppIcon-Surf.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0100000000000A010 /* AppIcon-Surf.icon */; };
+		A1C0E1C0110000000000B011 /* AppIcon-Minimal.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0110000000000A011 /* AppIcon-Minimal.icon */; };
+		A1C0E1C0120000000000B012 /* AppIcon-Ink.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0120000000000A012 /* AppIcon-Ink.icon */; };
+		A1C0E1C0150000000000B015 /* AppIcon-Nya.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0150000000000A015 /* AppIcon-Nya.icon */; };
+		A1C0E1C0160000000000B016 /* AppIcon-NyaNeon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0160000000000A016 /* AppIcon-NyaNeon.icon */; };
+		A1C0E1C0170000000000B017 /* AppIcon-Sleepy.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0170000000000A017 /* AppIcon-Sleepy.icon */; };
+		A1C0E1C0180000000000B018 /* AppIcon-Peek.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0180000000000A018 /* AppIcon-Peek.icon */; };
+		A1C0E1C0190000000000B019 /* AppIcon-PeekNight.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1C0E1C0190000000000A019 /* AppIcon-PeekNight.icon */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -72,6 +84,18 @@
 		A1C0E1C0090000000000A009 /* AppIcon-Yotsuba.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Yotsuba.icon; sourceTree = "<group>"; };
 		A1C0E1C00A0000000000A00A /* AppIcon-YotsubaB.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-YotsubaB.icon; sourceTree = "<group>"; };
 		A1C0E1C00B0000000000A00B /* AppIcon-Graphite.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Graphite.icon; sourceTree = "<group>"; };
+		A1C0E1C00C0000000000A00C /* AppIcon-Glass.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Glass.icon; sourceTree = "<group>"; };
+		A1C0E1C00D0000000000A00D /* AppIcon-Deep.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Deep.icon; sourceTree = "<group>"; };
+		A1C0E1C00E0000000000A00E /* AppIcon-Frost.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Frost.icon; sourceTree = "<group>"; };
+		A1C0E1C00F0000000000A00F /* AppIcon-Neon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Neon.icon; sourceTree = "<group>"; };
+		A1C0E1C0100000000000A010 /* AppIcon-Surf.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Surf.icon; sourceTree = "<group>"; };
+		A1C0E1C0110000000000A011 /* AppIcon-Minimal.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Minimal.icon; sourceTree = "<group>"; };
+		A1C0E1C0120000000000A012 /* AppIcon-Ink.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Ink.icon; sourceTree = "<group>"; };
+		A1C0E1C0150000000000A015 /* AppIcon-Nya.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Nya.icon; sourceTree = "<group>"; };
+		A1C0E1C0160000000000A016 /* AppIcon-NyaNeon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-NyaNeon.icon; sourceTree = "<group>"; };
+		A1C0E1C0170000000000A017 /* AppIcon-Sleepy.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Sleepy.icon; sourceTree = "<group>"; };
+		A1C0E1C0180000000000A018 /* AppIcon-Peek.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-Peek.icon; sourceTree = "<group>"; };
+		A1C0E1C0190000000000A019 /* AppIcon-PeekNight.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon-PeekNight.icon; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -140,6 +164,18 @@
 				A1C0E1C0090000000000A009 /* AppIcon-Yotsuba.icon */,
 				A1C0E1C00A0000000000A00A /* AppIcon-YotsubaB.icon */,
 				A1C0E1C00B0000000000A00B /* AppIcon-Graphite.icon */,
+				A1C0E1C00C0000000000A00C /* AppIcon-Glass.icon */,
+				A1C0E1C00D0000000000A00D /* AppIcon-Deep.icon */,
+				A1C0E1C00E0000000000A00E /* AppIcon-Frost.icon */,
+				A1C0E1C00F0000000000A00F /* AppIcon-Neon.icon */,
+				A1C0E1C0100000000000A010 /* AppIcon-Surf.icon */,
+				A1C0E1C0110000000000A011 /* AppIcon-Minimal.icon */,
+				A1C0E1C0120000000000A012 /* AppIcon-Ink.icon */,
+				A1C0E1C0150000000000A015 /* AppIcon-Nya.icon */,
+				A1C0E1C0160000000000A016 /* AppIcon-NyaNeon.icon */,
+				A1C0E1C0170000000000A017 /* AppIcon-Sleepy.icon */,
+				A1C0E1C0180000000000A018 /* AppIcon-Peek.icon */,
+				A1C0E1C0190000000000A019 /* AppIcon-PeekNight.icon */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -227,6 +263,18 @@
 				A1C0E1C0090000000000B009 /* AppIcon-Yotsuba.icon in Resources */,
 				A1C0E1C00A0000000000B00A /* AppIcon-YotsubaB.icon in Resources */,
 				A1C0E1C00B0000000000B00B /* AppIcon-Graphite.icon in Resources */,
+				A1C0E1C00C0000000000B00C /* AppIcon-Glass.icon in Resources */,
+				A1C0E1C00D0000000000B00D /* AppIcon-Deep.icon in Resources */,
+				A1C0E1C00E0000000000B00E /* AppIcon-Frost.icon in Resources */,
+				A1C0E1C00F0000000000B00F /* AppIcon-Neon.icon in Resources */,
+				A1C0E1C0100000000000B010 /* AppIcon-Surf.icon in Resources */,
+				A1C0E1C0110000000000B011 /* AppIcon-Minimal.icon in Resources */,
+				A1C0E1C0120000000000B012 /* AppIcon-Ink.icon in Resources */,
+				A1C0E1C0150000000000B015 /* AppIcon-Nya.icon in Resources */,
+				A1C0E1C0160000000000B016 /* AppIcon-NyaNeon.icon in Resources */,
+				A1C0E1C0170000000000B017 /* AppIcon-Sleepy.icon in Resources */,
+				A1C0E1C0180000000000B018 /* AppIcon-Peek.icon in Resources */,
+				A1C0E1C0190000000000B019 /* AppIcon-PeekNight.icon in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -355,7 +403,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-OG AppIcon-Sky AppIcon-Lagoon AppIcon-Ocean AppIcon-Daylight AppIcon-Sunset AppIcon-Sakura AppIcon-Tangerine AppIcon-Greentext AppIcon-Yotsuba AppIcon-YotsubaB AppIcon-Graphite";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Sky AppIcon-Lagoon AppIcon-Ocean AppIcon-Daylight AppIcon-Sunset AppIcon-Sakura AppIcon-Tangerine AppIcon-Greentext AppIcon-Yotsuba AppIcon-YotsubaB AppIcon-Graphite AppIcon-Glass AppIcon-Deep AppIcon-Frost AppIcon-Neon AppIcon-Minimal AppIcon-Ink AppIcon-Nya AppIcon-NyaNeon AppIcon-Sleepy AppIcon-Peek AppIcon-PeekNight AppIcon-Surf AppIcon-OG";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -500,7 +548,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 9740EEB21CF90195004384FC /* Debug.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-OG AppIcon-Sky AppIcon-Lagoon AppIcon-Ocean AppIcon-Daylight AppIcon-Sunset AppIcon-Sakura AppIcon-Tangerine AppIcon-Greentext AppIcon-Yotsuba AppIcon-YotsubaB AppIcon-Graphite";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Sky AppIcon-Lagoon AppIcon-Ocean AppIcon-Daylight AppIcon-Sunset AppIcon-Sakura AppIcon-Tangerine AppIcon-Greentext AppIcon-Yotsuba AppIcon-YotsubaB AppIcon-Graphite AppIcon-Glass AppIcon-Deep AppIcon-Frost AppIcon-Neon AppIcon-Minimal AppIcon-Ink AppIcon-Nya AppIcon-NyaNeon AppIcon-Sleepy AppIcon-Peek AppIcon-PeekNight AppIcon-Surf AppIcon-OG";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_MODULES = YES;
@@ -537,7 +585,7 @@
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 7AFA3C8E1D35360C0083082E /* Release.xcconfig */;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-OG AppIcon-Sky AppIcon-Lagoon AppIcon-Ocean AppIcon-Daylight AppIcon-Sunset AppIcon-Sakura AppIcon-Tangerine AppIcon-Greentext AppIcon-Yotsuba AppIcon-YotsubaB AppIcon-Graphite";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Sky AppIcon-Lagoon AppIcon-Ocean AppIcon-Daylight AppIcon-Sunset AppIcon-Sakura AppIcon-Tangerine AppIcon-Greentext AppIcon-Yotsuba AppIcon-YotsubaB AppIcon-Graphite AppIcon-Glass AppIcon-Deep AppIcon-Frost AppIcon-Neon AppIcon-Minimal AppIcon-Ink AppIcon-Nya AppIcon-NyaNeon AppIcon-Sleepy AppIcon-Peek AppIcon-PeekNight AppIcon-Surf AppIcon-OG";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CLANG_ENABLE_MODULES = YES;

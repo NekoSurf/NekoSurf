@@ -226,5 +226,65 @@
     "glow": "#FFFFFF",
     "glowStrength": 0.5,
     "edge": "#8B94A3"
+  },
+  {
+    "id": "Glass",
+    "title": "Glass",
+    "art": "glass"
+  },
+  {
+    "id": "Deep",
+    "title": "Deep",
+    "art": "deep"
+  },
+  {
+    "id": "Frost",
+    "title": "Frost",
+    "art": "frost"
+  },
+  {
+    "id": "Neon",
+    "title": "Neon",
+    "art": "neon"
+  },
+  {
+    "id": "Minimal",
+    "title": "Minimal",
+    "art": "minimal"
+  },
+  {
+    "id": "Ink",
+    "title": "Ink",
+    "art": "ink"
+  },
+  {
+    "id": "Nya",
+    "title": ":3",
+    "art": "nya"
+  },
+  {
+    "id": "NyaNeon",
+    "title": ":3 Neon",
+    "art": "nyaNeon"
+  },
+  {
+    "id": "Sleepy",
+    "title": "Sleepy",
+    "art": "sleepy"
+  },
+  {
+    "id": "Peek",
+    "title": "Peek",
+    "art": "peek"
+  },
+  {
+    "id": "PeekNight",
+    "title": "Peek Night",
+    "art": "peekNight"
+  },
+  {
+    "id": "Surf",
+    "title": "Surf",
+    "art": "surf"
   }
 ]

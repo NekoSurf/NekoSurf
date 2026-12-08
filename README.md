@@ -67,7 +67,7 @@
 ### 🎨 Make it yours
 
 - NekoSurf's own look to begin with, dark like its website, with its grid and glow; or light, dark or following your phone in 15 color themes that tint the whole app, pure black for OLED screens, or 4chan's own styles: Yotsuba, Yotsuba B, Futaba, Burichan, Tomorrow and Photon
-- 13 app icons to pick from in Settings: the cat surfing a wave in Midnight, its new look, and in 11 other colors, or the original icon
+- 25 app icons to pick from in Settings: the cat surfing a wave in Midnight, its new look, and in 15 other colors and styles; 8 other drawings, from a sunset surf to a cat peeking out of the sea; and the original icon
 - Holiday colors on Christmas, Halloween, New Year's, Valentine's, St. Patrick's and Easter, with snow, leaves or confetti falling over the app; or keep one all year
 - Make the text of posts in threads smaller or larger, and their images smaller, down to a thumbnail beside the text that opens the full image when you tap it
 

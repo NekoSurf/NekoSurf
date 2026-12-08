@@ -3,6 +3,8 @@
 // - ios/Runner/AppIcon.icon (the first palette, the app's own icon) and
 //   ios/Runner/AppIcon-<id>.icon for the others: Icon Composer files, the
 //   cat and the wave as glass layers over the tile, with a glow under them.
+//   A palette that names an "art" is one of the pictures in art.js instead,
+//   as one flat layer.
 // - Android adaptive icons: res/mipmap-anydpi-v26/app_icon_<id>.xml, with
 //   their layers in res/drawable-xxxhdpi.
 // - assets/app_icons/<id>.png, the pictures the picker shows, and og.png
@@ -21,6 +23,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 
 const root = process.cwd();
+const arts = require('./art');
 const palettes = JSON.parse(fs.readFileSync(path.join(__dirname, 'palettes.json'), 'utf8'));
 
 // The shapes, on Icon Composer's 1024-point canvas.
@@ -104,16 +107,36 @@ function iconJson(p) {
   };
 }
 
+// A picture from art.js, as one flat layer over its color.
+const artIconJson = (a) => ({
+  fill: { solid: color(a.tile) },
+  groups: [{
+    layers: [{ 'blend-mode': 'normal', glass: false, hidden: false, 'image-name': 'Art.png', name: 'Art', opacity: 1, position: at(1) }],
+    lighting: 'individual', name: 'Art', opacity: 1,
+    shadow: { kind: 'none', opacity: 0.5 }, specular: false,
+    translucency: { enabled: false, value: 0.5 },
+  }],
+  'supported-platforms': { circles: ['watchOS'], squares: 'shared' },
+});
+
 // Icon Composer writes its JSON like this.
 const iconComposerJson = (value) => JSON.stringify(value, null, 2).replace(/": /g, '" : ') + '\n';
 
-const androidXml = (key) => `<?xml version="1.0" encoding="utf-8"?>
+const androidXml = (key, { fore = `app_icon_${key}_fore`, mono = 'app_icon_mono' } = {}) => `<?xml version="1.0" encoding="utf-8"?>
 <!-- Drawn by tool/app_icons/generate.js -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/app_icon_${key}_back"/>
-    <foreground android:drawable="@drawable/app_icon_${key}_fore"/>
-    <monochrome android:drawable="@drawable/app_icon_mono"/>
+    <foreground android:drawable="@drawable/${fore}"/>
+    <monochrome android:drawable="@drawable/${mono}"/>
 </adaptive-icon>
+`;
+
+// The foreground of the pictures from art.js, which are all background.
+const CLEAR_XML = `<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn by tool/app_icons/generate.js: nothing, over a picture from art.js -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#00000000"/>
+</shape>
 `;
 
 const key = (p) => p.id.toLowerCase();
@@ -125,12 +148,22 @@ function writeFile(file, data) {
 
 (async () => {
   const browser = await chromium.launch();
-  const page = await browser.newPage({ deviceScaleFactor: 1 });
+  // Every page is 600 points square: Chrome draws a page much smaller wrongly,
+  // and one much bigger may repeat its top at the bottom or tear. A picture
+  // over 512 is drawn at half size on a 2x screen instead.
+  const pages = [];
+  for (const scale of [1, 2]) {
+    const page = await browser.newPage({ deviceScaleFactor: scale, viewport: { width: 600, height: 600 } });
+    pages.push(page);
+  }
   async function png(markup, size, file) {
-    await page.setViewportSize({ width: size, height: size });
-    await page.setContent(`<html><body style="margin:0;background:transparent">${markup}</body></html>`);
+    const half = size > 512;
+    const page = pages[half ? 1 : 0];
+    const zoom = half ? 'zoom:0.5;' : '';
+    await page.setContent(`<html><body style="${zoom}margin:0;background:transparent">${markup}</body></html>`);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    await page.screenshot({ path: file, omitBackground: true, clip: { x: 0, y: 0, width: size, height: size } });
+    const box = half ? size / 2 : size;
+    await page.screenshot({ path: file, omitBackground: true, scale: 'device', clip: { x: 0, y: 0, width: box, height: box } });
   }
 
   const res = path.join(root, 'android/app/src/main/res');
@@ -138,7 +171,24 @@ function writeFile(file, data) {
   // its masks show at most.
   const wide = '-256 -256 1536 1536';
 
+  writeFile(path.join(res, 'drawable/app_icon_clear.xml'), CLEAR_XML);
+
   for (const [i, p] of palettes.entries()) {
+    if (p.art) {
+      const a = arts[p.art]();
+      const bundle = path.join(root, 'ios/Runner', `AppIcon-${p.id}.icon`);
+      fs.rmSync(bundle, { recursive: true, force: true });
+      writeFile(path.join(bundle, 'icon.json'), iconComposerJson(artIconJson(a)));
+      await png(svg('0 0 1024 1024', 1024, a.body), 1024, path.join(bundle, 'Assets/Art.png'));
+      await png(svg(wide, 432, a.body), 432, path.join(res, `drawable-xxxhdpi/app_icon_${key(p)}_back.png`));
+      await png(svg(wide, 432, a.mono), 432, path.join(res, `drawable-xxxhdpi/app_icon_${key(p)}_mono.png`));
+      writeFile(path.join(res, `mipmap-anydpi-v26/app_icon_${key(p)}.xml`),
+        androidXml(key(p), { fore: 'app_icon_clear', mono: `app_icon_${key(p)}_mono` }));
+      const whole = `<defs><clipPath id="mask"><path d="${MASK}"/></clipPath></defs><g clip-path="url(#mask)">${a.body}</g>`;
+      await png(svg('0 0 1024 1024', 192, whole), 192, path.join(root, `assets/app_icons/${key(p)}.png`));
+      continue;
+    }
+
     const d = `<defs>${defs(p)}</defs>`;
 
     const bundle = path.join(root, 'ios/Runner', i === 0 ? 'AppIcon.icon' : `AppIcon-${p.id}.icon`);

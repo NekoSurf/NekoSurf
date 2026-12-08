@@ -13,7 +13,6 @@ import 'package:flutter_chan/ui/toast.dart';
 /// on Android an activity-alias, `Icon<id>`, in AndroidManifest.xml.
 enum AppIcon {
   midnight('Midnight', 'Midnight'),
-  og('OG', 'OG'),
   sky('Sky', 'Sky'),
   lagoon('Lagoon', 'Lagoon'),
   ocean('Ocean', 'Ocean'),
@@ -24,7 +23,20 @@ enum AppIcon {
   greentext('Greentext', 'Greentext'),
   yotsuba('Yotsuba', 'Yotsuba'),
   yotsubaB('YotsubaB', 'Yotsuba B'),
-  graphite('Graphite', 'Graphite');
+  graphite('Graphite', 'Graphite'),
+  glass('Glass', 'Glass'),
+  deep('Deep', 'Deep'),
+  frost('Frost', 'Frost'),
+  neon('Neon', 'Neon'),
+  minimal('Minimal', 'Minimal'),
+  ink('Ink', 'Ink'),
+  nya('Nya', ':3'),
+  nyaNeon('NyaNeon', ':3 Neon'),
+  sleepy('Sleepy', 'Sleepy'),
+  peek('Peek', 'Peek'),
+  peekNight('PeekNight', 'Peek Night'),
+  surf('Surf', 'Surf'),
+  og('OG', 'OG');
 
   const AppIcon(this.id, this.title);
 
