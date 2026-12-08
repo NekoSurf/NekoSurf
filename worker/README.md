@@ -9,6 +9,8 @@ under "NekoSurf's poll server": keep it true when this changes.
 
 - `src/polls.js`: everything, as `handle(request, env)`; `src/index.js` is
   the Worker around it.
+- `public/admin.html`: the page for running polls, at `/admin`;
+  `public/_headers` keeps it out of other sites' frames.
 - `test/`: run with `node --test 'test/*.test.js'` (Node 24, for its own
   SQLite). CI runs them in Checks.
 
@@ -30,7 +32,13 @@ npx wrangler deploy
 
 ## Running a poll
 
-Start one (or change it) with a PUT, as JSON. `options` are 2 to 20, each with
+The easy way is the page at `https://nekosurf-polls.<account>.workers.dev/admin`:
+sign in with the `ADMIN_TOKEN` (kept in that browser only), then start,
+change, end or delete polls, and see their results and votes each day. It
+shows each poll as the app will. Without the token the page can do nothing.
+Its list of app icons is `AppIcon`'s, which a test checks.
+
+Or with curl: start one (or change it) with a PUT, as JSON. `options` are 2 to 20, each with
 an `id` and a `title`, and a picture if you like: `image`, a PNG in
 `public/polls/` (served by the Worker, so `npx wrangler deploy` after adding
 one; about 256 pixels square, with its corners rounded off), or `icon`, an
@@ -49,8 +57,11 @@ curl -X PUT "$POLLS/v1/admin/polls/tabs-2027-01" \
          {"id": "saved", "title": "Saved"}]}'
 ```
 
-- Results, with the votes each day (`days`), to spot a flood: `curl "$POLLS/v1/admin/polls/icon-2026-12" -H "Authorization: Bearer $ADMIN_TOKEN"`
-- End it now: the same address with `/end`, as a POST.
+- Every poll, with its state and votes: `curl "$POLLS/v1/admin/polls" -H "Authorization: Bearer $ADMIN_TOKEN"`
+- Results, with the votes each day (`days`), to spot a flood: `curl "$POLLS/v1/admin/polls/tabs-2027-01" -H "Authorization: Bearer $ADMIN_TOKEN"`
+- End it now: the same address with `/end`, as a POST. The app shows it with
+  its results for three more days.
+- Delete it and its votes for good: the same address, as a DELETE.
 
 An install's id is made up by the app, so a script could vote with many:
 the server trusts the voters, keeping nothing about where a vote came from.
@@ -70,4 +81,5 @@ npx wrangler dev --ip 127.0.0.1 --port 8787
 ```
 
 and build the app with `--dart-define=POLLS_SERVER=http://127.0.0.1:8787`
-(the iOS simulator reaches the Mac at 127.0.0.1).
+(the iOS simulator reaches the Mac at 127.0.0.1). The admin page is at
+`http://127.0.0.1:8787/admin`, with the token `local-test-token`.

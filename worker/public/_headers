@@ -1,0 +1,7 @@
+# The admin page (admin.html): never in a frame on another site, and nothing
+# loaded from elsewhere.
+/admin*
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+  Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'

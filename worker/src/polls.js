@@ -11,12 +11,16 @@
 // Each install votes once. Its id is made up by the app, so a script could
 // make up many; the votes each day (in admin's results) show such a flood.
 //
-// For the maintainer, with "Authorization: Bearer <ADMIN_TOKEN>":
-//   PUT  /v1/admin/polls/<id>      {question, options, starts?, ends}: starts or
-//                                  changes a poll
-//   POST /v1/admin/polls/<id>/end  ends it now
-//   GET  /v1/admin/polls/<id>      the poll with its results, and the votes
-//                                  each day, to spot a flood
+// For the maintainer, with "Authorization: Bearer <ADMIN_TOKEN>" (the page
+// for it is public/admin.html, at /admin):
+//   GET    /v1/admin/polls            every poll, the latest to start first,
+//                                     with its state and number of votes
+//   PUT    /v1/admin/polls/<id>       {question, options, starts?, ends}: starts
+//                                     or changes a poll
+//   POST   /v1/admin/polls/<id>/end   ends it now
+//   GET    /v1/admin/polls/<id>       the poll with its results, and the votes
+//                                     each day, to spot a flood
+//   DELETE /v1/admin/polls/<id>       deletes it and its votes, for good
 
 /// How long an ended poll still shows, with its results.
 export const SHOW_ENDED_FOR = 3 * 24 * 60 * 60 * 1000;
@@ -95,16 +99,38 @@ async function admin(request, env, path, now) {
   if (!token || request.headers.get('authorization') !== `Bearer ${token}`) {
     return fail(401, 'unauthorized');
   }
+  const db = env.DB;
+  if (path === '/v1/admin/polls') {
+    if (request.method !== 'GET') return fail(405, 'method not allowed');
+    const { results: rows } = await db
+      .prepare('SELECT p.id, p.question, p.starts, p.ends, COUNT(v.install) AS votes FROM polls p ' +
+        'LEFT JOIN votes v ON v.poll = p.id GROUP BY p.id ORDER BY p.starts DESC')
+      .all();
+    return json({
+      polls: rows.map((r) => ({
+        id: r.id,
+        question: r.question,
+        starts: new Date(r.starts).toISOString(),
+        ends: new Date(r.ends).toISOString(),
+        state: now < r.starts ? 'scheduled' : now < r.ends ? 'running' : 'ended',
+        votes: r.votes,
+      })),
+    });
+  }
   const match = path.match(/^\/v1\/admin\/polls\/([^/]+)(\/end)?$/);
   if (!match || !ID.test(match[1])) {
     return fail(404, 'not found');
   }
   const id = match[1];
-  const db = env.DB;
   if (match[2]) {
     if (request.method !== 'POST') return fail(405, 'method not allowed');
     const { meta } = await db.prepare('UPDATE polls SET ends = ?1 WHERE id = ?2 AND ends > ?1').bind(now, id).run();
     return meta.changes ? json({ ended: id }) : fail(404, 'no running poll with that id');
+  }
+  if (request.method === 'DELETE') {
+    await db.prepare('DELETE FROM votes WHERE poll = ?').bind(id).run();
+    const { meta } = await db.prepare('DELETE FROM polls WHERE id = ?').bind(id).run();
+    return meta.changes ? json({ deleted: id }) : fail(404, 'no poll with that id');
   }
   if (request.method === 'PUT') {
     const body = await readJson(request);

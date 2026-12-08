@@ -159,3 +159,31 @@ test('admin sees the votes each day', async () => {
   const r = await call('GET', '/v1/admin/polls/icons', null, { token: 'secret', now: T0 + 25 * HOUR });
   assert.deepEqual(r.body.poll.days, { '2026-12-10': { peek: 1 }, '2026-12-11': { midnight: 1 } });
 });
+
+test('admin lists every poll, the latest to start first, with its state and votes', async () => {
+  const { call, start } = setUp();
+  await start('old', { starts: new Date(T0 - 96 * HOUR).toISOString(), ends: new Date(T0 - 48 * HOUR).toISOString() });
+  await start('now');
+  await start('later', { starts: new Date(T0 + HOUR).toISOString() });
+  await call('POST', '/v1/vote', { install: A, poll: 'now', option: 'peek' });
+  await call('POST', '/v1/vote', { install: B, poll: 'now', option: 'peek' });
+  assert.equal((await call('GET', '/v1/admin/polls')).status, 401);
+  const { polls } = (await call('GET', '/v1/admin/polls', null, { token: 'secret' })).body;
+  assert.deepEqual(polls.map((p) => [p.id, p.state, p.votes]), [['later', 'scheduled', 0], ['now', 'running', 2], ['old', 'ended', 0]]);
+  assert.equal(polls[1].question, 'Which icon should NekoSurf wear?');
+});
+
+test('admin deletes a poll and its votes', async () => {
+  const { call, start } = setUp();
+  await start();
+  await call('POST', '/v1/vote', { install: A, poll: 'icons', option: 'peek' });
+  assert.equal((await call('DELETE', '/v1/admin/polls/icons')).status, 401);
+  assert.equal((await call('DELETE', '/v1/admin/polls/icons', null, { token: 'secret' })).status, 200);
+  assert.equal((await call('GET', `/v1/poll?install=${A}`)).body.poll, null);
+  assert.deepEqual((await call('GET', '/v1/admin/polls', null, { token: 'secret' })).body.polls, []);
+  // Its votes went with it: a poll started again under its name starts from none.
+  await start();
+  assert.equal((await call('GET', `/v1/poll?install=${A}`)).body.poll.mine, null);
+  assert.equal((await call('DELETE', '/v1/admin/polls/icons/x', null, { token: 'secret' })).status, 404);
+  assert.equal((await call('DELETE', '/v1/admin/polls/gone', null, { token: 'secret' })).status, 404);
+});

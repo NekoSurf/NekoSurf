@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>NekoSurf polls</title>
+<!--
+  The maintainer's page for the polls on NekoSurf's Boards tab, at /admin.
+  It does everything through /v1/admin/... (src/polls.js) with the admin
+  token, which it keeps in this browser only. Without the token the page
+  can do nothing.
+-->
+<style>
+  :root {
+    --accent: #6dd4ec; --accent-2: #a78bfa; --danger: #f87171;
+    --bg: #08090d; --bg-1: #0e1018; --bg-2: #141520;
+    --border: rgba(109, 212, 236, 0.15); --subtle: rgba(255, 255, 255, 0.07);
+    --text: #e8eaf0; --muted: #8a8fa8; --dim: #5a5f76;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, sans-serif;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+  header h1 { font-size: 20px; margin: 0; flex: 1; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .card { background: var(--bg-1); border: 1px solid var(--subtle); border-radius: 16px; padding: 16px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .q { font-weight: 700; margin: 4px 0; overflow-wrap: anywhere; }
+  .chip { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; }
+  .running { background: rgba(109, 212, 236, .15); color: var(--accent); }
+  .scheduled { background: rgba(167, 139, 250, .15); color: var(--accent-2); }
+  .ended { background: var(--subtle); color: var(--muted); }
+  button, .button {
+    font: inherit; font-size: 14px; font-weight: 600; color: var(--text); background: var(--bg-2);
+    border: 1px solid var(--subtle); border-radius: 10px; padding: 7px 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--border); }
+  button.primary { background: var(--accent); color: #06121a; border-color: var(--accent); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input, select {
+    font: inherit; color: var(--text); background: var(--bg-2); border: 1px solid var(--subtle);
+    border-radius: 10px; padding: 8px 10px; width: 100%;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  input[readonly] { color: var(--muted); }
+  .option { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; }
+  .option .picture { grid-column: 1 / 3; display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+  .hint { font-size: 12px; color: var(--dim); margin-top: 4px; }
+  .bar { height: 8px; background: var(--subtle); border-radius: 8px; overflow: hidden; margin: 4px 0 10px; }
+  .bar > div { height: 100%; background: var(--accent); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--subtle); }
+  #message { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--bg-2);
+    border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; display: none; max-width: 90vw; }
+  #message.error { border-color: var(--danger); color: var(--danger); }
+  /* The poll as the app shows it. */
+  .preview { background: var(--bg-2); border-radius: 14px; padding: 12px 14px; }
+  .preview .label { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: var(--accent); }
+  .preview .answer { border: 1px solid var(--subtle); border-radius: 10px; padding: 8px 12px; margin-top: 6px; }
+  .preview .tiles { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+  .preview .tile { width: 64px; text-align: center; font-size: 11px; }
+  .preview .tile .pic { width: 54px; height: 54px; margin: 0 auto 4px; border-radius: 13px; background: var(--subtle);
+    display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--muted); font-size: 10px; }
+  .preview .tile img { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="message" role="status"></div>
+<script>
+'use strict';
+
+// The app's icons, by id: AppIcon in lib/settings/app_icon.dart (a test in
+// worker/test keeps them in step). An option can show one of them.
+const ICONS = ['Midnight', 'Sky', 'Lagoon', 'Ocean', 'Daylight', 'Sunset', 'Sakura', 'Tangerine', 'Greentext', 'Yotsuba', 'YotsubaB', 'Graphite', 'Glass', 'Deep', 'Frost', 'Neon', 'Minimal', 'Ink', 'Nya', 'NyaNeon', 'Sleepy', 'Peek', 'PeekNight', 'Surf', 'OG'];
+
+const TOKEN_KEY = 'nekosurf-polls-token';
+const app = document.getElementById('app');
+
+// Elements, with text only through textContent, never as markup.
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k in el && typeof v !== 'string') el[k] = v;
+    else if (v !== false && v != null) el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c);
+  return el;
+}
+
+let messageTimer;
+function say(text, error = false) {
+  const m = document.getElementById('message');
+  m.textContent = text;
+  m.className = error ? 'error' : '';
+  m.style.display = 'block';
+  clearTimeout(messageTimer);
+  messageTimer = setTimeout(() => (m.style.display = 'none'), error ? 6000 : 2500);
+}
+
+async function api(method, path, body) {
+  const response = await fetch(path, {
+    method,
+    headers: { authorization: `Bearer ${localStorage.getItem(TOKEN_KEY)}`, ...(body && { 'content-type': 'application/json' }) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (response.status === 401) {
+    localStorage.removeItem(TOKEN_KEY);
+    signIn('That token was refused.');
+    throw new Error('unauthorized');
+  }
+  if (!response.ok) throw new Error(data.error || `The server answered ${response.status}`);
+  return data;
+}
+
+const when = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+// For <input type="datetime-local">, in this browser's time.
+const local = (date) => {
+  const d = new Date(date);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+const slug = (text) => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+
+function page(title, actions, ...body) {
+  app.replaceChildren(h('header', {}, h('h1', {}, title), actions), ...body);
+  window.scrollTo(0, 0);
+}
+
+// ---- Signing in ----
+
+function signIn(problem) {
+  const token = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'ADMIN_TOKEN' });
+  const go = (e) => {
+    e.preventDefault();
+    if (!token.value.trim()) return;
+    localStorage.setItem(TOKEN_KEY, token.value.trim());
+    list();
+  };
+  page('NekoSurf polls', null,
+    h('form', { class: 'card', onsubmit: go },
+      h('p', { class: 'muted' }, 'The admin token, as set with "npx wrangler secret put ADMIN_TOKEN". It stays in this browser.'),
+      problem && h('p', { style: 'color: var(--danger)' }, problem),
+      token,
+      h('div', { class: 'row', style: 'margin-top: 12px' }, h('button', { class: 'primary' }, 'Sign in'))));
+  token.focus();
+}
+
+// ---- All polls ----
+
+async function list() {
+  page('NekoSurf polls', h('div', { class: 'row' },
+    h('button', { class: 'primary', onclick: () => edit() }, 'New poll'),
+    h('button', { onclick: () => { localStorage.removeItem(TOKEN_KEY); signIn(); } }, 'Sign out')),
+    h('p', { class: 'muted' }, 'Loading…'));
+  let polls;
+  try {
+    ({ polls } = await api('GET', '/v1/admin/polls'));
+  } catch (e) {
+    if (e.message !== 'unauthorized') say(e.message, true);
+    return;
+  }
+  const running = polls.filter((p) => p.state === 'running');
+  app.lastChild.replaceWith(h('div', {},
+    running.length > 1 && h('p', { class: 'muted' }, 'More than one poll is running: the app shows the one that started last.'),
+    polls.length === 0 && h('div', { class: 'card muted' }, 'No polls yet.'),
+    polls.map((p) => h('div', { class: 'card' },
+      h('div', { class: 'row' },
+        h('span', { class: `chip ${p.state}` }, p.state),
+        h('span', { class: 'muted grow' }, p.id),
+        h('span', { class: 'muted' }, `${p.votes} ${p.votes === 1 ? 'vote' : 'votes'}`)),
+      h('div', { class: 'q' }, p.question),
+      h('div', { class: 'muted' },
+        p.state === 'scheduled' ? `Starts ${when(p.starts)} · ends ${when(p.ends)}`
+          : p.state === 'running' ? `Ends ${when(p.ends)}` : `Ended ${when(p.ends)}`),
+      h('div', { class: 'row', style: 'margin-top: 10px' },
+        h('button', { onclick: () => results(p.id) }, 'Results'),
+        h('button', { onclick: () => edit(p.id) }, 'Edit'),
+        p.state === 'running' && h('button', { onclick: () => end(p) }, 'End now'),
+        h('button', { class: 'danger', onclick: () => remove(p) }, 'Delete'))))));
+}
+
+async function end(p) {
+  if (!confirm(`End "${p.question}" now? The app shows its results for 3 more days.`)) return;
+  try {
+    await api('POST', `/v1/admin/polls/${p.id}/end`);
+    say('Ended');
+    list();
+  } catch (e) {
+    if (e.message !== 'unauthorized') say(e.message, true);
+  }
+}
+
+async function remove(p) {
+  if (!confirm(`Delete "${p.question}" and its ${p.votes} ${p.votes === 1 ? 'vote' : 'votes'} for good?`)) return;
+  try {
+    await api('DELETE', `/v1/admin/polls/${p.id}`);
+    say('Deleted');
+    list();
+  } catch (e) {
+    if (e.message !== 'unauthorized') say(e.message, true);
+  }
+}
+
+// ---- One poll's results ----
+
+async function results(id) {
+  let poll;
+  try {
+    ({ poll } = await api('GET', `/v1/admin/polls/${id}`));
+  } catch (e) {
+    if (e.message !== 'unauthorized') say(e.message, true);
+    return;
+  }
+  const total = Object.values(poll.results).reduce((a, b) => a + b, 0);
+  const days = Object.keys(poll.days);
+  page('Results', h('button', { onclick: list }, 'All polls'),
+    h('div', { class: 'card' },
+      h('div', { class: 'q' }, poll.question),
+      h('p', { class: 'muted' }, `${total} ${total === 1 ? 'vote' : 'votes'} · ${poll.ended ? 'ended' : 'ends'} ${when(poll.ends)}`),
+      poll.options.map((o) => {
+        const n = poll.results[o.id] ?? 0;
+        const share = total ? n / total : 0;
+        return h('div', {},
+          h('div', { class: 'row' }, h('span', { class: 'grow' }, o.title), h('span', { class: 'muted' }, `${n} · ${Math.round(share * 100)}%`)),
+          h('div', { class: 'bar' }, h('div', { style: `width: ${share * 100}%` })));
+      })),
+    h('div', { class: 'card' },
+      h('h2', {}, 'Votes each day'),
+      h('p', { class: 'muted' }, 'A sudden jump may be someone voting with a script.'),
+      days.length === 0 ? h('p', { class: 'muted' }, 'None yet.') : h('table', {},
+        h('tr', {}, h('th', {}, 'Day (UTC)'), poll.options.map((o) => h('th', {}, o.title))),
+        days.map((d) => h('tr', {}, h('td', {}, d), poll.options.map((o) => h('td', {}, String(poll.days[d][o.id] ?? 0))))))));
+}
+
+// ---- Making or changing a poll ----
+
+async function edit(id) {
+  let poll = null;
+  if (id) {
+    try {
+      ({ poll } = await api('GET', `/v1/admin/polls/${id}`));
+    } catch (e) {
+      if (e.message !== 'unauthorized') say(e.message, true);
+      return;
+    }
+  }
+  const week = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  const f = {
+    id: h('input', { value: poll?.id ?? '', readOnly: !!poll, placeholder: 'made from the question', pattern: '[A-Za-z0-9_-]{1,64}' }),
+    question: h('input', { value: poll?.question ?? '', placeholder: 'Which tab should NekoSurf open on?', maxlength: '200' }),
+    starts: h('input', { type: 'datetime-local', value: poll ? local(poll.starts) : '' }),
+    ends: h('input', { type: 'datetime-local', value: local(poll?.ends ?? week) }),
+  };
+  const options = h('div', {});
+  const preview = h('div', { class: 'preview' });
+  let idTouched = !!poll;
+  f.id.addEventListener('input', () => (idTouched = true));
+  f.question.addEventListener('input', () => {
+    if (!idTouched) f.id.value = f.question.value ? `${slug(f.question.value)}-${new Date().toISOString().slice(0, 7)}` : '';
+    draw();
+  });
+
+  function option(o = {}) {
+    const title = h('input', { value: o.title ?? '', placeholder: 'Answer' });
+    const oid = h('input', { value: o.id ?? '', placeholder: 'id, made from the answer', pattern: '[A-Za-z0-9_-]{1,64}' });
+    let oidTouched = !!o.id;
+    oid.addEventListener('input', () => (oidTouched = true));
+    title.addEventListener('input', () => { if (!oidTouched) oid.value = slug(title.value); draw(); });
+    const kind = h('select', {},
+      h('option', { value: '' }, 'No picture'),
+      h('option', { value: 'icon', selected: !!o.icon }, 'App icon'),
+      h('option', { value: 'image', selected: !!o.image }, 'Picture'));
+    const icon = h('select', {}, ICONS.map((i) => h('option', { value: i, selected: o.icon === i }, i)));
+    const image = h('input', { value: o.image ?? '/polls/', placeholder: '/polls/name.png' });
+    const which = h('div', {});
+    const showKind = () => { which.replaceChildren(kind.value === 'icon' ? icon : kind.value === 'image' ? image : ''); draw(); };
+    kind.addEventListener('change', showKind);
+    icon.addEventListener('change', draw);
+    image.addEventListener('input', draw);
+    const row = h('div', { class: 'option' },
+      title, oid,
+      h('button', { type: 'button', class: 'danger', title: 'Remove', onclick: () => { if (options.children.length > 2) { row.remove(); draw(); } } }, '✕'),
+      h('div', { class: 'picture' }, kind, which));
+    row.value = () => ({
+      id: oid.value.trim(), title: title.value.trim(),
+      ...(kind.value === 'icon' && { icon: icon.value }),
+      ...(kind.value === 'image' && { image: image.value.trim() }),
+    });
+    options.append(row);
+    showKind();
+  }
+
+  const values = () => [...options.children].map((r) => r.value());
+
+  function draw() {
+    const opts = values();
+    const pictures = opts.every((o) => o.icon || o.image);
+    preview.replaceChildren(
+      h('div', { class: 'label' }, 'POLL'),
+      h('div', { class: 'q' }, f.question.value || 'Your question'),
+      ...(pictures
+        ? [h('div', { class: 'tiles' }, opts.map((o) => h('div', { class: 'tile' },
+            h('div', { class: 'pic' }, o.image ? h('img', { src: o.image, alt: '' }) : o.icon),
+            o.title || '…')))]
+        : opts.map((o) => h('div', { class: 'answer' }, o.title || '…'))),
+      h('div', { class: 'muted', style: 'margin-top: 8px' }, 'Tap one to vote, then see the results'));
+  }
+
+  for (const o of poll?.options ?? [{}, {}]) option(o);
+
+  async function save(e) {
+    e.preventDefault();
+    const body = {
+      question: f.question.value.trim(),
+      ends: f.ends.value && new Date(f.ends.value).toISOString(),
+      options: values(),
+      ...(f.starts.value && { starts: new Date(f.starts.value).toISOString() }),
+    };
+    const pid = f.id.value.trim();
+    if (!/^[A-Za-z0-9_-]{1,64}$/.test(pid)) return say('The poll needs an id: letters, numbers, - and _.', true);
+    if (!body.question) return say('The poll needs a question.', true);
+    if (!body.ends) return say('The poll needs an end.', true);
+    if (body.options.some((o) => !o.title || !/^[A-Za-z0-9_-]{1,64}$/.test(o.id))) return say('Every answer needs a title and an id.', true);
+    if (poll && poll.options.some((o) => !body.options.find((n) => n.id === o.id)) && Object.keys(poll.results).length &&
+      !confirm('Votes for an answer whose id is gone no longer count. Save anyway?')) return;
+    if (!poll && !confirm(`Start "${body.question}"${body.starts ? ` on ${when(body.starts)}` : ' now'}? Everyone with the app sees it.`)) return;
+    try {
+      await api('PUT', `/v1/admin/polls/${pid}`, body);
+      say(poll ? 'Saved' : 'Started');
+      list();
+    } catch (err) {
+      if (err.message !== 'unauthorized') say(err.message, true);
+    }
+  }
+
+  page(poll ? 'Edit poll' : 'New poll', h('button', { onclick: list }, 'All polls'),
+    h('form', { class: 'card', onsubmit: save },
+      h('label', {}, 'Question'), f.question,
+      h('label', {}, 'Id'), f.id,
+      h('div', { class: 'hint' }, poll ? "A poll's id can't change." : 'Its name on the server; saving again under it changes the poll.'),
+      h('div', { class: 'row' },
+        h('div', { class: 'grow' }, h('label', {}, 'Starts (empty: now)'), f.starts),
+        h('div', { class: 'grow' }, h('label', {}, 'Ends'), f.ends)),
+      h('label', {}, 'Answers (2 to 20)'), options,
+      h('div', { class: 'hint' }, 'Pictures show only when every answer has one. A picture is a PNG in worker/public/polls, about 256 px square, deployed with the server; an app icon the installed app doesn\'t know shows as the standard one.'),
+      h('div', { class: 'row', style: 'margin-top: 10px' },
+        h('button', { type: 'button', onclick: () => { if (options.children.length < 20) option(); } }, 'Add an answer'),
+        h('span', { class: 'grow' }),
+        h('button', { class: 'primary' }, poll ? 'Save' : 'Start poll'))),
+    h('div', { class: 'card' }, h('h2', {}, 'In the app'), preview));
+  draw();
+  f.question.focus();
+}
+
+localStorage.getItem(TOKEN_KEY) ? list() : signIn();
+</script>
+</body>
+</html>
