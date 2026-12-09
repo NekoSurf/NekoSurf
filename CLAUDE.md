@@ -139,9 +139,8 @@ Markdown, for users, in this shape:
 - At most 4000 characters (the workflow checks). If it's too long, shorten
   the wording in both files, not just this one.
 - No emoji, and no `<`, `>`, `‹`, `›`, `«` or `»`: TestFlight refuses the
-  notes ("notes contains invalid characters", as for v0.13.0+301 and +302;
-  pasting +301's in by hand failed too), and the build has no What to Test.
-  Without emoji they went in, `•` and `→` with them. Write `→` for a path
-  through the app, in both files; the workflow checks.
+  notes ("notes contains invalid characters"), even pasted in by hand, and
+  the build then has no What to Test. `•` and `→` are accepted. Write `→`
+  for a path through the app, in both files; the workflow checks.
 - The release commit writes it to `ios/TestFlight/WhatToTest.en-US.txt`,
   which Xcode Cloud reads; don't edit that file directly.
