@@ -18,6 +18,8 @@ import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/resume_place.dart';
+import 'package:flutter_chan/thread/thread_digest.dart';
+import 'package:flutter_chan/thread/thread_digest_sheet.dart';
 import 'package:flutter_chan/thread/thread_gallery_page.dart';
 import 'package:flutter_chan/thread/thread_loader.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
@@ -335,6 +337,13 @@ class _ThreadPageState extends State<ThreadPage>
     primaryParents.addAll(memory?.primaryParents ?? const <int, int>{});
 
     loadThread();
+    unawaited(
+      ThreadDigester.instance.check().then((checked) {
+        if (mounted) {
+          setState(() => _digestAvailability = checked.availability);
+        }
+      }),
+    );
 
     rowList.positions.addListener(_rememberPlace);
     _offline = _offlineNow();
@@ -734,6 +743,24 @@ class _ThreadPageState extends State<ThreadPage>
     );
   }
 
+  /// Whether the menu offers to sum up the thread: not until it's known.
+  DigestAvailability _digestAvailability = DigestAvailability.unsupported;
+
+  Future<void> _summarize() async {
+    // Asked again, as Apple Intelligence may have been turned on since.
+    final DigestAvailability availability =
+        (await ThreadDigester.instance.check()).availability;
+    if (!mounted) {
+      return;
+    }
+    await showThreadDigest(
+      context,
+      thread: thread,
+      availability: availability,
+      onGoToPost: (int post) => goToPost(post),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Rows are built again as posts are read, and this page with them.
@@ -775,6 +802,13 @@ class _ThreadPageState extends State<ThreadPage>
             Builder(
               builder: (BuildContext menuButton) => DashMenuButton(
                 menuChildren: [
+                  if (_digestAvailability != DigestAvailability.unsupported &&
+                      thread.posts.length > 1)
+                    DashMenuEntry(
+                      title: 'Summarize',
+                      icon: CupertinoIcons.sparkles,
+                      onPressed: _summarize,
+                    ),
                   DashMenuEntry(
                     title: 'Gallery',
                     icon: CupertinoIcons.square_grid_3x2,

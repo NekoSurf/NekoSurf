@@ -1,1 +1,1 @@
-A thread's scrollbar marks where what's unread, the busiest replies and the media are, so you can drag straight to them.
+Sum up a thread on an iPhone with Apple Intelligence, with each point taking you to its post, and see where what's unread, the busiest replies and the media are in a thread's scrollbar.

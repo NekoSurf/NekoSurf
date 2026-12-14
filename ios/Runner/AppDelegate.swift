@@ -4,6 +4,10 @@ import CoreImage
 import Flutter
 import UIKit
 
+#if canImport(FoundationModels)
+  import FoundationModels
+#endif
+
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(
@@ -57,7 +61,132 @@ import UIKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "AppIcon") {
       AppIconChannel.register(with: registrar)
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "Digest") {
+      DigestChannel.register(with: registrar)
+    }
   }
+}
+
+/// Sums up a thread with the language model Apple Intelligence keeps on
+/// the phone (ThreadDigester in Dart): nothing leaves the phone. On iOS
+/// before 26, or a phone without Apple Intelligence, it says it can't.
+enum DigestChannel {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(
+      name: "nekosurf/digest", binaryMessenger: registrar.messenger())
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "availability":
+        result(availability())
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    FlutterEventChannel(
+      name: "nekosurf/digest/stream", binaryMessenger: registrar.messenger()
+    ).setStreamHandler(DigestStream())
+  }
+
+  static func availability() -> [String: Any] {
+    #if canImport(FoundationModels)
+      if #available(iOS 26.0, *) {
+        let model = SystemLanguageModel.default
+        let name: String
+        switch model.availability {
+        case .available: name = "available"
+        case .unavailable(.appleIntelligenceNotEnabled): name = "notEnabled"
+        case .unavailable(.modelNotReady): name = "notReady"
+        default: name = "unsupported"
+        }
+        return ["availability": name, "contextSize": model.contextSize]
+      }
+    #endif
+    return ["availability": "unsupported"]
+  }
+}
+
+/// Streams the model's answer to one prompt, all of it so far each time,
+/// until it's done; a listener that goes away stops it.
+final class DigestStream: NSObject, FlutterStreamHandler {
+  private var task: Task<Void, Never>?
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink)
+    -> FlutterError?
+  {
+    guard let args = arguments as? [String: Any],
+      let prompt = args["prompt"] as? String,
+      let instructions = args["instructions"] as? String
+    else {
+      return FlutterError(code: "failed", message: "No prompt", details: nil)
+    }
+    #if canImport(FoundationModels)
+      if #available(iOS 26.0, *) {
+        task = Task { @MainActor in
+          // Summing up what people posted, not writing anything new: the
+          // guardrails for that let through the language threads are in.
+          let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+          let session = LanguageModelSession(model: model, instructions: instructions)
+          do {
+            for try await snapshot in session.streamResponse(
+              to: prompt, options: GenerationOptions(temperature: 0.3, maximumResponseTokens: 450))
+            {
+              if Task.isCancelled { return }
+              events(snapshot.content)
+            }
+            events(FlutterEndOfEventStream)
+          } catch {
+            if Task.isCancelled { return }
+            events(DigestStream.flutterError(error))
+            events(FlutterEndOfEventStream)
+          }
+        }
+        return nil
+      }
+    #endif
+    return FlutterError(code: "unavailable", message: nil, details: nil)
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    task?.cancel()
+    task = nil
+    return nil
+  }
+
+  #if canImport(FoundationModels)
+    @available(iOS 26.0, *)
+    private static func flutterError(_ error: Error) -> FlutterError {
+      FlutterError(code: code(of: error), message: error.localizedDescription, details: nil)
+    }
+
+    @available(iOS 26.0, *)
+    private static func code(of error: Error) -> String {
+      // What iOS 27 throws instead.
+      if #available(iOS 27.0, *) {
+        switch error {
+        case LanguageModelError.contextSizeExceeded: return "tooLong"
+        case LanguageModelError.guardrailViolation, LanguageModelError.refusal: return "refused"
+        case LanguageModelError.unsupportedLanguageOrLocale: return "language"
+        case SystemLanguageModel.Error.assetsUnavailable: return "unavailable"
+        default: break
+        }
+      }
+      let code: String
+      switch error {
+      case LanguageModelSession.GenerationError.exceededContextWindowSize:
+        code = "tooLong"
+      case LanguageModelSession.GenerationError.guardrailViolation,
+        LanguageModelSession.GenerationError.refusal:
+        code = "refused"
+      case LanguageModelSession.GenerationError.unsupportedLanguageOrLocale:
+        code = "language"
+      case LanguageModelSession.GenerationError.assetsUnavailable:
+        code = "unavailable"
+      default:
+        code = "failed"
+      }
+      return code
+    }
+  #endif
 }
 
 /// The icon on the home screen, chosen in Settings (AppIcon in Dart). The

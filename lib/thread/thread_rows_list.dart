@@ -630,6 +630,10 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     });
   }
 
+  /// Goes to [post], unfolding what it's in, and flashes it. Returns false if
+  /// it isn't in this list at all.
+  bool goToPost(int post) => _showQuotedPost(post);
+
   /// Goes to the post a quote names. Returns false if it isn't in this list at
   /// all.
   bool _showQuotedPost(int post) {
