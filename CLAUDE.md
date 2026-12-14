@@ -70,17 +70,22 @@ the release notes.
 A release is made by running the Prepare Release workflow
 (`.github/workflows/prepare_release.yml`), which only asks for the version
 (e.g. `0.12.2`; left empty, it's the current one in `pubspec.yaml`, as a new
-build of it); the build number is worked out, and the release is titled
-with its tag (`v0.12.2+296`). What the release says comes from three files
-in the repository root, committed to `main` before it runs. The release
-commit deletes them, so after a release they don't exist: create them
-again for the next one.
+build of it); the build number is worked out and the release tagged with
+both (`v0.12.2+296`). The title is the version, build and the headline at
+the top of the notes (`NekoSurf 0.12.2 (296) - Save several posts at once
+and faster saving`), and the workflow adds how to install or update and a
+link to the changes since the last full release to the notes
+(`.github/scripts/release_page.py`). What the release says comes from three
+files in the repository root, and the pictures in `release_images/`,
+committed to `main` before it runs. The release commit deletes them, so
+after a release they don't exist: create them again for the next one.
 
-Ticking its `prerelease` box makes a beta instead, tagged and titled
-`beta-v0.12.2+297`: a GitHub Pre-release that goes to TestFlight but not to
-AltStore (`source.json`) or the app's update check, and that keeps the
-three files for the full release. Keep adding to them after a beta; the
-comparison with the last release below skips betas' tags.
+Ticking its `prerelease` box makes a beta instead, tagged
+`beta-v0.12.2+297` and titled `NekoSurf 0.12.2 (297) beta - …`: a GitHub
+Pre-release that goes to TestFlight but not to AltStore (`source.json`) or
+the app's update check, and that keeps the files for the full release.
+Keep adding to them after a beta; the comparison with the last release below
+skips betas' tags.
 
 Keep them up to date as you go: when a change is something users notice,
 add it in the same commit (or right after), creating the files if they're
@@ -97,16 +102,47 @@ git log "$(git describe --tags --abbrev=0 --match 'v*+*' main)"..main
 Markdown, for users, in this shape:
 
 ```markdown
+# Save several posts at once and faster saving
+
+Pick several posts in a thread and save or share them in one go, with a ring
+showing how far along each is. Saving is faster and more reliable too.
+
 ## What's new
 
-### 💾 A heading per feature, with an emoji
-- What it does for the user, in a sentence
+### 💾 Save several posts at once
+![Picking posts in a thread](release_images/select.png) ![The rings while saving](release_images/rings.png)
+
+- **Pick and save.** Long-press a post, tap the others you want, then the
+  save or share button
+- **See how far along it is.** A ring on each post fills as it saves
+
+> [!TIP]
+> Saving to Photos asks for access the first time; allow it in Settings →
+> NekoSurf → Photos if you said no before.
 
 ## What's fixed
 
-- What works now that didn't, most noticeable first
+- **Going back from a thread** no longer brings up the keyboard
 ```
 
+- The `#` line is the headline: the release's title after its version, as
+  a short list of the main changes ("New app icons, polls and a random order
+  for the Saved tab"). It's left out of the description.
+- Then a short paragraph in prose on what the release brings and why it
+  matters to the user, before any list.
+- Each feature gets its own heading, most noticeable first, and each line
+  starts with what it is in bold, then what it does and where to find it.
+  Fixes start the same way, naming what works now.
+- Show what's new: a screenshot or two in `release_images/` (PNG or JPEG,
+  a few hundred KB each), taken on the iOS simulator (`promo/capture.sh`
+  sets one up). The release shows them phone-sized, side by side when on
+  one line. Not every feature needs one; fixes don't.
+- Use an alert (`> [!NOTE]`, `> [!TIP]`, `> [!WARNING]`) for something
+  users must do or know, like a step needed first or a setting that turns
+  it off. Use a table where it reads better than a list (what each option
+  does). Name contributors and issues a change came from, e.g. "Thanks to
+  @someone for …" at the end, as GitHub links them.
+- Don't add how to install, or a link to all changes: the workflow adds them.
 - Write what the user sees, not how it's done: no class names, commits,
   or library names, and nothing about tests or refactors.
 - Say only what's true: check each line against the code. Name where it
@@ -131,11 +167,13 @@ Markdown, for users, in this shape:
 ### WHAT_TO_TEST.txt: TestFlight's "What to Test"
 
 - Only the content of `RELEASE_NOTES.md`, in plain text, with nothing added:
-  the same headings, in the same order, with the same lines. TestFlight shows
-  Markdown as typed, so drop the `#` marks, links and `-` bullets: headings
-  become plain lines (`WHAT'S NEW`, `WHAT'S FIXED`, then each feature's
-  title, without its emoji), bullets become `•`. Change a line in one file
-  and change it in the other.
+  the same paragraph, headings, in the same order, with the same lines.
+  TestFlight shows Markdown as typed, so leave out the `#` headline, the
+  pictures and `[!TIP]`-style marks, and drop the `#`, `**`, `>` marks,
+  links and `-` bullets: headings become plain lines (`WHAT'S NEW`,
+  `WHAT'S FIXED`, then each feature's title, without its emoji), bullets
+  become `•`, and an alert's text a plain paragraph. Change a line in one
+  file and change it in the other.
 - At most 4000 characters (the workflow checks). If it's too long, shorten
   the wording in both files, not just this one.
 - No emoji, and no `<`, `>`, `‹`, `›`, `«` or `»`: TestFlight refuses the
