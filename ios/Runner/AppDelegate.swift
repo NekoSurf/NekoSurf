@@ -192,7 +192,10 @@ final class DigestStream: NSObject, FlutterStreamHandler {
 
     @available(iOS 26.0, *)
     private static func code(of error: Error) -> String {
-      // What iOS 27 throws instead.
+      // What iOS 27 throws instead. Only with its SDK (Xcode 27, Swift 6.4):
+      // the release's iOS build runs on Xcode 26, which doesn't know them,
+      // and those errors then count as a failure.
+      #if compiler(>=6.4)
       if #available(iOS 27.0, *) {
         switch error {
         case LanguageModelError.contextSizeExceeded: return "tooLong"
@@ -202,6 +205,7 @@ final class DigestStream: NSObject, FlutterStreamHandler {
         default: break
         }
       }
+      #endif
       let code: String
       switch error {
       case LanguageModelSession.GenerationError.exceededContextWindowSize:

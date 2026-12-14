@@ -133,7 +133,11 @@ jobs:
 
   build_ipa:
     name: Build iOS IPA
-    runs-on: xcode-27
+    # GitHub's own Mac runner, free for a public repository. Its newest
+    # Xcode is 26, so the app's iOS 27 code is left out of these builds
+    # (see `#if compiler` in AppDelegate.swift). The larger xcode-27 runner
+    # went with the organization's move to GitHub Free.
+    runs-on: macos-26
     if: ${{ inputs.build_ios }}
     steps:
       - uses: actions/checkout@v7
