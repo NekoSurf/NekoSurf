@@ -1,17 +1,20 @@
+Long threads are easier to find your way around. Search a thread for what you're after, see on the scrollbar where the unread posts and the busiest replies are, and on an iPhone with Apple Intelligence, get a thread summed up or ask it a question, worked out on the phone itself.
+
 WHAT'S NEW
 
-A new app icon, and 24 more to pick from
-• NekoSurf has a new icon: the cat surfing a wave, glowing on midnight blue
-• Pick another in Settings → App icon: Sky, Lagoon, Ocean, Daylight, Sunset, Sakura, Tangerine, Greentext, Yotsuba, Yotsuba B, Graphite, Glass, Deep, Frost and Neon, the cat in other colors and styles; Minimal, Ink, :3, :3 Neon, Sleepy, Peek, Peek Night and Surf; or OG, the original icon
-• The NekoSurf logo on the Boards tab and in Settings shows the icon you picked
-• On Android the new icon shows once you leave the app; some home screens then take it off the home screen, to add again from the app drawer
+Search a thread
 
-Polls on the Boards tab
-• Now and then the developer asks a question at the top of the Boards tab; tap an answer to vote and see how others voted, and tap another to change your vote until the poll ends
-• A vote sends only your answer and a random number for your phone; the cross hides a poll, and Settings → Privacy → Show polls turns them off
+• Find posts. Search in a thread's menu (or Cmd+F with a keyboard) opens a bar above the keyboard: the posts with every word you type are tinted and marked on the scrollbar, and the arrows (or Return) step through them
+• Related words. On an iPhone with Apple Intelligence, the search also finds posts with words that mean the same thing, after the ones with what you typed
+• Ask the thread. Type a question and tap the sparkles: you get a short answer from the posts the search found, with each point linked to the post that says it
 
-Random order in the Saved tab
-• Pick Random in the Saved tab's menu, next to Newest first and Oldest first, to see your saves in a shuffled order; it stays that way next time, with a new shuffle each time you open the app or pick Random again
+Summarize a thread
 
-Turn off swiping anywhere to go back
-• Turn off Settings → Swipe anywhere to go back and only a swipe from the left edge of the screen goes back, so a sideways drag while scrolling stays on the page
+• The gist in a few lines. On an iPhone with Apple Intelligence, Summarize in a thread's menu sums it up in a sentence and its main points; tap a point to go to the post that says it
+• Kept for later. Open it again and the summary is still there until the app is closed; the refresh button makes a new one when the thread has moved on
+
+Summaries, related words and answers need an iPhone with Apple Intelligence turned on in Settings → Apple Intelligence & Siri. Nothing you read or type leaves the phone. They can get things wrong.
+
+A map in the scrollbar
+
+• See where to go. While a thread scrolls, a thin line beside the scrollbar shows what's unread, and orange marks the busiest replies; in threads that are mostly text, grey marks the pictures and videos, so you can drag straight to them
