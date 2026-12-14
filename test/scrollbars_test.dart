@@ -42,6 +42,59 @@ void main() {
     });
   });
 
+  group('rowMarks', () {
+    List<RowMark> of(List<RowMark> marks, RowMarkKind kind) =>
+        marks.where((RowMark mark) => mark.kind == kind).toList();
+
+    test('marks unread rows', () {
+      final List<RowMark> marks = rowMarks(
+        10,
+        isUnread: (int row) => row >= 7,
+        isMedia: (_) => false,
+        replies: (_) => null,
+      );
+      expect(of(marks, RowMarkKind.unread).map((m) => m.row), [7, 8, 9]);
+    });
+
+    test('marks the busiest rows, the most strongest', () {
+      final Map<int, int> counts = {1: 2, 3: 20, 5: 10, 8: 5};
+      final List<RowMark> marks = rowMarks(
+        10,
+        isUnread: (_) => false,
+        isMedia: (_) => false,
+        replies: (int row) => counts[row],
+        busiest: 2,
+      );
+      final List<RowMark> busy = of(marks, RowMarkKind.busy);
+      expect(busy.map((m) => m.row), [3, 5]);
+      expect(busy.map((m) => m.strength), [1, 0.5]);
+    });
+
+    test('leaves out rows not counted, and those with few replies', () {
+      final List<RowMark> marks = rowMarks(
+        3,
+        isUnread: (_) => false,
+        isMedia: (_) => false,
+        replies: (int row) => row == 0 ? null : 4,
+      );
+      expect(of(marks, RowMarkKind.busy), isEmpty);
+    });
+
+    test('marks media only when fewer than half the rows have it', () {
+      List<RowMark> media(int withMedia) => of(
+        rowMarks(
+          10,
+          isUnread: (_) => false,
+          isMedia: (int row) => row < withMedia,
+          replies: (_) => null,
+        ),
+        RowMarkKind.media,
+      );
+      expect(media(3).map((m) => m.row), [0, 1, 2]);
+      expect(media(5), isEmpty);
+    });
+  });
+
   group('RowScrollbar', () {
     const int count = 300;
     late RowListController controller;

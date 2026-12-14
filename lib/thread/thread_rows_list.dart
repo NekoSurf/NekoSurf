@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
@@ -76,6 +77,11 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   late final SettingsProvider _settings;
   late final WatchedPostsProvider _watched;
 
+  /// What [RowScrollbar] marks along its track, for [rows].
+  final ValueNotifier<List<RowMark>> _marks = ValueNotifier<List<RowMark>>(
+    const <RowMark>[],
+  );
+
   // What hiding was last listed by: filters are a new list each time they
   // change.
   List<PostFilter>? _listedFilters;
@@ -91,6 +97,48 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     rowList.positions.addListener(_onPositionsChanged);
     _settings.addListener(_onHidingMaybeChanged);
     _watched.addListener(_onHidingMaybeChanged);
+    _watched.addListener(_updateMarks);
+  }
+
+  /// Marks what's unread, the busiest branches and the media along the
+  /// scrollbar; again as posts are read.
+  void _updateMarks() {
+    if (!mounted) {
+      return;
+    }
+    final Set<int> unseen = unseenPosts;
+    final List<ThreadRow> listed = rows;
+    final List<RowMark> marks = rowMarks(
+      listed.length,
+      isUnread: (int index) {
+        final ThreadRow row = listed[index];
+        return row.newReplies > 0 ||
+            (!row.isPreview && !row.isContext && unseen.contains(row.post.no));
+      },
+      isMedia: (int index) {
+        final ThreadRow row = listed[index];
+        return row.post.hasFile &&
+            !row.collapsed &&
+            !row.hidden &&
+            !row.isPreview &&
+            !row.isContext;
+      },
+      // Branches, not each reply in one: a reply's count takes in the
+      // replies below it, so only those at the top level count.
+      replies: (int index) {
+        final ThreadRow row = listed[index];
+        return row.postIndex == 0 ||
+                row.ancestors.isNotEmpty ||
+                row.isPreview ||
+                row.isContext ||
+                row.hidden
+            ? null
+            : row.replyCount;
+      },
+    );
+    if (!listEquals(marks, _marks.value)) {
+      _marks.value = marks;
+    }
   }
 
   /// What's hidden in [thread]: the posts and IDs hidden there, and the
@@ -208,6 +256,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     rowByPost = byPost;
     _rowByPath = byPath;
     _listedPosts = listed.values.toList();
+    _updateMarks();
   }
 
   List<RowPosition> visiblePositions() {
@@ -849,6 +898,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
         controller: rowList,
         endPadding: end,
         onScrubbed: markRowsSeen,
+        marks: _marks,
         child: RowList.builder(
           padding: EdgeInsets.only(left: side, right: side, bottom: end),
           itemCount: rows.length,
@@ -930,6 +980,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   void dispose() {
     _settings.removeListener(_onHidingMaybeChanged);
     _watched.removeListener(_onHidingMaybeChanged);
+    _watched.removeListener(_updateMarks);
+    _marks.dispose();
     _highlightTimer?.cancel();
     _autoScrollTimer?.cancel();
     _markTimer?.cancel();

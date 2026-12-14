@@ -1,0 +1,1 @@
+A thread's scrollbar marks where what's unread, the busiest replies and the media are, so you can drag straight to them.

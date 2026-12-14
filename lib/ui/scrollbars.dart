@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/row_list.dart';
 
 // As CupertinoScrollbar draws it, so every list's scrollbar looks the same.
@@ -93,6 +95,7 @@ class RowScrollbar extends StatefulWidget {
     required this.child,
     this.endPadding = 0,
     this.onScrubbed,
+    this.marks,
   });
 
   final int rowCount;
@@ -106,9 +109,29 @@ class RowScrollbar extends StatefulWidget {
   /// Told the rows a drag of the thumb went from and to, once it's let go.
   final void Function(int from, int to)? onScrubbed;
 
+  /// Rows to mark along the scrollbar's track, shown with it: where what's
+  /// unread, the busiest replies and the pictures and videos are.
+  final ValueListenable<List<RowMark>>? marks;
+
   @override
   State<RowScrollbar> createState() => _RowScrollbarState();
 }
+
+/// What a [RowMark] marks.
+enum RowMarkKind {
+  /// A post with a picture or video.
+  media,
+
+  /// A post with many replies; the more, the stronger the mark.
+  busy,
+
+  /// A post not yet read, or folded away with unread replies.
+  unread,
+}
+
+/// A row marked along a [RowScrollbar]'s track; [strength], from 0 to 1, is
+/// how strongly.
+typedef RowMark = ({int row, RowMarkKind kind, double strength});
 
 /// Where a [RowScrollbar]'s list is, in rows: [top] rows are above the top of
 /// the screen, and [shown] rows fit on it.
@@ -440,6 +463,27 @@ class _RowScrollbarState extends State<RowScrollbar>
       ..scheduleFrame();
   }
 
+  Widget _withMarks(Widget list) {
+    final ValueListenable<List<RowMark>>? marks = widget.marks;
+    if (marks == null) {
+      return list;
+    }
+    return CustomPaint(
+      foregroundPainter: _MarksPainter(
+        marks: marks,
+        rowCount: widget.rowCount,
+        fade: CurvedAnimation(parent: _fade, curve: Curves.fastOutSlowIn),
+        thicken: _thicken,
+        padding: MediaQuery.paddingOf(context),
+        textDirection: Directionality.of(context),
+        unread: context.accent,
+        busy: const Color(0xFFFF9F0A),
+        media: CupertinoDynamicColor.resolve(_kColor, context),
+      ),
+      child: list,
+    );
+  }
+
   @override
   void dispose() {
     widget.controller.positions.removeListener(_onPositions);
@@ -471,7 +515,7 @@ class _RowScrollbarState extends State<RowScrollbar>
             child: CustomPaint(
               key: _paintKey,
               foregroundPainter: _painter,
-              child: RepaintBoundary(child: widget.child),
+              child: _withMarks(RepaintBoundary(child: widget.child)),
             ),
           );
         },
@@ -496,4 +540,155 @@ class _ThumbPress extends VerticalDragGestureRecognizer {
   @override
   bool isPointerAllowed(PointerEvent event) =>
       onThumb(event) && super.isPointerAllowed(event);
+}
+
+/// Draws a [RowScrollbar]'s [RowMark]s along its track: as far down the
+/// track as their rows are down the list, fading in and out with the thumb.
+/// What's busy and what has media are marked in the thumb's own lane, under
+/// it and as wide; what's unread in a thin lane of its own beside it, as
+/// most of a thread can be unread, which would leave nothing else to see.
+class _MarksPainter extends CustomPainter {
+  _MarksPainter({
+    required this.marks,
+    required this.rowCount,
+    required this.fade,
+    required this.thicken,
+    required this.padding,
+    required this.textDirection,
+    required this.unread,
+    required this.busy,
+    required this.media,
+  }) : super(repaint: Listenable.merge(<Listenable>[marks, fade, thicken]));
+
+  final ValueListenable<List<RowMark>> marks;
+  final int rowCount;
+  final Animation<double> fade;
+  final Animation<double> thicken;
+  final EdgeInsets padding;
+  final TextDirection textDirection;
+  final Color unread;
+  final Color busy;
+  final Color media;
+
+  /// The unread lane's width, and its gap from the thumb's.
+  static const double _unreadWidth = 2;
+  static const double _unreadGap = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double opacity = fade.value;
+    if (opacity <= 0 || rowCount <= 0) {
+      return;
+    }
+    final double top = padding.top + _kMargin;
+    final double track = size.height - padding.bottom - _kMargin - top;
+    if (track <= 0) {
+      return;
+    }
+    final double width =
+        _kThickness + (_kThicknessWhileDragging - _kThickness) * thicken.value;
+    final bool rtl = textDirection == TextDirection.rtl;
+    final double lane = rtl
+        ? padding.left + _kMargin
+        : size.width - padding.right - _kMargin - width;
+    final double unreadLane = rtl
+        ? lane + width + _unreadGap
+        : lane - _unreadGap - _unreadWidth;
+    final double perRow = track / rowCount;
+    final Paint paint = Paint();
+    // Media under busy, which is what to look for.
+    for (final RowMarkKind kind in RowMarkKind.values) {
+      final (
+        Color color,
+        double left,
+        double markWidth,
+        double least,
+      ) = switch (kind) {
+        RowMarkKind.media => (media, lane, width, 2.0),
+        RowMarkKind.busy => (busy, lane, width, 4.0),
+        RowMarkKind.unread => (unread, unreadLane, _unreadWidth, 2.0),
+      };
+      final double length = math.max(perRow, least);
+      for (final RowMark mark in marks.value) {
+        if (mark.kind != kind) {
+          continue;
+        }
+        final double alpha = switch (kind) {
+          RowMarkKind.media => 0.6,
+          RowMarkKind.busy => 0.55 + 0.45 * mark.strength,
+          RowMarkKind.unread => 0.75,
+        };
+        paint.color = color.withValues(alpha: color.a * alpha * opacity);
+        final double y = top + (mark.row + 0.5) * perRow - length / 2;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              left,
+              y.clamp(top, top + track - length),
+              markWidth,
+              length,
+            ),
+            const Radius.circular(1),
+          ),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarksPainter oldDelegate) =>
+      oldDelegate.marks != marks ||
+      oldDelegate.rowCount != rowCount ||
+      oldDelegate.padding != padding ||
+      oldDelegate.textDirection != textDirection ||
+      oldDelegate.unread != unread ||
+      oldDelegate.busy != busy ||
+      oldDelegate.media != media;
+}
+
+/// The [RowMark]s for a list of rows, each told by its index: [isUnread] for
+/// an unread one, [isMedia] for one showing a picture or video, and
+/// [replies] for how many replies are below it, if it's one to count (not
+/// the opening post, whose replies are the whole thread).
+///
+/// The busiest are the few with the most replies, at least [minBusy]. Media
+/// is only marked when fewer than half the rows have it: where nearly every
+/// post does, the marks would say nothing.
+List<RowMark> rowMarks(
+  int rowCount, {
+  required bool Function(int row) isUnread,
+  required bool Function(int row) isMedia,
+  required int? Function(int row) replies,
+  int minBusy = 5,
+  int busiest = 8,
+}) {
+  final List<RowMark> marks = <RowMark>[];
+  final List<int> mediaRows = <int>[];
+  final List<(int, int)> counted = <(int, int)>[];
+  for (int row = 0; row < rowCount; row++) {
+    if (isUnread(row)) {
+      marks.add((row: row, kind: RowMarkKind.unread, strength: 1));
+    }
+    if (isMedia(row)) {
+      mediaRows.add(row);
+    }
+    final int? count = replies(row);
+    if (count != null && count >= minBusy) {
+      counted.add((row, count));
+    }
+  }
+  if (mediaRows.length * 2 < rowCount) {
+    for (final int row in mediaRows) {
+      marks.add((row: row, kind: RowMarkKind.media, strength: 1));
+    }
+  }
+  counted.sort(((int, int) a, (int, int) b) => b.$2.compareTo(a.$2));
+  if (counted.isNotEmpty) {
+    final int most = counted.first.$2;
+    for (final (int row, int count) in counted.take(busiest)) {
+      marks.add((row: row, kind: RowMarkKind.busy, strength: count / most));
+    }
+  }
+  return marks;
 }
