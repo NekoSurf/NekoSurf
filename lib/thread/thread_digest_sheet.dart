@@ -33,14 +33,46 @@ Future<void> showThreadDigest(
   );
 }
 
+/// Answers [question] about [thread] in a sheet over [context], from the
+/// posts at [places], as the model writes it; like [showThreadDigest].
+Future<void> showThreadAnswer(
+  BuildContext context, {
+  required ThreadPosts thread,
+  required String question,
+  required List<int> places,
+  required void Function(int post) onGoToPost,
+}) {
+  return showCupertinoModalBottomSheet<void>(
+    expand: false,
+    context: context,
+    builder: (BuildContext sheet) => _DigestSheet(
+      thread: thread,
+      availability: DigestAvailability.available,
+      question: question,
+      places: places,
+      onGoToPost: (int post) {
+        Navigator.of(sheet).pop();
+        onGoToPost(post);
+      },
+    ),
+  );
+}
+
 class _DigestSheet extends StatefulWidget {
   const _DigestSheet({
     required this.thread,
     required this.availability,
     required this.onGoToPost,
+    this.question,
+    this.places = const <int>[],
   });
 
   final ThreadPosts thread;
+
+  /// The question to answer, rather than summing the thread up, from the
+  /// posts at [places].
+  final String? question;
+  final List<int> places;
   final DigestAvailability availability;
   final void Function(int post) onGoToPost;
 
@@ -64,7 +96,9 @@ class _DigestSheetState extends State<_DigestSheet> {
     if (widget.availability != DigestAvailability.available) {
       return;
     }
-    final made = ThreadDigester.instance.made(widget.thread);
+    final made = widget.question == null
+        ? ThreadDigester.instance.made(widget.thread)
+        : null;
     if (made != null) {
       _digest = made.digest;
       _madeWith = made.posts;
@@ -82,18 +116,25 @@ class _DigestSheetState extends State<_DigestSheet> {
       _done = false;
       _madeWith = null;
     });
-    _digesting = ThreadDigester.instance
-        .digest(widget.thread)
-        .listen(
-          (ThreadDigest digest) => setState(() => _digest = digest),
-          onError: (Object error) => setState(() {
-            _failure = error is DigestFailure
-                ? error
-                : DigestFailure('failed', '$error');
-            _done = true;
-          }),
-          onDone: () => setState(() => _done = true),
-        );
+    final String? question = widget.question;
+    _digesting =
+        (question == null
+                ? ThreadDigester.instance.digest(widget.thread)
+                : ThreadDigester.instance.ask(
+                    widget.thread,
+                    question,
+                    widget.places,
+                  ))
+            .listen(
+              (ThreadDigest digest) => setState(() => _digest = digest),
+              onError: (Object error) => setState(() {
+                _failure = error is DigestFailure
+                    ? error
+                    : DigestFailure('failed', '$error');
+                _done = true;
+              }),
+              onDone: () => setState(() => _done = true),
+            );
   }
 
   @override
@@ -123,7 +164,7 @@ class _DigestSheetState extends State<_DigestSheet> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Summary',
+                        widget.question == null ? 'Summary' : 'Answer',
                         style: TextStyle(
                           fontSize: 21,
                           fontWeight: FontWeight.w800,
@@ -147,12 +188,28 @@ class _DigestSheetState extends State<_DigestSheet> {
                       ),
                   ],
                 ),
+                if (widget.question case final String question) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    question,
+                    style: TextStyle(
+                      fontSize: 14.5,
+                      fontStyle: FontStyle.italic,
+                      color: DashColors.muted(context),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 14),
                 Flexible(child: SingleChildScrollView(child: _body(context))),
                 const SizedBox(height: 14),
                 Text(
-                  'Made on your iPhone by Apple Intelligence, from the posts '
-                  'with the most replies. It can get things wrong.',
+                  widget.question == null
+                      ? 'Made on your iPhone by Apple Intelligence, from the '
+                            'posts with the most replies. It can get things '
+                            'wrong.'
+                      : 'Made on your iPhone by Apple Intelligence, from the '
+                            'posts the search found and those around them. It '
+                            'can get things wrong.',
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.35,
@@ -273,10 +330,15 @@ class _DigestSheetState extends State<_DigestSheet> {
   }
 
   String _failureMessage(DigestFailure failure) => switch (failure.code) {
+    'refused' when widget.question != null =>
+      "Apple Intelligence wouldn't answer that.",
     'refused' => "Apple Intelligence wouldn't sum up this thread.",
     'language' => "Apple Intelligence doesn't know this thread's language yet.",
+    'tooLong' when widget.question != null =>
+      'Too much was found to answer from: try fewer words.',
     'tooLong' => 'This thread is too long to sum up.',
     'unavailable' => "Apple Intelligence isn't ready yet. Try again soon.",
+    _ when widget.question != null => "Couldn't answer that.",
     _ => "Couldn't sum up this thread.",
   };
 }

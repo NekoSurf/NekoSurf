@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/bookmarks/bookmark.dart';
 import 'package:flutter_chan/bookmarks/bookmark_button.dart';
@@ -25,6 +26,8 @@ import 'package:flutter_chan/thread/thread_loader.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_rows.dart';
 import 'package:flutter_chan/thread/thread_rows_list.dart';
+import 'package:flutter_chan/thread/thread_search.dart';
+import 'package:flutter_chan/thread/thread_search_bar.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/checked_browser.dart';
 import 'package:flutter_chan/ui/colors.dart';
@@ -743,6 +746,53 @@ class _ThreadPageState extends State<ThreadPage>
     );
   }
 
+  /// Whether the bar to find posts in the thread is open.
+  bool _searchOpen = false;
+  final GlobalKey<ThreadSearchBarState> _searchBar =
+      GlobalKey<ThreadSearchBarState>();
+
+  /// What the bar searches: made again when the thread or what's hidden
+  /// changes.
+  ThreadSearch? _search;
+
+  ThreadSearch get _currentSearch {
+    final Set<int> skip = <int>{
+      for (final int post in hiddenReasons.keys)
+        if (isHidden(post)) post,
+    };
+    final ThreadSearch? search = _search;
+    if (search != null &&
+        identical(search.thread, thread) &&
+        setEquals(search.skipped, skip)) {
+      return search;
+    }
+    return _search = ThreadSearch(thread, skip: skip);
+  }
+
+  void _openSearch() {
+    if (_searchOpen) {
+      _searchBar.currentState?.focus();
+      return;
+    }
+    setState(() => _searchOpen = true);
+  }
+
+  void _closeSearch() {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _searchOpen = false);
+    showSearchResults(null);
+  }
+
+  Future<void> _ask(String question, List<int> places) async {
+    await showThreadAnswer(
+      context,
+      thread: thread,
+      question: question,
+      places: places,
+      onGoToPost: (int post) => goToPost(post),
+    );
+  }
+
   /// Whether the menu offers to sum up the thread: not until it's known.
   DigestAvailability _digestAvailability = DigestAvailability.unsupported;
 
@@ -791,6 +841,7 @@ class _ThreadPageState extends State<ThreadPage>
           withCommand(LogicalKeyboardKey.arrowDown): scrollToEnd,
           withCommand(LogicalKeyboardKey.keyR): _refresh,
           [const SingleActivator(LogicalKeyboardKey.keyN)]: goToNextUnread,
+          withCommand(LogicalKeyboardKey.keyF): _openSearch,
         }),
         child: DashBarScaffold(
           title: _title,
@@ -802,6 +853,12 @@ class _ThreadPageState extends State<ThreadPage>
             Builder(
               builder: (BuildContext menuButton) => DashMenuButton(
                 menuChildren: [
+                  if (thread.posts.isNotEmpty)
+                    DashMenuEntry(
+                      title: 'Search',
+                      icon: CupertinoIcons.search,
+                      onPressed: _openSearch,
+                    ),
                   if (_digestAvailability != DigestAvailability.unsupported &&
                       thread.posts.length > 1)
                     DashMenuEntry(
@@ -936,7 +993,31 @@ class _ThreadPageState extends State<ThreadPage>
                   ),
                   if (!_isListShown)
                     const Center(child: CupertinoActivityIndicator()),
-                  if (_isListShown && unread > 0)
+                  if (_isListShown && _searchOpen)
+                    Positioned(
+                      left:
+                          readableInset(MediaQuery.sizeOf(context).width) + 10,
+                      right:
+                          readableInset(MediaQuery.sizeOf(context).width) + 10,
+                      // Above the keyboard while it's up.
+                      bottom:
+                          max(
+                            MediaQuery.viewInsetsOf(context).bottom,
+                            MediaQuery.paddingOf(context).bottom,
+                          ) +
+                          10,
+                      child: ThreadSearchBar(
+                        key: _searchBar,
+                        search: _currentSearch,
+                        canAsk:
+                            _digestAvailability == DigestAvailability.available,
+                        onResults: showSearchResults,
+                        onGoTo: (int post) => goToPost(post),
+                        onAsk: _ask,
+                        onClose: _closeSearch,
+                      ),
+                    ),
+                  if (_isListShown && unread > 0 && !_searchOpen)
                     Positioned(
                       // In the column the posts keep to, in a wide window.
                       right:

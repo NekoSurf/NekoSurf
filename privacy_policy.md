@@ -16,7 +16,7 @@ NekoSurf keeps these on your phone only:
 - The threads you've visited (you can turn this off in Settings → History → Track history, or keep them only while the app is open) and, for each thread, the posts you've already seen or not yet, where you left off, what you folded and what you hid (watched posts)
 - The text, images and videos of threads you save for offline, in a folder only the app can see, until you remove them
 - What you save to the Saved tab, and the lists you put it in: on iPhone in the app's folder, which you can see in the Files app, and on Android in Download/4Chan; or, with Settings → Privacy → Keep saved files in the app turned on, in a folder only the app can see
-- When you use Summarize in a thread's menu, on an iPhone with Apple Intelligence: the thread's posts are read by Apple's language model on the phone itself, not sent anywhere, and the summary isn't kept once you close it
+- When you use Summarize in a thread's menu, search a thread or ask a question about it, on an iPhone with Apple Intelligence: the thread's posts and what you typed are read by Apple's language model on the phone itself, not sent anywhere; a summary is kept only until the app is closed, and searches and answers not at all
 - Images and videos you've viewed, cached so they load faster the next time
 - Which of 4chan's boards are NSFW, from 4chan's board list, so they stay hidden while it loads
 - For the polls on the Boards tab: a random number made the first time the app asks for a poll, so a vote counts once and can be changed, and which polls you've hidden

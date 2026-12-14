@@ -11,6 +11,7 @@ import 'package:flutter_chan/thread/thread_branch.dart';
 import 'package:flutter_chan/thread/thread_page_post.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_rows.dart';
+import 'package:flutter_chan/thread/thread_search.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/pull_to_refresh.dart';
@@ -77,6 +78,21 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   late final SettingsProvider _settings;
   late final WatchedPostsProvider _watched;
 
+  /// What a search in the list found, while one is open: [_searchMatches]
+  /// with what was typed, [_searchRelated] with related words. Null while
+  /// none is.
+  Set<int>? _searchMatches;
+  Set<int> _searchRelated = const <int>{};
+
+  /// Tints and marks what a search found; null when it's closed.
+  void showSearchResults(SearchResults? results) {
+    setState(() {
+      _searchMatches = results?.exact.toSet();
+      _searchRelated = results?.related.toSet() ?? const <int>{};
+    });
+    _updateMarks();
+  }
+
   /// What [RowScrollbar] marks along its track, for [rows].
   final ValueNotifier<List<RowMark>> _marks = ValueNotifier<List<RowMark>>(
     const <RowMark>[],
@@ -108,6 +124,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     }
     final Set<int> unseen = unseenPosts;
     final List<ThreadRow> listed = rows;
+    final Set<int>? matches = _searchMatches;
+    final Set<int> related = _searchRelated;
     final List<RowMark> marks = rowMarks(
       listed.length,
       isUnread: (int index) {
@@ -135,6 +153,16 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
             ? null
             : row.replyCount;
       },
+      isMatch: matches == null
+          ? null
+          : (int index) =>
+                !listed[index].isPreview &&
+                matches.contains(listed[index].post.no),
+      isRelated: matches == null
+          ? null
+          : (int index) =>
+                !listed[index].isPreview &&
+                related.contains(listed[index].post.no),
     );
     if (!listEquals(marks, _marks.value)) {
       _marks.value = marks;
@@ -929,6 +957,10 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
                 curve: Curves.easeOut,
                 color: row.path == _highlightedRow
                     ? context.accent.withValues(alpha: 0.16)
+                    : _searchMatches?.contains(post.no) ?? false
+                    ? _found.withValues(alpha: 0.13)
+                    : _searchRelated.contains(post.no)
+                    ? _found.withValues(alpha: 0.06)
                     : context.accent.withValues(
                         alpha: _newThisVisit.contains(post.no) ? 0.07 : 0,
                       ),
@@ -1002,6 +1034,9 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 }
+
+/// The tint of what a search found, as the scrollbar marks it.
+const Color _found = Color(0xFFFFD60A);
 
 /// Stops at the ends of the list while it scrolls by itself, in case it's still
 /// told to go past them, and tells of each step. What the reader does still

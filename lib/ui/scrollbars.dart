@@ -125,6 +125,12 @@ enum RowMarkKind {
   /// A post with many replies; the more, the stronger the mark.
   busy,
 
+  /// A post a search found by words related to those typed.
+  related,
+
+  /// A post a search found with what was typed.
+  match,
+
   /// A post not yet read, or folded away with unread replies.
   unread,
 }
@@ -478,6 +484,7 @@ class _RowScrollbarState extends State<RowScrollbar>
         textDirection: Directionality.of(context),
         unread: context.accent,
         busy: const Color(0xFFFF9F0A),
+        match: const Color(0xFFFFD60A),
         media: CupertinoDynamicColor.resolve(_kColor, context),
       ),
       child: list,
@@ -558,6 +565,7 @@ class _MarksPainter extends CustomPainter {
     required this.unread,
     required this.busy,
     required this.media,
+    required this.match,
   }) : super(repaint: Listenable.merge(<Listenable>[marks, fade, thicken]));
 
   final ValueListenable<List<RowMark>> marks;
@@ -569,6 +577,10 @@ class _MarksPainter extends CustomPainter {
   final Color unread;
   final Color busy;
   final Color media;
+
+  /// For what a search found: [RowMarkKind.match], and fainter,
+  /// [RowMarkKind.related].
+  final Color match;
 
   /// The unread lane's width, and its gap from the thumb's.
   static const double _unreadWidth = 2;
@@ -596,7 +608,7 @@ class _MarksPainter extends CustomPainter {
         : lane - _unreadGap - _unreadWidth;
     final double perRow = track / rowCount;
     final Paint paint = Paint();
-    // Media under busy, which is what to look for.
+    // Each kind over those before it: what a search found over the rest.
     for (final RowMarkKind kind in RowMarkKind.values) {
       final (
         Color color,
@@ -606,6 +618,8 @@ class _MarksPainter extends CustomPainter {
       ) = switch (kind) {
         RowMarkKind.media => (media, lane, width, 2.0),
         RowMarkKind.busy => (busy, lane, width, 4.0),
+        RowMarkKind.related => (match, lane, width, 3.0),
+        RowMarkKind.match => (match, lane, width, 3.0),
         RowMarkKind.unread => (unread, unreadLane, _unreadWidth, 2.0),
       };
       final double length = math.max(perRow, least);
@@ -616,6 +630,8 @@ class _MarksPainter extends CustomPainter {
         final double alpha = switch (kind) {
           RowMarkKind.media => 0.6,
           RowMarkKind.busy => 0.55 + 0.45 * mark.strength,
+          RowMarkKind.related => 0.45,
+          RowMarkKind.match => 1.0,
           RowMarkKind.unread => 0.75,
         };
         paint.color = color.withValues(alpha: color.a * alpha * opacity);
@@ -644,13 +660,17 @@ class _MarksPainter extends CustomPainter {
       oldDelegate.textDirection != textDirection ||
       oldDelegate.unread != unread ||
       oldDelegate.busy != busy ||
-      oldDelegate.media != media;
+      oldDelegate.media != media ||
+      oldDelegate.match != match;
 }
 
 /// The [RowMark]s for a list of rows, each told by its index: [isUnread] for
 /// an unread one, [isMedia] for one showing a picture or video, and
 /// [replies] for how many replies are below it, if it's one to count (not
 /// the opening post, whose replies are the whole thread).
+///
+/// Given [isMatch] or [isRelated], a search is open: what it found is
+/// marked instead of what's busy and what has media.
 ///
 /// The busiest are the few with the most replies, at least [minBusy]. Media
 /// is only marked when fewer than half the rows have it: where nearly every
@@ -662,7 +682,21 @@ List<RowMark> rowMarks(
   required int? Function(int row) replies,
   int minBusy = 5,
   int busiest = 8,
+  bool Function(int row)? isMatch,
+  bool Function(int row)? isRelated,
 }) {
+  // While searching, what's found, and what's unread.
+  if (isMatch != null || isRelated != null) {
+    return <RowMark>[
+      for (int row = 0; row < rowCount; row++) ...<RowMark>[
+        if (isUnread(row)) (row: row, kind: RowMarkKind.unread, strength: 1),
+        if (isMatch?.call(row) ?? false)
+          (row: row, kind: RowMarkKind.match, strength: 1)
+        else if (isRelated?.call(row) ?? false)
+          (row: row, kind: RowMarkKind.related, strength: 1),
+      ],
+    ];
+  }
   final List<RowMark> marks = <RowMark>[];
   final List<int> mediaRows = <int>[];
   final List<(int, int)> counted = <(int, int)>[];

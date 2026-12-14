@@ -47,6 +47,7 @@
 - Look for a deleted thread in the archives that keep its board, like Desuarchive, 4plebs, warosu or archived.moe, to read it after it's gone from 4chan, and turn off any archive you'd rather not have asked
 - Threads can open where you left off, with what you haven't read counted, a button to jump to the next unread post (or to mark them all as read in one go) and new replies marked until you've seen them, and a history keeps the ones you visited
 - While a thread scrolls, its scrollbar marks where what's unread, the busiest replies and, when not every post has one, the pictures and videos are
+- Search a thread for words and step through the posts that have them, tinted and marked on the scrollbar; on an iPhone with Apple Intelligence, the search also finds posts with related words, and you can ask a question about the thread and get an answer linked to the posts that say it
 - On an iPhone with Apple Intelligence, Summarize in a thread's menu sums it up, on the phone itself, in a sentence and its main points; tap a point to go to the post that says it
 - Swipe right anywhere on a page to go back (or, set in Settings, only from the edge)
 
@@ -64,7 +65,7 @@
 
 - In a wide window, the tabs move down the side, and threads open beside the board, bookmarks, history or search they're picked from, so you can read one and pick the next; on a phone on its side, the tabs fold away while a thread is open beside your bookmarks
 - Lists and threads keep to a column you can read, and a tall image fits on the screen
-- With a trackpad or mouse, right-click for the menu that holding opens; with a keyboard, the arrows or J and K go post by post, N jumps to the next unread post, Cmd+R refreshes, Cmd+F searches a board, Cmd+1 to Cmd+4 switch tabs, and Esc goes back
+- With a trackpad or mouse, right-click for the menu that holding opens; with a keyboard, the arrows or J and K go post by post, N jumps to the next unread post, Cmd+R refreshes, Cmd+F searches a board or thread, Cmd+1 to Cmd+4 switch tabs, and Esc goes back
 
 ### 🎨 Make it yours
 

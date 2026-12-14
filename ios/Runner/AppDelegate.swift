@@ -78,6 +78,8 @@ enum DigestChannel {
       switch call.method {
       case "availability":
         result(availability())
+      case "respond":
+        respond(call.arguments as? [String: Any], result: result)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -85,6 +87,36 @@ enum DigestChannel {
     FlutterEventChannel(
       name: "nekosurf/digest/stream", binaryMessenger: registrar.messenger()
     ).setStreamHandler(DigestStream())
+  }
+
+  /// A short answer at once, rather than streamed: what the search in a
+  /// thread looks for besides the words typed (ThreadSearch in Dart).
+  static func respond(_ args: [String: Any]?, result: @escaping FlutterResult) {
+    guard let prompt = args?["prompt"] as? String,
+      let instructions = args?["instructions"] as? String
+    else {
+      result(FlutterError(code: "failed", message: "No prompt", details: nil))
+      return
+    }
+    let maxTokens = args?["maxTokens"] as? Int ?? 120
+    #if canImport(FoundationModels)
+      if #available(iOS 26.0, *) {
+        Task { @MainActor in
+          let model = SystemLanguageModel(guardrails: .permissiveContentTransformations)
+          let session = LanguageModelSession(model: model, instructions: instructions)
+          do {
+            let response = try await session.respond(
+              to: prompt,
+              options: GenerationOptions(temperature: 0.2, maximumResponseTokens: maxTokens))
+            result(response.content)
+          } catch {
+            result(DigestStream.flutterError(error))
+          }
+        }
+        return
+      }
+    #endif
+    result(FlutterError(code: "unavailable", message: nil, details: nil))
   }
 
   static func availability() -> [String: Any] {
@@ -154,7 +186,7 @@ final class DigestStream: NSObject, FlutterStreamHandler {
 
   #if canImport(FoundationModels)
     @available(iOS 26.0, *)
-    private static func flutterError(_ error: Error) -> FlutterError {
+    static func flutterError(_ error: Error) -> FlutterError {
       FlutterError(code: code(of: error), message: error.localizedDescription, details: nil)
     }
 

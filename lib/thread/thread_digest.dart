@@ -85,14 +85,42 @@ const String digestInstructions =
     'Answer with one sentence saying what the thread is about, then 3 to 6 '
     "lines, each starting with '- ', each a main point, argument, answer or "
     'joke in your own words, ending with the number of the post it comes '
-    'from in brackets. Never copy posts out. Write plain text, no '
-    'Markdown. Be neutral and brief, add nothing that is not in the posts, '
+    'from in brackets. Never copy posts out, and never name posts in the '
+    'text itself. Write plain text, no Markdown. Be neutral and brief, add nothing that is not in the posts, '
     'and write in the language most posts are in. Write nothing else.\n'
     'Example answer:\n'
     'The thread compares text editors for programming.\n'
     '- Most posters prefer Vim for its speed (4)\n'
     '- Emacs users say it can do anything with packages (9)\n'
     '- Some say the choice matters less than learning one well (15)';
+
+/// What the model is told to answer a question about a thread with.
+const String askInstructions =
+    'You answer questions about a thread from an anonymous image board, '
+    'using only the posts given. Each post is headed like '
+    '[Post 12 | 3 replies | answers 0]; post 0 is the opening post.\n'
+    'Answer with one or two sentences on one line. Then 1 to 3 lines, each '
+    "starting with '- ', each something from the posts that backs the "
+    'answer, in your own words, ending with the number of the post it '
+    "comes from in brackets. If the posts don't answer the question, say "
+    'so in one sentence and write nothing more. Never copy posts out, and '
+    'never name posts in the text itself. '
+    'Write plain text, no Markdown. Write in the language of the '
+    'question. Write nothing else.\n'
+    'Example answer:\n'
+    'Most posters expect the next volume in spring.\n'
+    '- One poster links the publisher saying March (14)\n'
+    '- Another says it slipped once already (31)';
+
+/// What the model is told to widen a search in a thread with.
+const String keywordInstructions =
+    'You turn a search in a thread from an anonymous image board into '
+    "keywords that posts answering it would contain: the search's own "
+    'important words, their other forms, synonyms, slang and abbreviations '
+    "posters would use. Leave out the thread's own topic and names, which "
+    'every post is about, unless the search is about them. Give 6 to 12 '
+    'single words or short phrases, lowercase, separated by commas, on one '
+    'line. Write nothing else.';
 
 final RegExp _quoteLink = RegExp(r'>>(\d+)');
 final RegExp _space = RegExp(r'\s+');
@@ -101,10 +129,13 @@ final RegExp _space = RegExp(r'\s+');
 /// [budget] characters: the opening post, then those with the most replies,
 /// in the order they were posted. Each is cut to [perPost] characters, and
 /// headed by its place in the thread, with the places of those it answers.
+///
+/// Given [places], those are the posts to take instead, most wanted first.
 String digestPrompt(
   ThreadPosts thread, {
   int budget = 7000,
   int perPost = 400,
+  List<int>? places,
 }) {
   final List<Post> posts = thread.posts;
   if (posts.isEmpty) {
@@ -147,7 +178,11 @@ String digestPrompt(
   int left = budget - opening.length;
 
   // The most replied to first; then the longer, as they say more.
-  final List<int> ranked = <int>[for (int i = 1; i < posts.length; i++) i];
+  final List<int> ranked =
+      places
+          ?.where((int place) => place > 0 && place < posts.length)
+          .toList() ??
+      <int>[for (int i = 1; i < posts.length; i++) i];
   int score(int place) {
     final Post post = posts[place];
     final int replies = thread.replies[post.no]?.length ?? 0;
@@ -155,7 +190,9 @@ String digestPrompt(
     return replies * 1000 + length;
   }
 
-  ranked.sort((int a, int b) => score(b).compareTo(score(a)));
+  if (places == null) {
+    ranked.sort((int a, int b) => score(b).compareTo(score(a)));
+  }
   final Map<int, String> chosen = <int, String>{};
   for (final int place in ranked) {
     final Post post = posts[place];
@@ -169,10 +206,10 @@ String digestPrompt(
     chosen[place] = text;
     left -= text.length + 2;
   }
-  final List<int> places = chosen.keys.toList()..sort();
+  final List<int> taken = chosen.keys.toList()..sort();
   return <String>[
     opening,
-    for (final int place in places) chosen[place]!,
+    for (final int place in taken) chosen[place]!,
   ].join('\n\n');
 }
 
@@ -376,10 +413,80 @@ class ThreadDigester {
     }
   }
 
-  Stream<String> _answers(String prompt) {
+  /// Answers [question] about [thread] from the posts at [places], most
+  /// relevant first, as the model writes it: the answer is the digest's
+  /// overview, and what backs it its points.
+  Stream<ThreadDigest> ask(
+    ThreadPosts thread,
+    String question,
+    List<int> places,
+  ) async* {
+    final int contextSize = (await check()).contextSize;
+    int budget = math.max(1500, (contextSize - 1100) * 3);
+    for (int attempt = 0; ; attempt++) {
+      final String prompt =
+          'The question: $question\n\n'
+          '${digestPrompt(thread, budget: budget, places: places)}';
+      try {
+        await for (final String answer in _answers(
+          prompt,
+          instructions: askInstructions,
+        )) {
+          final ThreadDigest digest = checkLinks(
+            parseDigest(answer, thread),
+            thread,
+          );
+          yield digest;
+          if (digest.complete) {
+            break;
+          }
+        }
+        return;
+      } on DigestFailure catch (failure) {
+        if (failure.code != 'tooLong' || attempt >= 2) {
+          rethrow;
+        }
+        budget ~/= 2;
+      }
+    }
+  }
+
+  /// Words and phrases that posts answering [query] in [thread] would
+  /// contain, besides those typed; none if the model can't say.
+  Future<List<String>> keywords(ThreadPosts thread, String query) async {
+    if ((await check()).availability != DigestAvailability.available) {
+      return const <String>[];
+    }
+    final Post? opening = thread.posts.firstOrNull;
+    final String about = opening == null
+        ? ''
+        : plainText(
+            '${opening.subject ?? ''} ${opening.com ?? ''}',
+          ).replaceAll(_space, ' ').trim();
+    try {
+      final String?
+      answer = await _channel.invokeMethod<String>('respond', <String, Object>{
+        'instructions': keywordInstructions,
+        'prompt':
+            'The thread: ${about.length > 300 ? about.substring(0, 300) : about}\n'
+            'The search: $query',
+        'maxTokens': 80,
+      });
+      return parseKeywords(answer ?? '');
+    } on PlatformException {
+      return const <String>[];
+    } on MissingPluginException {
+      return const <String>[];
+    }
+  }
+
+  Stream<String> _answers(
+    String prompt, {
+    String instructions = digestInstructions,
+  }) {
     return _stream
         .receiveBroadcastStream(<String, String>{
-          'instructions': digestInstructions,
+          'instructions': instructions,
           'prompt': prompt,
         })
         .map((Object? text) => text! as String)
@@ -390,6 +497,22 @@ class ThreadDigester {
           throw DigestFailure('failed', '$error');
         });
   }
+}
+
+/// The keywords in what the model answered [keywordInstructions] with:
+/// lowercase, without what it put around them, each once.
+List<String> parseKeywords(String answer) {
+  final Set<String> keywords = <String>{};
+  for (final String part in answer.split(RegExp(r'[,;\n]'))) {
+    final String keyword = part
+        .toLowerCase()
+        .replaceAll(RegExp(r'''^[\s\-•*"'.\d)]+|[\s"'.]+$'''), '')
+        .replaceAll(_space, ' ');
+    if (keyword.isNotEmpty && keyword.length <= 40) {
+      keywords.add(keyword);
+    }
+  }
+  return keywords.toList();
 }
 
 /// Words too common to say what a point and a post share.
@@ -480,9 +603,11 @@ Set<String> _sayingWords(String text) => <String>{
 
 /// [digest] with each point linked only to a post that says something of
 /// what it does: the model names posts by their place in the thread, and
-/// doesn't always name the right one. A point whose post shares no word
-/// with it goes to the post that shares most, at least two words, with
-/// the most replies if several do; failing that, it isn't linked.
+/// doesn't always name the right one. A point goes to another post that
+/// shares at least two more words with it than its own (at least two if
+/// its own shares none), the one sharing most, with the most replies if
+/// several do; a point whose post shares none, and no other post enough,
+/// isn't linked.
 ThreadDigest checkLinks(ThreadDigest digest, ThreadPosts thread) {
   if (digest.points.every((DigestPoint point) => point.post == null)) {
     return digest;
@@ -505,23 +630,34 @@ ThreadDigest checkLinks(ThreadDigest digest, ThreadPosts thread) {
     }
     final Set<String> said = _sayingWords(point.text);
     final Post? post = thread.post(linked);
-    if (post != null && wordsOf(post).intersection(said).isNotEmpty) {
-      points.add(point);
-      continue;
-    }
-    int? best;
-    int bestShared = 1;
-    int bestReplies = -1;
-    for (final Post other in thread.posts) {
-      final int shared = wordsOf(other).intersection(said).length;
-      final int replies = thread.replies[other.no]?.length ?? 0;
-      if (shared > bestShared ||
-          (shared == bestShared && best != null && replies > bestReplies)) {
-        best = other.no;
-        bestShared = shared;
-        bestReplies = replies;
+    final int linkedShared = post == null
+        ? 0
+        : wordsOf(post).intersection(said).length;
+    // Kept unless another post says clearly more of it, like the reply
+    // the model took for the post it answers.
+    // The other post that says most of it, with most replies if several
+    // say as much.
+    int? other;
+    int otherShared = 0;
+    int otherReplies = -1;
+    for (final Post candidate in thread.posts) {
+      if (candidate.no == linked) {
+        continue;
+      }
+      final int shared = wordsOf(candidate).intersection(said).length;
+      final int replies = thread.replies[candidate.no]?.length ?? 0;
+      if (shared > otherShared ||
+          (shared == otherShared && replies > otherReplies)) {
+        other = candidate.no;
+        otherShared = shared;
+        otherReplies = replies;
       }
     }
+    final int? best = otherShared >= linkedShared + 2
+        ? other
+        : linkedShared > 0
+        ? linked
+        : null;
     points.add(DigestPoint(point.text, post: best));
   }
   return ThreadDigest(

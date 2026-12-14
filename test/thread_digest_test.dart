@@ -183,6 +183,24 @@ void main() {
       expect(digest.points.single.post, 103);
     });
 
+    test('moves a link to a reply that says clearly more', () {
+      final ThreadPosts feet = _thread(<String>[
+        'Happy birthday',
+        'Feet desu',
+        '${_quote(101)} pledging feet on the Union Jack',
+      ]);
+      final ThreadDigest digest = checkLinks(
+        const ThreadDigest(
+          overview: 'x',
+          points: <DigestPoint>[
+            DigestPoint('One pledges the feet on the Union Jack', post: 101),
+          ],
+        ),
+        feet,
+      );
+      expect(digest.points.single.post, 102);
+    });
+
     test('drops a link when no post says the point', () {
       final ThreadDigest digest = checkLinks(
         const ThreadDigest(
