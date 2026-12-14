@@ -148,4 +148,50 @@ void main() {
       expect(parseDigest('About edi', thread).overview, 'About edi');
     });
   });
+
+  group('checkLinks', () {
+    final ThreadPosts thread = _thread(<String>[
+      'Which editor do you use?',
+      'Rampits',
+      'vim is fast and light',
+      'emacs can do everything with packages',
+      '${_quote(103)} emacs packages are everything',
+    ]);
+
+    test('keeps a link to a post that says something of the point', () {
+      final ThreadDigest digest = checkLinks(
+        const ThreadDigest(
+          overview: 'x',
+          points: <DigestPoint>[DigestPoint('Vim is fast', post: 102)],
+        ),
+        thread,
+      );
+      expect(digest.points.single.post, 102);
+    });
+
+    test('moves a link to the post that says most of the point', () {
+      final ThreadDigest digest = checkLinks(
+        const ThreadDigest(
+          overview: 'x',
+          points: <DigestPoint>[
+            DigestPoint('Emacs does everything with packages', post: 101),
+          ],
+        ),
+        thread,
+      );
+      // Both say as much: the one with replies.
+      expect(digest.points.single.post, 103);
+    });
+
+    test('drops a link when no post says the point', () {
+      final ThreadDigest digest = checkLinks(
+        const ThreadDigest(
+          overview: 'x',
+          points: <DigestPoint>[DigestPoint('Nano is underrated', post: 101)],
+        ),
+        thread,
+      );
+      expect(digest.points.single.post, isNull);
+    });
+  });
 }

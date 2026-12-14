@@ -356,7 +356,7 @@ class ThreadDigester {
       try {
         ThreadDigest? last;
         await for (final String answer in _answers(prompt)) {
-          last = parseDigest(answer, thread);
+          last = checkLinks(parseDigest(answer, thread), thread);
           yield last;
           // Leaving the stream stops the model.
           if (last.complete) {
@@ -390,4 +390,143 @@ class ThreadDigester {
           throw DigestFailure('failed', '$error');
         });
   }
+}
+
+/// Words too common to say what a point and a post share.
+const Set<String> _commonWords = <String>{
+  'the',
+  'and',
+  'for',
+  'are',
+  'but',
+  'not',
+  'you',
+  'all',
+  'any',
+  'can',
+  'had',
+  'her',
+  'was',
+  'one',
+  'our',
+  'out',
+  'has',
+  'his',
+  'how',
+  'its',
+  'who',
+  'did',
+  'get',
+  'him',
+  'she',
+  'too',
+  'use',
+  'that',
+  'this',
+  'with',
+  'they',
+  'have',
+  'from',
+  'what',
+  'some',
+  'more',
+  'than',
+  'them',
+  'then',
+  'their',
+  'there',
+  'about',
+  'would',
+  'which',
+  'others',
+  'other',
+  'users',
+  'posters',
+  'poster',
+  'post',
+  'posts',
+  'thread',
+  'think',
+  'believe',
+  'says',
+  'said',
+  'argue',
+  'suggest',
+  'mention',
+  'like',
+  'just',
+  'also',
+  'being',
+  'because',
+  'while',
+  'into',
+  'over',
+  'very',
+  'much',
+  'many',
+  'few',
+};
+
+final RegExp _word = RegExp(r"[\p{L}\p{N}']+", unicode: true);
+
+/// The words of [text] that say something, cut to their first five
+/// letters so "tragic" and "tragedy" meet.
+Set<String> _sayingWords(String text) => <String>{
+  for (final Match match in _word.allMatches(text.toLowerCase()))
+    if (match.group(0)! case final String word
+        when word.length >= 3 && !_commonWords.contains(word))
+      word.substring(0, math.min(5, word.length)),
+};
+
+/// [digest] with each point linked only to a post that says something of
+/// what it does: the model names posts by their place in the thread, and
+/// doesn't always name the right one. A point whose post shares no word
+/// with it goes to the post that shares most, at least two words, with
+/// the most replies if several do; failing that, it isn't linked.
+ThreadDigest checkLinks(ThreadDigest digest, ThreadPosts thread) {
+  if (digest.points.every((DigestPoint point) => point.post == null)) {
+    return digest;
+  }
+  final Map<int, Set<String>> words = <int, Set<String>>{};
+  Set<String> wordsOf(Post post) => words.putIfAbsent(
+    post.no,
+    () => _sayingWords(
+      plainText(
+        '${post.subject ?? ''} ${(post.com ?? '').replaceAll('<br>', ' ')}',
+      ),
+    ),
+  );
+  final List<DigestPoint> points = <DigestPoint>[];
+  for (final DigestPoint point in digest.points) {
+    final int? linked = point.post;
+    if (linked == null) {
+      points.add(point);
+      continue;
+    }
+    final Set<String> said = _sayingWords(point.text);
+    final Post? post = thread.post(linked);
+    if (post != null && wordsOf(post).intersection(said).isNotEmpty) {
+      points.add(point);
+      continue;
+    }
+    int? best;
+    int bestShared = 1;
+    int bestReplies = -1;
+    for (final Post other in thread.posts) {
+      final int shared = wordsOf(other).intersection(said).length;
+      final int replies = thread.replies[other.no]?.length ?? 0;
+      if (shared > bestShared ||
+          (shared == bestShared && best != null && replies > bestReplies)) {
+        best = other.no;
+        bestShared = shared;
+        bestReplies = replies;
+      }
+    }
+    points.add(DigestPoint(point.text, post: best));
+  }
+  return ThreadDigest(
+    overview: digest.overview,
+    points: points,
+    complete: digest.complete,
+  );
 }
