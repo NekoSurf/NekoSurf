@@ -59,11 +59,12 @@ void main() {
       expect(search.exact('volume'), <int>[100, 102]);
     });
 
-    test('ranks related posts by how many keywords they have', () {
+    test('ranks related posts by their keywords, rarer ones counting more', () {
       final ThreadSearch search = ThreadSearch(thread);
+      // 'publisher' is in one post, 'march' in two.
       expect(
         search.related(<String>['march', 'april', 'publisher', 'heard']),
-        <int>[104, 101, 102],
+        <int>[104, 102, 101],
       );
     });
 
@@ -88,6 +89,41 @@ void main() {
       expect(
         search.placesToAsk((exact: <int>[104], related: <int>[102])),
         <int>[4, 2, 1],
+      );
+    });
+  });
+
+  group('rankRelated', () {
+    test('finds keywords at the start of words', () {
+      final List<String> texts = <String>[
+        'new keyboards are out',
+        'my pipe broke',
+        'what ip do you have',
+        'skeyboard',
+      ];
+      expect(rankRelated(texts, <String>['keyboard']), <int>[0]);
+      // A short keyword is only the whole word.
+      expect(rankRelated(texts, <String>['ip']), <int>[2]);
+    });
+
+    test('counts words typed double, and not the little ones', () {
+      final List<String> texts = <String>['a spicy sauce', 'hot dogs for sale'];
+      expect(
+        rankRelated(texts, <String>['hot'], typed: <String>['spicy', 'for']),
+        <int>[0, 1],
+      );
+      expect(rankRelated(texts, <String>['for']), isEmpty);
+    });
+
+    test('says which keywords a text has', () {
+      expect(
+        keywordsIn('fresh bread from the oven', <String>[
+          'bread',
+          'oven bread',
+          'cake',
+          'bread',
+        ]),
+        <String>['bread', 'oven bread'],
       );
     });
   });

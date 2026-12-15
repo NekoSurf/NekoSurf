@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/post_text.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
@@ -62,55 +64,27 @@ class ThreadSearch {
     ];
   }
 
-  /// The posts with the most of [keywords] in them, a keyword counting if
-  /// all its words are there, at most [limit], most first; leaving out
-  /// those in [except]. A keyword in more than [tooCommon] of the posts,
-  /// and more than three, says nothing about them (it's usually the
-  /// thread's own topic), and isn't counted.
+  /// The posts with the most of [keywords] in them, at most [limit], most
+  /// first; leaving out those in [except]. See [rankRelated].
   List<int> related(
     List<String> keywords, {
+    List<String> typed = const <String>[],
     Set<int> except = const <int>{},
     int limit = 30,
     double tooCommon = 0.3,
   }) {
-    if (_texts.isEmpty) {
-      return const <int>[];
-    }
-    final List<List<String>> wanted = <List<String>>[];
-    for (final String keyword in keywords) {
-      final List<String> words = keyword
-          .toLowerCase()
-          .split(_space)
-          .where((String word) => word.length > 1)
-          .toList();
-      if (words.isEmpty) {
-        continue;
-      }
-      final int found = _texts
-          .where(((int, String) post) => words.every(post.$2.contains))
-          .length;
-      if (found > 0 && (found <= 3 || found <= _texts.length * tooCommon)) {
-        wanted.add(words);
-      }
-    }
-    final List<(int, int, int)> scored = <(int, int, int)>[];
-    for (int index = 0; index < _texts.length; index++) {
-      final (int no, String text) = _texts[index];
-      if (except.contains(no)) {
-        continue;
-      }
-      final int score = wanted
-          .where((List<String> words) => words.every(text.contains))
-          .length;
-      if (score > 0) {
-        scored.add((no, score, index));
-      }
-    }
-    scored.sort(
-      ((int, int, int) a, (int, int, int) b) =>
-          b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$3.compareTo(b.$3),
+    final List<int> found = rankRelated(
+      <String>[for (final (_, String text) in _texts) text],
+      keywords,
+      typed: typed,
+      except: <int>{
+        for (int index = 0; index < _texts.length; index++)
+          if (except.contains(_texts[index].$1)) index,
+      },
+      limit: limit,
+      tooCommon: tooCommon,
     );
-    return <int>[for (final (int no, _, _) in scored.take(limit)) no];
+    return <int>[for (final int index in found) _texts[index].$1];
   }
 
   /// The places in the thread of the posts to answer a question about
@@ -133,3 +107,124 @@ class ThreadSearch {
     return places.toList();
   }
 }
+
+/// Which of [texts] have the most of [keywords] and [typed] words in
+/// them, by their index, at most [limit], best first, then in their order;
+/// leaving out the indexes in [except].
+///
+/// A keyword counts if each of its words starts a word in the text (a short
+/// one, of up to three letters, is the whole word), and counts more the
+/// fewer texts have it; a word typed alone counts double. One in more than
+/// [tooCommon] of the texts, and more than three, says nothing about them
+/// (it's usually what they're all about), and isn't counted.
+List<int> rankRelated(
+  List<String> texts,
+  List<String> keywords, {
+  List<String> typed = const <String>[],
+  Set<int> except = const <int>{},
+  int limit = 30,
+  double tooCommon = 0.3,
+}) {
+  if (texts.isEmpty) {
+    return const <int>[];
+  }
+  final Set<String> typedOnes = <String>{
+    for (final String word in typed)
+      if (!_stopWords.contains(word)) word.toLowerCase(),
+  };
+  final bool typedAlone = typedOnes.length == 1;
+  final List<(List<RegExp>, double)> wanted = <(List<RegExp>, double)>[];
+  for (final String keyword in <String>{...typedOnes, ...keywords}) {
+    final List<RegExp> words = _wordsOf(keyword).map(_wordStart).toList();
+    if (words.isEmpty) {
+      continue;
+    }
+    final int found = texts.where((String text) => _hasAll(text, words)).length;
+    if (found > 0 && (found <= 3 || found <= texts.length * tooCommon)) {
+      final double rarity = math.log(texts.length / found) + 1;
+      final bool typedWord = typedAlone && typedOnes.contains(keyword);
+      wanted.add((words, typedWord ? rarity * 2 : rarity));
+    }
+  }
+  final List<(int, double)> scored = <(int, double)>[];
+  for (int index = 0; index < texts.length; index++) {
+    if (except.contains(index)) {
+      continue;
+    }
+    double score = 0;
+    for (final (List<RegExp> words, double weight) in wanted) {
+      if (_hasAll(texts[index], words)) {
+        score += weight;
+      }
+    }
+    if (score > 0) {
+      scored.add((index, score));
+    }
+  }
+  scored.sort(
+    ((int, double) a, (int, double) b) =>
+        b.$2 != a.$2 ? b.$2.compareTo(a.$2) : a.$1.compareTo(b.$1),
+  );
+  return <int>[for (final (int index, _) in scored.take(limit)) index];
+}
+
+/// Those of [keywords] that [text] (as [searchableText] gives it) has, each
+/// once, to say why it was found.
+List<String> keywordsIn(String text, Iterable<String> keywords) => <String>{
+  for (final String keyword in keywords)
+    if (_wordsOf(keyword).map(_wordStart).toList() case final List<RegExp> words
+        when words.isNotEmpty && _hasAll(text, words))
+      keyword,
+}.toList();
+
+List<String> _wordsOf(String keyword) => keyword
+    .toLowerCase()
+    .split(_space)
+    .where((String word) => word.length > 1 && !_stopWords.contains(word))
+    .toList();
+
+final Map<String, RegExp> _wordStarts = <String, RegExp>{};
+
+/// Finds [word] at the start of a word: "keyboard" in "keyboards", not
+/// "ip" in "pipe".
+RegExp _wordStart(String word) => _wordStarts.putIfAbsent(
+  word,
+  () => RegExp(
+    '(?<![a-z0-9])${RegExp.escape(word)}${word.length <= 3 ? '(?![a-z0-9])' : ''}',
+  ),
+);
+
+bool _hasAll(String text, List<RegExp> words) =>
+    words.every((RegExp word) => word.hasMatch(text));
+
+/// Words a search is made of that say nothing about what it's after.
+const Set<String> _stopWords = <String>{
+  'a',
+  'an',
+  'the',
+  'and',
+  'or',
+  'of',
+  'to',
+  'in',
+  'on',
+  'for',
+  'with',
+  'about',
+  'what',
+  'how',
+  'why',
+  'who',
+  'is',
+  'are',
+  'was',
+  'you',
+  'that',
+  'this',
+  'from',
+  'any',
+  'some',
+  'like',
+  'best',
+  'good',
+};

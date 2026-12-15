@@ -101,10 +101,11 @@ class ThreadSearchBarState extends State<ThreadSearchBar> {
       if (!mounted || count != _searchCount) {
         return;
       }
-      final List<int> related = widget.search.related(<String>[
-        ...searchTerms(query),
-        ...keywords,
-      ], except: exact.toSet());
+      final List<int> related = widget.search.related(
+        keywords,
+        typed: searchTerms(query),
+        except: exact.toSet(),
+      );
       setState(() {
         _widening = false;
         _keywords = keywords;
@@ -271,14 +272,10 @@ class ThreadSearchBarState extends State<ThreadSearchBar> {
   /// The keywords [post] has, to say why it was found.
   String _keywordsIn(int post) {
     final String text = searchableText(widget.search.thread.post(post)!);
-    final List<String> found = <String>[
-      for (final String keyword in <String>[
-        ...searchTerms(_text.text),
-        ..._keywords,
-      ])
-        if (keyword.split(' ').every(text.contains)) keyword,
-    ];
-    return found.toSet().take(4).join(', ');
+    return keywordsIn(text, <String>[
+      ...searchTerms(_text.text),
+      ..._keywords,
+    ]).take(4).join(', ');
   }
 }
 
