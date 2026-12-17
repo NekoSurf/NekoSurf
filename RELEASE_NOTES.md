@@ -7,6 +7,7 @@ them all at once whenever you like.
 ## What's new
 
 ### 🔄 Saved threads keep up to date
+![Update all on the Saved for offline page](release_images/update-all.png)
 
 - **By themselves.** When you open the app, or come back to it after a while,
   threads saved for offline get their new posts with their images and videos.
