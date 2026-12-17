@@ -21,11 +21,16 @@ flutter pub get
 # This avoids stale/default deployment targets (e.g. 13.0) in
 # FlutterGeneratedPluginSwiftPackage when Xcode Cloud archives directly.
 #
-# Use Xcode Cloud's own build number so uploads never collide. Prepare Release
-# predicts this number, so it normally matches the tag; warn if it doesn't.
+# Xcode Cloud numbers each build itself, and TestFlight shows that number.
+# Prepare Release predicts it and writes it into pubspec.yaml and the tag, and
+# the app's update check and the TestFlight Status action go by the tag's. If
+# the two differ (Xcode Cloud skipped a run, or ran something else), the
+# build would carry another release's number, so stop instead of uploading.
 PUBSPEC_BUILD=$(sed -nE 's/^version: .*\+([0-9]+)$/\1/p' pubspec.yaml)
-if [[ -n "$CI_BUILD_NUMBER" && "$CI_BUILD_NUMBER" != "$PUBSPEC_BUILD" ]]; then
-  echo "warning: Xcode Cloud build number $CI_BUILD_NUMBER differs from pubspec ($PUBSPEC_BUILD)"
+if [[ -n "$CI_TAG" && -n "$CI_BUILD_NUMBER" && "$CI_BUILD_NUMBER" != "$PUBSPEC_BUILD" ]]; then
+  echo "error: Xcode Cloud build number $CI_BUILD_NUMBER isn't the tag's ($CI_TAG, build $PUBSPEC_BUILD)."
+  echo "error: Set Xcode Cloud's Next Build Number to $PUBSPEC_BUILD (App Store Connect → Xcode Cloud → Settings → Build Number) and start this tag's build again."
+  exit 1
 fi
 flutter build ios --config-only --no-codesign ${CI_BUILD_NUMBER:+--build-number=$CI_BUILD_NUMBER}
 

@@ -58,6 +58,20 @@ jobs:
       - if: steps.release.outputs.check
         run: pip install "pyjwt[crypto]"
 
+      - name: Check Xcode Cloud built it with the same number
+        if: steps.release.outputs.check
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          TAG: ${{ steps.release.outputs.tag }}
+          BUILD: ${{ steps.release.outputs.build }}
+        run: |
+          COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          python .github/scripts/xcode_cloud_run.py "$BUNDLE_ID" "$BUILD" "$COMMIT"
+
       - name: Mark the release if its build is on TestFlight
         if: steps.release.outputs.check
         env:
