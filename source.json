@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B341/Runner.ipa",
+          "size": 177580269,
+          "version": "0.13.1",
+          "buildVersion": "341",
+          "date": "2026-12-17T21:12:45+00:00",
+          "localizedDescription": "Threads saved for offline get their new posts, images and videos by themselves when you open the app, on Wi-Fi or always, and update all at once from the Saved for offline page.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B340/Runner.ipa",
           "size": 177549826,
           "version": "0.13.1",
