@@ -13,6 +13,7 @@ import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/dash_widgets.dart';
 import 'package:flutter_chan/ui/empty_state.dart';
 import 'package:flutter_chan/ui/open.dart';
+import 'package:flutter_chan/ui/toast.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -59,6 +60,19 @@ class OfflineThreadsPage extends StatelessWidget {
     }
   }
 
+  Future<void> _updateAll(
+    BuildContext context,
+    OfflineThreads offline,
+    SettingsProvider settings,
+  ) async {
+    final OfflineUpdateResult result = await offline.updateAll(
+      where: (t) => !settings.hidesBoard(t.board),
+    );
+    if (context.mounted) {
+      showToast(context, describeOfflineUpdate(result));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final OfflineThreads offline = Provider.of<OfflineThreads>(context);
@@ -68,14 +82,26 @@ class OfflineThreadsPage extends StatelessWidget {
         if (!settings.hidesBoard(t.board)) t,
     ];
 
+    final ({int done, int total})? updating = offline.updating;
+
     return DashScaffold(
       title: 'Saved for offline',
-      subtitle: threads.isEmpty
+      subtitle: updating != null
+          ? 'Updating · ${updating.done + 1} of ${updating.total}'
+          : threads.isEmpty
           ? null
           : '${threads.length == 1 ? '1 thread' : '${threads.length} threads'}'
                 ' · ${formatStorageSize(OfflineThreads.bytesOf(threads))}',
       readable: true,
       actions: [
+        if (threads.isNotEmpty)
+          DashIconButton(
+            label: 'Update all',
+            icon: const Icon(CupertinoIcons.arrow_clockwise),
+            onPressed: updating != null
+                ? null
+                : () => _updateAll(context, offline, settings),
+          ),
         if (threads.isNotEmpty)
           DashIconButton(
             label: 'Remove all',
@@ -115,6 +141,25 @@ class OfflineThreadsPage extends StatelessWidget {
       ],
     );
   }
+}
+
+/// What [OfflineThreads.updateAll] came to, to tell the reader.
+String describeOfflineUpdate(OfflineUpdateResult result) {
+  final String failed = result.failed == 0
+      ? ''
+      : result.failed == 1
+      ? "1 thread couldn't be updated."
+      : "${result.failed} threads couldn't be updated.";
+  if (result.posts == 0) {
+    return failed.isEmpty ? 'No new posts' : failed;
+  }
+  final String posts = result.posts == 1
+      ? '1 new post'
+      : '${result.posts} new posts';
+  final String found = result.threads == 1
+      ? '$posts in 1 thread'
+      : '$posts in ${result.threads} threads';
+  return failed.isEmpty ? found : '$found. $failed';
 }
 
 class _OfflineRow extends StatelessWidget {

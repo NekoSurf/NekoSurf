@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 14 December 2026_
+_Last updated: 17 December 2026_
 
 NekoSurf is a free, open-source app for reading 4chan, made by wrngwrld. This policy explains what the app does with your data. In short:
 
@@ -27,7 +27,7 @@ NekoSurf keeps these on your phone only:
 
 To work, the app connects to these services. Like any website you visit, they receive your IP address and basic technical details about the request:
 
-- **4chan**, to load boards, threads, images and videos. NekoSurf only reads from 4chan; it doesn't post. 4chan's own policies apply to what it receives.
+- **4chan**, to load boards, threads, images and videos, and to update the threads you saved for offline when the app opens (Settings → Storage → Update saved threads: on Wi-Fi, on Wi-Fi and mobile data, or off). NekoSurf only reads from 4chan; it doesn't post. 4chan's own policies apply to what it receives.
 - **find.4chan.org**, only when you search all of 4chan. It's protected by Cloudflare, so the search runs in a browser view inside the app, which completes Cloudflare's check and keeps its cookie for later searches.
 - **Your iCloud account**, on iPhone and iPad with NekoSurf from TestFlight, when you turn on iCloud sync in NekoSurf's Settings: NekoSurf keeps your saved media and its lists, favorite boards, bookmarks, the threads you've visited (unless you keep them only while the app is open) and your watched posts (what you've seen in each, where you left off, what you folded and hid), your thread and post filters and most of your settings in your private iCloud database (CloudKit), so they're the same on your other devices with iCloud sync on. Apple lets the app know by a silent notification when something changed on another device; nothing is shown and no permission is asked for. It goes to your own Apple account, not to the developer, counts toward your iCloud storage, and [Apple's privacy policy](https://www.apple.com/legal/privacy/) applies. It's off until you turn it on. Turning it off in NekoSurf's Settings lets you keep that data in iCloud or delete it; you can also delete it there at any time, or in your iPhone's Settings → your name → iCloud → Storage → NekoSurf.
 - **NekoSurf's poll server** (nekosurf-polls, run by the developer on Cloudflare Workers), to show the poll at the top of the Boards tab while one runs, and its pictures. Asking for it sends the app's random number (see above), so the poll can show whether and how you voted; voting sends that number, the poll and your answer. The server keeps your answer with that number, to count each phone once and let you change your vote. It keeps nothing else: no name, account, device details or IP address, and no logs of requests. Results are shown only as totals. Cloudflare runs the server and sees your IP address, like any website you visit; [Cloudflare's privacy policy](https://www.cloudflare.com/privacypolicy/) applies. Turn polls off in Settings → Privacy → Show polls, and the app no longer asks for them.
@@ -43,6 +43,7 @@ Only when you choose them:
 
 - **On iPhone**, the app asks to add to your photo library when you first save something to Photos. It can only add; it can't see your photos.
 - **On Android**, the app asks for storage access to keep the Saved tab's files in Download/4Chan (not if you keep them out of Download), and on Android 9 and older also to save to your gallery. If you choose a download folder for Save to Photos (Settings → Media → Download folder), Android's folder picker lets the app into that folder only, to save there, until you choose another or go back to Pictures and Movies.
+- To update saved threads only on Wi-Fi, the app checks whether the phone is on Wi-Fi or mobile data, without seeing which network. On Android that's the network state permission, which isn't asked for.
 - The app doesn't use your camera, microphone, contacts or location.
 
 ## How you got the app

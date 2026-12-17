@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_chan/chan/api.dart';
 import 'package:flutter_chan/chan/http_client.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/thread_store.dart';
@@ -414,5 +415,195 @@ void main() {
     expect(offline.fileFor(image), isNull);
     expect(file.existsSync(), isFalse);
     expect(offline.threads, isEmpty);
+  });
+
+  group('updating every saved thread', () {
+    // What 4chan answers, by thread, and what it was asked.
+    late Map<String, ThreadUpdate Function(String? since)> answers;
+    late List<String> checked;
+    late OfflineThreads updating;
+
+    setUp(() {
+      answers = <String, ThreadUpdate Function(String? since)>{};
+      checked = <String>[];
+      updating = OfflineThreads(
+        () async => Directory('${dir.path}/offline'),
+        fetch: (String board, int no, {String? lastModified}) async {
+          checked.add('$board/$no since $lastModified');
+          final ThreadUpdate Function(String? since)? answer =
+              answers['$board/$no'];
+          if (answer == null) {
+            throw const SocketException('offline');
+          }
+          return answer(lastModified);
+        },
+        updateGap: Duration.zero,
+      );
+    });
+
+    final Post newPost = Post(
+      board: 'g',
+      no: 4,
+      resto: 1,
+      com: 'New',
+      tim: 400,
+      ext: '.jpg',
+    );
+
+    test('adds new posts with their files, and keeps the text', () async {
+      await updating.save(
+        thread,
+        lastModified: 'Mon, 01 Dec 2026 10:00:00 GMT',
+      );
+      asked.clear();
+      answers['g/1'] = (_) => (
+        status: 200,
+        posts: <Post>[...thread, newPost],
+        lastModified: 'Mon, 01 Dec 2026 11:00:00 GMT',
+      );
+
+      final OfflineUpdateResult result = await updating.updateAll();
+
+      expect(result, (threads: 1, posts: 1, failed: 0));
+      expect(checked, ['g/1 since Mon, 01 Dec 2026 10:00:00 GMT']);
+      // Only the new post's files are fetched.
+      expect(asked.toSet(), {
+        'https://i.4cdn.org/g/400.jpg',
+        'https://i.4cdn.org/g/400s.jpg',
+      });
+      expect(updating.fileFor('https://i.4cdn.org/g/400.jpg'), isNotNull);
+      final ThreadCopy copy = (await ThreadStore.instance.read('g', 1))!;
+      expect(copy.posts.map((Post p) => p.no), [1, 2, 3, 4]);
+      expect(copy.lastModified, 'Mon, 01 Dec 2026 11:00:00 GMT');
+      expect(updating.updating, isNull);
+    });
+
+    test('in the background, it keeps the text too', () async {
+      await updating.save(thread);
+      answers['g/1'] = (_) =>
+          (status: 200, posts: <Post>[...thread, newPost], lastModified: null);
+
+      await updating.updateAll(inBackground: true);
+
+      final ThreadCopy copy = (await ThreadStore.instance.read('g', 1))!;
+      expect(copy.posts.map((Post p) => p.no), [1, 2, 3, 4]);
+      expect(updating.fileFor('https://i.4cdn.org/g/400.jpg'), isNotNull);
+    });
+
+    test('posts 4chan deleted since stay, marked so', () async {
+      await updating.save(thread);
+      answers['g/1'] = (_) => (
+        status: 200,
+        posts: <Post>[thread[0], thread[2]],
+        lastModified: null,
+      );
+
+      final OfflineUpdateResult result = await updating.updateAll();
+
+      expect(result, (threads: 0, posts: 0, failed: 0));
+      final ThreadCopy copy = (await ThreadStore.instance.read('g', 1))!;
+      expect(copy.posts.map((Post p) => p.no), [1, 2, 3]);
+      expect(copy.posts[1].deleted, isTrue);
+    });
+
+    test('unchanged or deleted from 4chan, a thread stays as it was', () async {
+      await updating.save(thread);
+      await updating.save(<Post>[
+        Post(board: 'a', no: 9, com: 'Gone', tim: 900, ext: '.png'),
+      ]);
+      asked.clear();
+      answers['g/1'] = (String? since) =>
+          (status: 304, posts: null, lastModified: since);
+      answers['a/9'] = (String? since) =>
+          (status: 404, posts: null, lastModified: since);
+
+      final OfflineUpdateResult result = await updating.updateAll();
+
+      expect(result, (threads: 0, posts: 0, failed: 0));
+      expect(checked, hasLength(2));
+      expect(asked, isEmpty);
+      expect(updating.isSaved('a', 9), isTrue);
+      expect(
+        (await ThreadStore.instance.read('a', 9))!.posts.single.com,
+        'Gone',
+      );
+    });
+
+    test('unchanged, files that failed before are fetched again', () async {
+      failing = <String>{image};
+      await updating.save(thread);
+      expect(updating.thread('g', 1)!.missing, 1);
+      failing = <String>{};
+      answers['g/1'] = (String? since) =>
+          (status: 304, posts: null, lastModified: since);
+
+      await updating.updateAll();
+
+      expect(updating.fileFor(image), isNotNull);
+      expect(updating.thread('g', 1)!.missing, 0);
+    });
+
+    test('archived or from an archive, 4chan is not asked', () async {
+      await updating.save(<Post>[
+        Post(board: 'g', no: 1, sub: 'Old', archived: 1, tim: 100, ext: '.jpg'),
+      ]);
+      await updating.save(<Post>[
+        Post(board: 'a', no: 9, com: 'Archived elsewhere'),
+      ], source: 'desuarchive');
+
+      final OfflineUpdateResult result = await updating.updateAll();
+
+      expect(result, (threads: 0, posts: 0, failed: 0));
+      expect(checked, isEmpty);
+    });
+
+    test('a thread it cannot ask about is counted, the rest go on', () async {
+      await updating.save(thread);
+      await updating.save(<Post>[Post(board: 'a', no: 9, com: 'Hi')]);
+      answers['g/1'] = (_) =>
+          (status: 200, posts: <Post>[...thread, newPost], lastModified: null);
+      // a/9 has no answer: offline.
+
+      final OfflineUpdateResult result = await updating.updateAll();
+
+      expect(result, (threads: 1, posts: 1, failed: 1));
+    });
+
+    test('only those picked are updated', () async {
+      await updating.save(thread);
+      await updating.save(<Post>[Post(board: 'a', no: 9, com: 'Hi')]);
+      answers['g/1'] = (String? since) =>
+          (status: 304, posts: null, lastModified: since);
+
+      await updating.updateAll(where: (OfflineThread t) => t.board == 'g');
+
+      expect(checked, ['g/1 since null']);
+    });
+
+    test('asked again meanwhile, it waits for the update under way', () async {
+      await updating.save(thread);
+      final Completer<void> answered = Completer<void>();
+      answers['g/1'] = (String? since) =>
+          (status: 304, posts: null, lastModified: since);
+      final OfflineThreads slow = OfflineThreads(
+        () async => Directory('${dir.path}/offline'),
+        fetch: (String board, int no, {String? lastModified}) async {
+          checked.add('$board/$no');
+          await answered.future;
+          return (status: 304, posts: null, lastModified: lastModified);
+        },
+      );
+      await slow.load();
+
+      final Future<OfflineUpdateResult> first = slow.updateAll();
+      final Future<OfflineUpdateResult> second = slow.updateAll();
+      await pumpEventQueue();
+      expect(slow.updating, (done: 0, total: 1));
+      answered.complete();
+      await Future.wait([first, second]);
+
+      expect(checked, ['g/1']);
+      expect(slow.updating, isNull);
+    });
   });
 }

@@ -1,0 +1,1 @@
+Threads saved for offline get their new posts, images and videos by themselves when you open the app, on Wi-Fi or always, and update all at once from the Saved for offline page.

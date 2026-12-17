@@ -52,6 +52,26 @@ enum PostTextSize {
 }
 
 /// How big images and videos are in threads' posts.
+/// When threads saved for offline update by themselves.
+enum OfflineUpdates {
+  /// Only on Wi-Fi (or a cable), not on mobile data.
+  wifi('On Wi-Fi', 'Wi-Fi'),
+
+  /// On Wi-Fi and on mobile data.
+  always('Wi-Fi and mobile data', 'Always'),
+
+  /// Never: only with Update all.
+  off('Off', 'Off');
+
+  const OfflineUpdates(this.title, this.short);
+
+  /// As the menu lists it.
+  final String title;
+
+  /// As the settings row shows it, where there's less room.
+  final String short;
+}
+
 enum PostMediaSize {
   /// As wide as the post, under its text.
   large('Large'),
@@ -174,6 +194,7 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'showSavedTab',
     'askBeforePhotos',
     'askListOnSave',
+    'offlineUpdates',
     'coverInAppSwitcher',
     'historyThisSessionOnly',
     'showContinueReading',
@@ -377,6 +398,14 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
 
   /// Threads show thumbnails only: full images and videos load when opened.
   late final Setting<bool> dataSaver = _bool('dataSaver', false);
+
+  /// When threads saved for offline are brought up to date by themselves:
+  /// when the app opens, and when it's back after a while.
+  late final Setting<OfflineUpdates> offlineUpdates = _enum(
+    'offlineUpdates',
+    OfflineUpdates.values,
+    OfflineUpdates.wifi,
+  );
 
   /// Saved and shared files take 4chan's name for them, not the poster's.
   late final Setting<bool> serverFileNames = _bool('serverFileNames', false);

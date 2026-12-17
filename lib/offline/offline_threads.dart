@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_chan/chan/api.dart';
+import 'package:flutter_chan/chan/fresh_posts.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/media/image_cache.dart';
@@ -96,6 +98,19 @@ class OfflineThread {
 /// What saving a thread for offline came to.
 typedef OfflineSaveResult = ({int saved, int failed});
 
+/// What updating the threads saved for offline came to: how many [threads]
+/// had [posts] new since, and how many couldn't be asked ([failed]).
+typedef OfflineUpdateResult = ({int threads, int posts, int failed});
+
+/// Asks 4chan what's changed in a thread since [lastModified], as
+/// [fetchThreadUpdate] does.
+typedef ThreadFetch =
+    Future<ThreadUpdate> Function(
+      String board,
+      int thread, {
+      String? lastModified,
+    });
+
 typedef _NextSave = ({
   List<Post> posts,
   DateTime? copiedAt,
@@ -110,7 +125,11 @@ typedef _NextSave = ({
 /// Images and videos are looked up here first ([fileFor]).
 class OfflineThreads extends ChangeNotifier {
   @visibleForTesting
-  OfflineThreads(this._root) {
+  OfflineThreads(
+    this._root, {
+    ThreadFetch fetch = fetchThreadUpdate,
+    this.updateGap = const Duration(seconds: 1),
+  }) : _fetch = fetch {
     // Media finds what's saved here, in whichever [instance] is the app's.
     localMediaLookup = _fileForApp;
     localMediaLoaded = _loadedForApp;
@@ -128,6 +147,13 @@ class OfflineThreads extends ChangeNotifier {
   );
 
   final Future<Directory> Function() _root;
+
+  final ThreadFetch _fetch;
+
+  /// Between asking 4chan about one thread and the next, as 4chan asks of
+  /// apps: at most one request a second.
+  @visibleForTesting
+  final Duration updateGap;
 
   /// Files being downloaded at once.
   static const int _parallel = 2;
@@ -690,6 +716,133 @@ class OfflineThreads extends ChangeNotifier {
     _add(thread, folder);
     notifyListeners();
   }
+
+  /// Whether [updateAll] is under way, and how far: [done] of [total]
+  /// threads asked about.
+  ({int done, int total})? get updating => _progress;
+  ({int done, int total})? _progress;
+  Future<OfflineUpdateResult>? _updating;
+
+  /// Brings every thread saved for offline that [where] picks (all if it's
+  /// left out) up to date, one after another: asks 4chan what's changed
+  /// since it was saved, keeps the text and saves the files of new posts,
+  /// as opening it would. Posts 4chan has deleted since stay, and a thread
+  /// 4chan has deleted stays as it was. Those 4chan won't change any more
+  /// (archived, or saved from an archive) aren't asked about, but files
+  /// that failed before are tried again. [inBackground], how far along each
+  /// is isn't shown, only [updating]. Asked again meanwhile, it waits for
+  /// the update under way.
+  Future<OfflineUpdateResult> updateAll({
+    bool Function(OfflineThread thread)? where,
+    bool inBackground = false,
+  }) => _updating ??= _updateAll(where, inBackground: inBackground)
+      .whenComplete(() {
+        _updating = null;
+        _progress = null;
+        notifyListeners();
+      });
+
+  Future<OfflineUpdateResult> _updateAll(
+    bool Function(OfflineThread thread)? where, {
+    required bool inBackground,
+  }) async {
+    await load();
+    final List<OfflineThread> picked = <OfflineThread>[
+      for (final OfflineThread thread in threads)
+        if (where?.call(thread) ?? true) thread,
+    ];
+    int threadsWithNew = 0;
+    int posts = 0;
+    int failed = 0;
+    bool asked = false;
+    for (int i = 0; i < picked.length; i++) {
+      _progress = (done: i, total: picked.length);
+      notifyListeners();
+      final OfflineThread thread = picked[i];
+      // Removed meanwhile.
+      if (!isSaved(thread.board, thread.no)) {
+        continue;
+      }
+      try {
+        final ThreadCopy? copy = await ThreadStore.instance.read(
+          thread.board,
+          thread.no,
+        );
+        final bool settled =
+            copy != null &&
+            copy.posts.isNotEmpty &&
+            (copy.source != null ||
+                copy.posts.first.isArchived ||
+                copy.posts.first.isClosed);
+        if (settled) {
+          if (thread.missing > 0) {
+            await _saveAgain(copy, inBackground: inBackground);
+          }
+          continue;
+        }
+        if (asked) {
+          await Future<void>.delayed(updateGap);
+        }
+        asked = true;
+        final ThreadUpdate answer = await _fetch(
+          thread.board,
+          thread.no,
+          lastModified: copy?.lastModified,
+        );
+        final List<Post>? fresh = answer.posts;
+        if (answer.status == 200 && fresh != null && fresh.isNotEmpty) {
+          final List<Post> before = copy?.posts ?? const <Post>[];
+          final Set<int> had = <int>{for (final Post post in before) post.no};
+          final int added = before.isEmpty
+              ? 0
+              : fresh.where((Post post) => !had.contains(post.no)).length;
+          final List<Post> merged = mergeFreshPosts(
+            before,
+            fresh,
+            newer: isModifiedBefore(copy?.lastModified, answer.lastModified),
+          );
+          if (inBackground) {
+            await ThreadStore.instance.keep(
+              thread.board,
+              thread.no,
+              merged,
+              lastModified: answer.lastModified,
+            );
+          }
+          await save(
+            merged,
+            lastModified: answer.lastModified,
+            inBackground: inBackground,
+          );
+          if (added > 0) {
+            threadsWithNew++;
+            posts += added;
+          }
+        } else if (answer.status == 304 || answer.status == 404) {
+          // Nothing new, or deleted from 4chan: kept as it was.
+          if (copy != null && copy.posts.isNotEmpty && thread.missing > 0) {
+            await _saveAgain(copy, inBackground: inBackground);
+          }
+        } else {
+          failed++;
+        }
+      } catch (e) {
+        debugPrint('Could not update ${thread.key} saved for offline: $e');
+        failed++;
+      }
+    }
+    return (threads: threadsWithNew, posts: posts, failed: failed);
+  }
+
+  /// Saves [copy] again as it is, to fetch the files that failed before.
+  Future<void> _saveAgain(ThreadCopy copy, {required bool inBackground}) =>
+      save(
+        copy.posts,
+        copiedAt: copy.savedAt,
+        source: copy.source,
+        lastModified: copy.lastModified,
+        inBackground: inBackground,
+      );
 
   /// Deletes [board]'s [no] and its files.
   Future<void> remove(String board, int no) async {

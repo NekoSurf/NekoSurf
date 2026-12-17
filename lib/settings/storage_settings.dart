@@ -6,6 +6,7 @@ import 'package:flutter_chan/offline/offline_threads_page.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/settings/settings_widgets.dart';
 import 'package:flutter_chan/ui/colors.dart';
+import 'package:flutter_chan/ui/dash_menu.dart';
 import 'package:flutter_chan/ui/toast.dart';
 import 'package:provider/provider.dart';
 
@@ -77,6 +78,33 @@ class _StorageSettingsState extends State<StorageSettings> {
                   ? null
                   : formatStorageSize(OfflineThreads.bytesOf(shown)),
               onTap: () => openOfflineThreads(context),
+            );
+          },
+        ),
+        Builder(
+          builder: (BuildContext context) {
+            final SettingsProvider settings = Provider.of<SettingsProvider>(
+              context,
+            );
+            return DashMenuAnchor(
+              menuChildren: [
+                for (final OfflineUpdates when in OfflineUpdates.values)
+                  DashMenuEntry(
+                    title: when.title,
+                    isSelected: settings.offlineUpdates.value == when,
+                    onPressed: () => settings.offlineUpdates.set(when),
+                  ),
+              ],
+              builder: (context, open) => SettingsRow(
+                icon: CupertinoIcons.arrow_clockwise_circle_fill,
+                color: const Color(0xFF34D399),
+                title: 'Update saved threads',
+                subtitle:
+                    'Threads saved for offline get their new posts, images '
+                    'and videos when you open the app.',
+                value: settings.offlineUpdates.value.short,
+                onTap: open,
+              ),
             );
           },
         ),

@@ -11,6 +11,7 @@ import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/app_shell.dart';
 import 'package:flutter_chan/home/keep_thread_copies.dart';
 import 'package:flutter_chan/home/routes.dart';
+import 'package:flutter_chan/home/update_offline_threads.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/video_players.dart';
 import 'package:flutter_chan/media/video_server.dart';
@@ -271,7 +272,9 @@ class MyApp extends StatelessWidget {
           value: OfflineThreads.instance,
         ),
       ],
-      child: const KeepThreadCopies(child: AppWithTheme()),
+      child: const KeepThreadCopies(
+        child: UpdateOfflineThreads(child: AppWithTheme()),
+      ),
     );
   }
 }
