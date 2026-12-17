@@ -20,9 +20,24 @@ Map<ShortcutActivator, VoidCallback> keyBindings(
       activator: binding.value,
 };
 
+/// Whether the keyboard's focus is in a text field, which keys are typed
+/// into.
+bool get isTyping {
+  final BuildContext? context = FocusManager.instance.primaryFocus?.context;
+  return context != null &&
+      (context.widget is EditableText ||
+          context.findAncestorWidgetOfExactType<EditableText>() != null);
+}
+
+/// Whether [activator] still applies while typing in a text field: only
+/// with ⌘ or Ctrl, so letters and arrows reach the field.
+bool _whileTyping(ShortcutActivator activator) =>
+    activator is SingleActivator && (activator.meta || activator.control);
+
 /// A hardware keyboard's shortcuts for a page, while it's the one in front:
 /// it takes the keyboard's focus when it's shown, and keys a page doesn't
-/// use go on to the app's (see [AppKeys]).
+/// use go on to the app's (see [AppKeys]). While typing in one of its text
+/// fields, only those with ⌘ or Ctrl apply.
 class PageKeys extends StatelessWidget {
   const PageKeys({super.key, required this.bindings, required this.child});
 
@@ -31,9 +46,24 @@ class PageKeys extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CallbackShortcuts(
-      bindings: bindings,
-      child: Focus(autofocus: true, child: child),
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (FocusNode node, KeyEvent event) {
+        if (event is KeyUpEvent) {
+          return KeyEventResult.ignored;
+        }
+        final bool typing = isTyping;
+        for (final MapEntry<ShortcutActivator, VoidCallback> binding
+            in bindings.entries) {
+          if ((!typing || _whileTyping(binding.key)) &&
+              binding.key.accepts(event, HardwareKeyboard.instance)) {
+            binding.value();
+            return KeyEventResult.handled;
+          }
+        }
+        return KeyEventResult.ignored;
+      },
+      child: child,
     );
   }
 }
@@ -51,8 +81,7 @@ class AppKeys extends StatelessWidget {
     if (focus == null || context == null) {
       return;
     }
-    if (context.widget is EditableText ||
-        context.findAncestorWidgetOfExactType<EditableText>() != null) {
+    if (isTyping) {
       focus.unfocus();
       return;
     }

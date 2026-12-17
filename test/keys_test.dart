@@ -92,4 +92,42 @@ void main() {
 
     expect(refreshed, 1);
   });
+
+  testWidgets(
+    "a page's letter keys type in its text field, ⌘ ones still work",
+    (tester) async {
+      int next = 0;
+      int searched = 0;
+      final TextEditingController text = TextEditingController();
+      addTearDown(text.dispose);
+      await openPage(
+        tester,
+        PageKeys(
+          bindings: keyBindings({
+            [const SingleActivator(LogicalKeyboardKey.keyN)]: () => next++,
+            withCommand(LogicalKeyboardKey.keyF): () => searched++,
+          }),
+          child: CupertinoPageScaffold(
+            child: Center(child: CupertinoTextField(controller: text)),
+          ),
+        ),
+      );
+
+      // Outside the field, N is the page's.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      expect(next, 1);
+
+      await tester.tap(find.byType(CupertinoTextField));
+      await tester.pump();
+      // In it, N is left for the field to type.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await tester.pump();
+      expect(next, 1);
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      expect(searched, 1);
+    },
+  );
 }
