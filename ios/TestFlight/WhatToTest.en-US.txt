@@ -1,20 +1,11 @@
-Long threads are easier to find your way around. Search a thread for what you're after, see on the scrollbar where the unread posts and the busiest replies are, and on an iPhone with Apple Intelligence, get a thread summed up or ask it a question, worked out on the phone itself.
+Threads you save for offline now get their new posts, images and videos by themselves when you open the app, on Wi-Fi to start with, and you can update them all at once whenever you like.
 
 WHAT'S NEW
 
-Search a thread
+Saved threads keep up to date
 
-• Find posts. Search in a thread's menu (or Cmd+F with a keyboard) opens a bar above the keyboard: the posts with every word you type are tinted and marked on the scrollbar, and the arrows (or Return) step through them
-• Related words. On an iPhone with Apple Intelligence, the search also finds posts with words that mean the same thing, after the ones with what you typed
-• Ask the thread. Type a question and tap the sparkles: you get a short answer from the posts the search found, with each point linked to the post that says it
+• By themselves. When you open the app, or come back to it after a while, threads saved for offline get their new posts with their images and videos. Posts 4chan has deleted since stay, and so does a thread 4chan deleted
+• On Wi-Fi, or always. Choose when in Settings → Storage → Update saved threads: on Wi-Fi, on Wi-Fi and mobile data, or off
+• All at once. Tap the update button on the Saved for offline page to update every thread there now, and see how many new posts came in
 
-Summarize a thread
-
-• The gist in a few lines. On an iPhone with Apple Intelligence, Summarize in a thread's menu sums it up in a sentence and its main points; tap a point to go to the post that says it
-• Kept for later. Open it again and the summary is still there until the app is closed; the refresh button makes a new one when the thread has moved on
-
-Summaries, related words and answers need an iPhone with Apple Intelligence turned on in Settings → Apple Intelligence & Siri. Nothing you read or type leaves the phone. They can get things wrong.
-
-A map in the scrollbar
-
-• See where to go. While a thread scrolls, a thin line beside the scrollbar shows what's unread, and orange marks the busiest replies; in threads that are mostly text, grey marks the pictures and videos, so you can drag straight to them
+Thanks to billybobherpaderp-glitch for the idea (#103).
