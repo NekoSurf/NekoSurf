@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B340/Runner.ipa",
+          "size": 177549826,
+          "version": "0.13.1",
+          "buildVersion": "340",
+          "date": "2026-12-17T10:32:47+00:00",
+          "localizedDescription": "Search a thread, with related words and answers to questions on an iPhone with Apple Intelligence, get a thread summed up there, and see where what's unread, the busiest replies and the media are in a thread's scrollbar.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B338/Runner.ipa",
           "size": 177493899,
           "version": "0.13.1",
