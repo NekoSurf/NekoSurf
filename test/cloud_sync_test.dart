@@ -1208,8 +1208,11 @@ void main() {
       final File preview = File('${folders.thumbnails}/1.preview.jpg')
         ..writeAsStringSync('small cat');
       final a = await app(prefs);
-      await pumpEventQueue();
       expect(a.saved.attachments, isEmpty);
+      // Deleted in the background, by the disk in its own time.
+      for (int i = 0; i < 100 && preview.existsSync(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
       expect(preview.existsSync(), isFalse);
     },
   );
