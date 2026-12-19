@@ -20,7 +20,7 @@ NekoSurf keeps these on your phone only:
 - Images and videos you've viewed, cached so they load faster the next time
 - Which of 4chan's boards are NSFW, from 4chan's board list, so they stay hidden while it loads
 - For the polls on the Boards tab: a random number made the first time the app asks for a poll, so a vote counts once and can be changed, and which polls you've hidden
-- The version of NekoSurf you chose to skip, if any, so it isn't offered again
+- The version of NekoSurf you chose to skip, if any, so it isn't offered again, and on Android whether you want beta versions
 - A backup you make with Settings → Backup → Back up to a file goes where you choose to keep it, such as the Files app
 - If you use iCloud sync, a log of what it did lately: when it sent and fetched, how many of each kind of thing (not what they are) and what iCloud answered. It leaves your phone only if you share it from Settings → iCloud sync → Sync log
 

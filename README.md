@@ -27,7 +27,7 @@
 <a href="https://github.com/NekoSurf/NekoSurf/releases/latest/download/Runner.ipa"><img src="https://altdirect.app/assets/png/Download_Blue.png" alt="Download .ipa" width="200"></a>
 </h3>
 
-**Android:** [download the APK](https://github.com/NekoSurf/NekoSurf/releases/latest/download/app-arm64-v8a-release.apk) for most phones, or pick the one for yours from the [latest release](https://github.com/NekoSurf/NekoSurf/releases/latest). From then on, NekoSurf offers each update when you open it, and downloads it for you.
+**Android:** [download the APK](https://github.com/NekoSurf/NekoSurf/releases/latest/download/app-arm64-v8a-release.apk) for most phones, or pick the one for yours from the [latest release](https://github.com/NekoSurf/NekoSurf/releases/latest). From then on, NekoSurf offers each update when you open it, and downloads it for you; turn on Settings → Updates → Get beta versions to try new things sooner.
 
 ## Features
 

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_chan/settings/app_icon.dart';
@@ -8,6 +10,7 @@ import 'package:flutter_chan/settings/privacy_settings.dart';
 import 'package:flutter_chan/settings/settings_widgets.dart';
 import 'package:flutter_chan/settings/storage_settings.dart';
 import 'package:flutter_chan/settings/sync_settings.dart';
+import 'package:flutter_chan/settings/update_settings.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/open_url.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -51,16 +54,17 @@ class _SettingsState extends State<Settings> {
           ),
           SettingsSearch(
             query: _query,
-            child: const Column(
+            child: Column(
               children: [
-                AppearanceSettings(),
-                AppIconSettings(),
-                BrowsingSettings(),
-                PrivacySettings(),
-                StorageSettings(),
-                CloudSyncSettings(),
-                BackupSettings(),
-                _AboutLinks(),
+                const AppearanceSettings(),
+                const AppIconSettings(),
+                const BrowsingSettings(),
+                const PrivacySettings(),
+                const StorageSettings(),
+                const CloudSyncSettings(),
+                const BackupSettings(),
+                if (Platform.isAndroid) const UpdateSettings(),
+                const _AboutLinks(),
               ],
             ),
           ),

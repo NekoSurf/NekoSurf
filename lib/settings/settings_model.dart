@@ -374,6 +374,13 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
   /// The Boards tab shows the developer's polls, while one runs.
   late final Setting<bool> showPolls = _bool('showPolls', true);
 
+  /// On Android, betas are offered as updates too. This install's own: not
+  /// synced, nor backed up (see isLocalPreference).
+  late final Setting<bool> betaUpdates = _bool(betaUpdatesKey, false);
+
+  /// See [betaUpdates].
+  static const String betaUpdatesKey = 'updates.betas';
+
   /// The Saved tab shows the latest saves first.
   late final Setting<bool> savedNewestFirst = _bool('savedNewestFirst', true);
 

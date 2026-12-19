@@ -42,14 +42,17 @@ class AppUpdate {
     this.apk,
   });
 
-  /// Its release's tag, like v0.13.1+342.
+  /// Its release's tag, like v0.13.1+342, or beta-v0.13.1+344.
   final String tag;
 
-  /// As its release is titled, like 0.13.1 (342): a new build can have the
-  /// version that's installed.
-  String get version => tag
-      .replaceFirst(RegExp('^v'), '')
-      .replaceFirstMapped(RegExp(r'\+(\d+)$'), (match) => ' (${match[1]})');
+  /// As its release is titled, like 0.13.1 (342) or 0.13.1 (344) beta: a new
+  /// build can have the version that's installed.
+  String get version {
+    final String numbers = tag
+        .replaceFirst(RegExp('^(beta-)?v'), '')
+        .replaceFirstMapped(RegExp(r'\+(\d+)$'), (match) => ' (${match[1]})');
+    return tag.startsWith('beta-') ? '$numbers beta' : numbers;
+  }
 
   /// Its main changes in a line; null if its release isn't titled with them.
   final String? headline;
@@ -104,18 +107,60 @@ UpdateApk? updateApkOf(Map<String, dynamic> release, String buildNumber) {
 }
 
 /// What comes after the version in a release's title, like
-/// "NekoSurf 0.13.1 (342) - Answer in your own words".
+/// "NekoSurf 0.13.1 (342) - Answer in your own words"; a beta's has "beta"
+/// before the dash.
 @visibleForTesting
-String? releaseHeadline(String? title) =>
-    RegExp(r'^NekoSurf \S+ \(\d+\) - (.*\S)').firstMatch(title ?? '')?[1];
+String? releaseHeadline(String? title) => RegExp(
+  r'^NekoSurf \S+ \(\d+\)(?: beta)? - (.*\S)',
+).firstMatch(title ?? '')?[1];
 
-Future<AppUpdate?> checkForAppUpdate() async {
+/// The newest of [releases] (as GitHub's API gives them, in no order to rely
+/// on), betas included. A beta counts once it has the APK for the kind
+/// installed as [buildNumber]: its release is there before its files are.
+@visibleForTesting
+Map<String, dynamic>? newestRelease(
+  List<dynamic> releases,
+  String buildNumber,
+) {
+  Map<String, dynamic>? newest;
+  List<int>? newestVersion;
+  for (final Map<String, dynamic> release
+      in releases.whereType<Map<String, dynamic>>()) {
+    final List<int>? version = _versionParts(release['tag_name'] as String?);
+    if (version == null ||
+        release['draft'] == true ||
+        (release['prerelease'] == true &&
+            updateApkOf(release, buildNumber) == null)) {
+      continue;
+    }
+    if (newestVersion == null || _isNewer(version, newestVersion)) {
+      newest = release;
+      newestVersion = version;
+    }
+  }
+  return newest;
+}
+
+bool _isNewer(List<int> version, List<int> than) {
+  for (int i = 0; i < version.length; i++) {
+    if (version[i] != than[i]) {
+      return version[i] > than[i];
+    }
+  }
+  return false;
+}
+
+/// The newest release, if it's newer than the app installed; [betas] too, on
+/// Android (on iPhone TestFlight has them anyway).
+Future<AppUpdate?> checkForAppUpdate({bool betas = false}) async {
+  final bool withBetas = betas && Platform.isAndroid;
   try {
     final packageInfo = await PackageInfo.fromPlatform();
     final response = await http
         .get(
           Uri.parse(
-            'https://api.github.com/repos/NekoSurf/NekoSurf/releases/latest',
+            'https://api.github.com/repos/NekoSurf/NekoSurf/releases'
+            '${withBetas ? '' : '/latest'}',
           ),
           headers: const {'Accept': 'application/vnd.github+json'},
         )
@@ -125,8 +170,13 @@ Future<AppUpdate?> checkForAppUpdate() async {
       return null;
     }
 
-    final release = jsonDecode(response.body) as Map<String, dynamic>;
-    if (release['draft'] == true || release['prerelease'] == true) {
+    final Object? answer = jsonDecode(response.body);
+    final Map<String, dynamic>? release = withBetas
+        ? newestRelease(answer! as List<dynamic>, packageInfo.buildNumber)
+        : answer! as Map<String, dynamic>;
+    if (release == null ||
+        release['draft'] == true ||
+        (release['prerelease'] == true && !withBetas)) {
       return null;
     }
     if (Platform.isIOS && !_isOnTestFlight(release)) {
@@ -150,26 +200,20 @@ Future<AppUpdate?> checkForAppUpdate() async {
       'Latest version: $latestVersion, Installed version: $installedVersion',
     );
 
-    for (var index = 0; index < latestVersion.length; index++) {
-      if (latestVersion[index] > installedVersion[index]) {
-        return AppUpdate(
-          tag: release['tag_name'] as String,
-          page: Platform.isIOS
-              ? Uri.parse('https://testflight.apple.com/join/ky5bRwMY')
-              : releaseUrl,
-          notes: releaseUrl,
-          headline: releaseHeadline(release['name'] as String?),
-          apk: Platform.isAndroid
-              ? updateApkOf(release, packageInfo.buildNumber)
-              : null,
-        );
-      }
-      if (latestVersion[index] < installedVersion[index]) {
-        return null;
-      }
+    if (!_isNewer(latestVersion, installedVersion)) {
+      return null;
     }
-
-    return null;
+    return AppUpdate(
+      tag: release['tag_name'] as String,
+      page: Platform.isIOS
+          ? Uri.parse('https://testflight.apple.com/join/ky5bRwMY')
+          : releaseUrl,
+      notes: releaseUrl,
+      headline: releaseHeadline(release['name'] as String?),
+      apk: Platform.isAndroid
+          ? updateApkOf(release, packageInfo.buildNumber)
+          : null,
+    );
   } on Exception {
     return null;
   }
@@ -197,9 +241,9 @@ List<int>? _versionParts(
   if (version == null) {
     return null;
   }
-  // Tags look like v0.11.5+290; legacy tags (v0.11.5-6) have no build number.
+  // Tags look like v0.11.5+290, a beta's beta-v0.11.5+291; legacy tags (v0.11.5-6) have no build number.
   final match = RegExp(
-    r'^v?(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?(?:-.*)?$',
+    r'^(?:beta-)?v?(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?(?:-.*)?$',
   ).firstMatch(version.trim());
   if (match == null) {
     return null;

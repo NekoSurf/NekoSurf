@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/chan/post.dart' show formatFileSize;
 import 'package:flutter_chan/home/update_checker.dart';
 import 'package:flutter_chan/home/update_download.dart';
+import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
 import 'package:flutter_chan/ui/open_url.dart';
@@ -16,10 +17,13 @@ const String skippedUpdateKey = 'updates.skipped';
 
 Future<void> offerAppUpdate(
   BuildContext context, {
-  @visibleForTesting Future<AppUpdate?> Function() check = checkForAppUpdate,
+  @visibleForTesting
+  Future<AppUpdate?> Function({bool betas}) check = checkForAppUpdate,
 }) async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
-  final AppUpdate? found = await check();
+  final AppUpdate? found = await check(
+    betas: prefs.getBool(SettingsProvider.betaUpdatesKey) ?? false,
+  );
   final AppUpdate? update = found?.tag == prefs.getString(skippedUpdateKey)
       ? null
       : found;

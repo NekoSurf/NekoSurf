@@ -30,6 +30,8 @@ picture stays on the picture.
   changes, and What's new opens the full notes
 - **Skip this version.** Tap it and the popup stays away until the next version
   is out
+- **Try betas, on Android.** Turn on Settings → Updates → Get beta versions and
+  NekoSurf offers those too. They're off unless you do
 
 ## What's fixed
 

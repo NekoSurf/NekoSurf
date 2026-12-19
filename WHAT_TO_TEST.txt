@@ -18,6 +18,7 @@ Know what an update brings, or skip it
 
 • See what's in it. The update popup names the new version and its main changes, and What's new opens the full notes
 • Skip this version. Tap it and the popup stays away until the next version is out
+• Try betas, on Android. Turn on Settings → Updates → Get beta versions and NekoSurf offers those too. They're off unless you do
 
 WHAT'S FIXED
 

@@ -7,9 +7,13 @@ import 'package:flutter_chan/home/update_checker.dart';
 import 'package:flutter_chan/home/update_download.dart';
 import 'package:flutter_chan/home/update_prompt.dart';
 import 'package:flutter_chan/settings/backup.dart';
+import 'package:flutter_chan/settings/settings_model.dart';
+import 'package:flutter_chan/settings/settings_widgets.dart';
+import 'package:flutter_chan/settings/update_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A download that goes as the test says.
@@ -53,6 +57,18 @@ void main() {
       'Answer - in your own words',
     );
     expect(releaseHeadline('NekoSurf 0.13.1 (342)'), isNull);
+    expect(
+      releaseHeadline('NekoSurf 0.13.1 (344) beta - A gallery'),
+      'A gallery',
+    );
+    expect(
+      AppUpdate(
+        tag: 'beta-v0.13.1+344',
+        page: update.page,
+        notes: update.notes,
+      ).version,
+      '0.13.1 (344) beta',
+    );
     expect(releaseHeadline(null), isNull);
   });
 
@@ -63,12 +79,17 @@ void main() {
       notes: update.notes,
     );
 
+    late bool askedForBetas;
+
     Future<void> launch(WidgetTester tester, AppUpdate found) async {
       await tester.pumpWidget(CupertinoApp(home: Container(key: UniqueKey())));
       unawaited(
         offerAppUpdate(
           tester.element(find.byType(Container).first),
-          check: () async => found,
+          check: ({bool betas = false}) async {
+            askedForBetas = betas;
+            return found;
+          },
         ),
       );
       await tester.pumpAndSettle();
@@ -128,8 +149,82 @@ void main() {
       expect(find.text('Skip this version').hitTestable(), findsOneWidget);
     });
 
-    test("what's skipped isn't backed up", () {
+    testWidgets('includes betas only once switched on', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      await launch(tester, update);
+      expect(askedForBetas, isFalse);
+
+      final SettingsProvider settings = SettingsProvider(
+        await SharedPreferences.getInstance(),
+      );
+      await tester.pumpWidget(
+        ChangeNotifierProvider<SettingsProvider>.value(
+          value: settings,
+          child: const CupertinoApp(
+            home: SingleChildScrollView(child: UpdateSettings()),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(SettingsSwitch));
+      await tester.pumpAndSettle();
+      expect(settings.betaUpdates.value, isTrue);
+
+      await launch(tester, update);
+      expect(askedForBetas, isTrue);
+    });
+
+    test("what's chosen about updates isn't backed up", () {
       expect(isLocalPreference(skippedUpdateKey), isTrue);
+      expect(isLocalPreference(SettingsProvider.betaUpdatesKey), isTrue);
+    });
+  });
+
+  group('the newest release, with betas', () {
+    Map<String, dynamic> release(
+      String tag, {
+      bool beta = false,
+      bool draft = false,
+      bool files = true,
+    }) => {
+      'tag_name': tag,
+      'prerelease': beta,
+      'draft': draft,
+      'assets': [
+        if (files)
+          {
+            'name': 'app-arm64-v8a-release.apk',
+            'browser_download_url': 'https://github.com/app.apk',
+            'size': 60,
+            'digest': 'sha256:ab',
+          },
+      ],
+    };
+
+    String? newest(List<Map<String, dynamic>> releases) =>
+        newestRelease(releases, '2342')?['tag_name'] as String?;
+
+    final Map<String, dynamic> full = release('v0.13.1+342');
+    final Map<String, dynamic> beta = release('beta-v0.13.1+344', beta: true);
+
+    test('is the one with the highest version, whatever the order', () {
+      final older = release('beta-v0.13.1+343', beta: true);
+      expect(newest([full, beta, older]), 'beta-v0.13.1+344');
+      expect(newest([older, beta, full]), 'beta-v0.13.1+344');
+      expect(newest([beta, release('v0.13.1+345')]), 'v0.13.1+345');
+      expect(newest([beta, release('v0.14.0+345')]), 'v0.14.0+345');
+    });
+
+    test('leaves out a beta until its APK is there, and drafts', () {
+      expect(
+        newest([
+          release('beta-v0.13.1+346', beta: true, files: false),
+          release('v0.13.1+347', draft: true),
+          release('nightly'),
+          full,
+        ]),
+        'v0.13.1+342',
+      );
+      expect(newest([]), isNull);
     });
   });
 
