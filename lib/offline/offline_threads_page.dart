@@ -1,5 +1,4 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter_chan/chan/post_text.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
@@ -94,6 +93,12 @@ class OfflineThreadsPage extends StatelessWidget {
                 ' · ${formatStorageSize(OfflineThreads.bytesOf(threads))}',
       readable: true,
       actions: [
+        if (threads.isNotEmpty)
+          DashIconButton(
+            label: 'Gallery',
+            icon: const Icon(CupertinoIcons.square_grid_2x2),
+            onPressed: () => openOfflineGallery(context),
+          ),
         if (threads.isNotEmpty)
           DashIconButton(
             label: 'Update all',
@@ -209,11 +214,7 @@ class _OfflineRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color tint = boardColor(thread.board);
     final Color textTint = boardTextColor(context, thread.board);
-    final String title = plainText(thread.title).trim();
-    final String body = plainText(thread.com ?? '').trim();
-    final String headline = title.isNotEmpty
-        ? title
-        : (body.isNotEmpty ? body : 'No.${thread.no}');
+    final String headline = thread.headline;
     final bool removable = saving == null;
 
     final Widget card = GestureDetector(

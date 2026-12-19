@@ -46,17 +46,11 @@ class _ThreadGalleryPageState extends State<ThreadGalleryPage> {
     final List<Post> shown = mediaPosts
         .where((post) => _filter.shows(isVideo: post.isVideo))
         .toList();
-    final double width = MediaQuery.sizeOf(context).width;
-    final int columns = (width / 130).floor().clamp(3, 8);
-    final int decodeWidth =
-        (width / columns * MediaQuery.devicePixelRatioOf(context)).round();
+    final GalleryGrid grid = GalleryGrid.of(context);
 
     return DashScaffold(
       title: 'Gallery',
-      subtitle: [
-        if (images > 0) '$images ${images == 1 ? 'image' : 'images'}',
-        if (videos > 0) '$videos ${videos == 1 ? 'video' : 'videos'}',
-      ].join(' · '),
+      subtitle: describeMedia(images: images, videos: videos),
       slivers: [
         // With only one kind, there's nothing to choose between.
         if (images > 0 && videos > 0)
@@ -85,43 +79,89 @@ class _ThreadGalleryPageState extends State<ThreadGalleryPage> {
             padding: const EdgeInsets.fromLTRB(8, 4, 8, 16),
             sliver: SliverGrid.builder(
               itemCount: shown.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: columns,
-                crossAxisSpacing: 4,
-                mainAxisSpacing: 4,
-              ),
+              gridDelegate: grid.delegate,
               itemBuilder: (context, index) {
                 final Post post = shown[index];
-                return GestureDetector(
+                return GalleryTile(
                   key: ValueKey<int>(post.no),
+                  post: post,
+                  decodeWidth: grid.decodeWidth,
                   onTap: () => _open(shown, index),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ColoredBox(color: DashColors.border(context)),
-                        // A widget of its own: one tile rebuilds when what's
-                        // covered changes, not the grid.
-                        PostThumbnail(
-                          post: post,
-                          showsLoading: false,
-                          decodeWidth: decodeWidth,
-                        ),
-                        if (post.isVideo)
-                          const Positioned(
-                            right: 6,
-                            bottom: 6,
-                            child: _VideoBadge(),
-                          ),
-                      ],
-                    ),
-                  ),
                 );
               },
             ),
           ),
       ],
+    );
+  }
+}
+
+/// How many [images] and [videos] there are, like "3 images · 1 video".
+String describeMedia({required int images, required int videos}) => [
+  if (images > 0) '$images ${images == 1 ? 'image' : 'images'}',
+  if (videos > 0) '$videos ${videos == 1 ? 'video' : 'videos'}',
+].join(' · ');
+
+/// How a gallery's tiles are laid out on a screen as wide as this one.
+class GalleryGrid {
+  GalleryGrid.of(BuildContext context)
+    : this._(
+        MediaQuery.sizeOf(context).width,
+        MediaQuery.devicePixelRatioOf(context),
+      );
+
+  GalleryGrid._(double width, double pixelRatio)
+    : _columns = (width / 130).floor().clamp(3, 8),
+      _width = width * pixelRatio;
+
+  final int _columns;
+  final double _width;
+
+  /// How wide a tile's picture is, in pixels.
+  int get decodeWidth => (_width / _columns).round();
+
+  SliverGridDelegate get delegate => SliverGridDelegateWithFixedCrossAxisCount(
+    crossAxisCount: _columns,
+    crossAxisSpacing: 4,
+    mainAxisSpacing: 4,
+  );
+}
+
+/// An image or video in a gallery.
+class GalleryTile extends StatelessWidget {
+  const GalleryTile({
+    super.key,
+    required this.post,
+    required this.decodeWidth,
+    required this.onTap,
+  });
+
+  final Post post;
+  final int decodeWidth;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: DashColors.border(context)),
+            // A widget of its own: one tile rebuilds when what's
+            // covered changes, not the grid.
+            PostThumbnail(
+              post: post,
+              showsLoading: false,
+              decodeWidth: decodeWidth,
+            ),
+            if (post.isVideo)
+              const Positioned(right: 6, bottom: 6, child: _VideoBadge()),
+          ],
+        ),
+      ),
     );
   }
 }

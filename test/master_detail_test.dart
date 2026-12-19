@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 Widget _pageFor(Destination destination) => switch (destination) {
   ThreadDestination(:final post) => _ThreadPage(no: post.no),
   BoardDestination(:final board) => Text('Board $board'),
+  OfflineGalleryDestination() => const Text('Offline gallery'),
 };
 
 /// A thread, and how far it's been read, as its page keeps it.

@@ -1,1 +1,1 @@
-Zooming into a picture stays on the picture, without the empty space around it.
+A gallery shows the images and videos of all your threads saved for offline, and zooming into a picture stays on the picture.

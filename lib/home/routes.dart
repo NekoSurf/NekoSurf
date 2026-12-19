@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/board/board_page.dart';
+import 'package:flutter_chan/thread/offline_gallery_page.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/open.dart';
@@ -26,6 +27,7 @@ Widget destinationPage(Destination destination) => switch (destination) {
     board: board,
     boardName: name,
   ),
+  OfflineGalleryDestination() => const OfflineGalleryPage(),
 };
 
 /// Builds the pages opened through ui/open.dart.

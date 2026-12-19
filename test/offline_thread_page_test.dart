@@ -15,6 +15,7 @@ import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/offline/offline_threads_page.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
+import 'package:flutter_chan/thread/thread_gallery_page.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -165,6 +166,43 @@ void main() {
     await tester.tap(find.text('Remove offline copy'));
     await tester.pumpAndSettle();
     await waitUntil(tester, () => !offline.isSaved('g', 1));
+    await finish(tester);
+  });
+
+  testWidgets("the gallery shows every saved thread's files, by thread", (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await offline.save(<Post>[
+        Post(board: 'g', no: 1, sub: 'Cats', tim: 100, ext: '.jpg'),
+        Post(board: 'g', no: 2, tim: 101, ext: '.webm'),
+        Post(board: 'g', no: 3, com: 'No file'),
+      ]);
+      await offline.save(<Post>[
+        Post(board: 'g', no: 10, sub: 'Dogs', tim: 110, ext: '.png'),
+        Post(board: 'g', no: 11, tim: 111, ext: '.png'),
+      ]);
+    });
+    watched.setPostHidden(10, 11, hidden: true);
+
+    await tester.pumpWidget(app(const OfflineThreadsPage()));
+    await tester.pump();
+    await tester.tap(find.bySemanticsLabel('Gallery'));
+    await tester.pump();
+    await waitUntil(
+      tester,
+      () => find.byType(GalleryTile).evaluate().length == 3,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('2 images · 1 video'), findsOneWidget);
+    expect(find.byKey(const ValueKey<int>(11)), findsNothing);
+
+    // A thread with nothing of the kind chosen goes, title and all.
+    await tester.tap(find.text('Videos'));
+    await tester.pump();
+    expect(find.byType(GalleryTile), findsOneWidget);
+    expect(find.text('Cats').hitTestable(), findsOneWidget);
+    expect(find.text('Dogs').hitTestable(), findsNothing);
     await finish(tester);
   });
 

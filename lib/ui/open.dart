@@ -25,6 +25,11 @@ class BoardDestination extends Destination {
   final String name;
 }
 
+/// The images and videos of the threads saved for offline.
+class OfflineGalleryDestination extends Destination {
+  const OfflineGalleryDestination();
+}
+
 /// Builds the page for a [Destination], for a pane to show it in place
 /// rather than on a new route; the app (home/routes.dart) gives it.
 class DestinationPages extends InheritedWidget {
@@ -78,5 +83,12 @@ void openBoard(BuildContext context, String board, {String? name}) {
   Navigator.of(context).pushNamed(
     Destination.routeName,
     arguments: BoardDestination(board, name ?? '/$board/'),
+  );
+}
+
+void openOfflineGallery(BuildContext context) {
+  Navigator.of(context).pushNamed(
+    Destination.routeName,
+    arguments: const OfflineGalleryDestination(),
   );
 }

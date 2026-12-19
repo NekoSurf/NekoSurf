@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_chan/chan/api.dart';
 import 'package:flutter_chan/chan/fresh_posts.dart';
 import 'package:flutter_chan/chan/post.dart';
+import 'package:flutter_chan/chan/post_text.dart';
 import 'package:flutter_chan/history/thread_store.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/local_media.dart';
@@ -67,6 +68,14 @@ class OfflineThread {
   final bool unfinished;
 
   String get key => OfflineThreads.keyOf(board, no);
+
+  /// What to call it in a list: its subject, or else its first post's text
+  /// or its number.
+  String get headline {
+    final String subject = plainText(title).trim();
+    final String body = plainText(com ?? '').trim();
+    return subject.isNotEmpty ? subject : (body.isNotEmpty ? body : 'No.$no');
+  }
 
   /// How many images and videos it has, without their thumbnails.
   int get mediaCount =>
