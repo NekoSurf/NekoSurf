@@ -14,6 +14,7 @@ import 'package:flutter_chan/saved/saved_lists_ui.dart';
 import 'package:flutter_chan/saved/saved_media_viewer_page.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/sync/cloud_sync.dart';
+import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/empty_state.dart';
 import 'package:flutter_chan/ui/image_frost.dart';
@@ -262,7 +263,8 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
     int index,
   ) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
+      BackSwipePageRoute<void>(
+        edgeOnly: true,
         builder: (_) => SavedMediaViewerPage(
           attachments: items,
           initialIndex: index,

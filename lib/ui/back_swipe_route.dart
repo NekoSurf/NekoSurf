@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -10,7 +13,7 @@ import 'package:flutter_slidable/flutter_slidable.dart';
 ///
 /// Drags that something on the page wants come first, so a video's scrubbing
 /// keeps working. A page that needs sideways drags for itself, like the
-/// fullscreen viewer, should stay a plain route.
+/// fullscreen viewer, should be [edgeOnly].
 ///
 /// Under a [BackSwipeAnywhere] that's off, only the edge swipe goes back.
 class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
@@ -18,7 +21,12 @@ class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
     required super.builder,
     super.settings,
     this.slideIn = true,
+    this.edgeOnly = false,
   });
+
+  /// Whether only a swipe from the screen's edge goes back, for a page over
+  /// the whole window, its sides too.
+  final bool edgeOnly;
 
   /// Whether it slides in when it opens. Without, it's there at once, as a
   /// thread that moves beside its list or over it as the phone turns; it
@@ -43,6 +51,16 @@ class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
     velocity: 0.05,
   );
 
+  /// Flutter's own swipe from the edge, which Android's back gesture takes
+  /// over as it does any swipe there: Flutter's then went back too, two pages
+  /// at once. On Android, [_BackSwipeDetector] has the edge instead.
+  @override
+  bool get popGestureEnabled => !_ownsEdge && super.popGestureEnabled;
+
+  static bool get _ownsEdge => defaultTargetPlatform == TargetPlatform.android;
+
+  bool get _canSwipeBack => super.popGestureEnabled;
+
   /// The navigator told of the swipe; told again when it's settled. Kept, as
   /// the route forgets its navigator once it's gone.
   NavigatorState? _swipingOn;
@@ -62,8 +80,9 @@ class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
     }
   }
 
-  /// [velocity] is in screen widths per second, to the right.
-  void _swipeEnd(double velocity) {
+  /// [velocity] is in screen widths per second, to the right. [takenAway], the
+  /// page stays (see [BackDragRecognizer]).
+  void _swipeEnd(double velocity, {bool takenAway = false}) {
     final NavigatorState? navigator = _swipingOn;
     if (navigator == null) {
       return;
@@ -74,6 +93,8 @@ class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
     if (!isCurrent) {
       // Something else navigated meanwhile, which decides it.
       stay = isActive;
+    } else if (takenAway) {
+      stay = true;
     } else if (velocity.abs() >= _flingVelocity) {
       stay = velocity < 0;
     } else {
@@ -125,8 +146,9 @@ class BackSwipePageRoute<T> extends MaterialPageRoute<T> {
   }
 
   @override
-  Widget buildContent(BuildContext context) =>
-      SideSafeArea(child: super.buildContent(context));
+  Widget buildContent(BuildContext context) => edgeOnly
+      ? super.buildContent(context)
+      : SideSafeArea(child: super.buildContent(context));
 
   @override
   Widget buildTransitions(
@@ -195,11 +217,16 @@ class _BackSwipeDetectorState extends State<_BackSwipeDetector> {
 
   double get _width => context.size!.width;
 
-  bool get _canSwipe =>
-      widget.route.popGestureEnabled && BackSwipeAnywhere.isEnabled(context);
+  /// As wide as the edge Flutter's own swipe starts from.
+  static const double _edgeWidth = 20;
 
-  void _addPointerFirst(PointerDownEvent event) {
-    if (_canSwipe) {
+  bool get _canSwipe =>
+      widget.route._canSwipeBack &&
+      !widget.route.edgeOnly &&
+      BackSwipeAnywhere.isEnabled(context);
+
+  void _addPointerFirst(PointerDownEvent event, {bool atEdge = false}) {
+    if (atEdge ? widget.route._canSwipeBack : _canSwipe) {
       _addedFirst = event.pointer;
       _recognizer.addPointer(event);
     }
@@ -214,7 +241,10 @@ class _BackSwipeDetectorState extends State<_BackSwipeDetector> {
         widget.route._swipeUpdate(details.primaryDelta! / _width);
       })
       ..onEnd = ((DragEndDetails details) {
-        widget.route._swipeEnd((details.primaryVelocity ?? 0) / _width);
+        widget.route._swipeEnd(
+          (details.primaryVelocity ?? 0) / _width,
+          takenAway: _recognizer.takenAway,
+        );
       })
       ..onCancel = (() => widget.route._swipeEnd(0));
   }
@@ -242,7 +272,27 @@ class _BackSwipeDetectorState extends State<_BackSwipeDetector> {
           _recognizer.addPointer(event);
         }
       },
-      child: widget.child,
+      child: !BackSwipePageRoute._ownsEdge
+          ? widget.child
+          : Stack(
+              fit: StackFit.passthrough,
+              children: [
+                widget.child,
+                // Over the page, as Flutter's is: from the edge, going back
+                // comes before what the page does with the drag.
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: max(_edgeWidth, MediaQuery.paddingOf(context).left),
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: (PointerDownEvent event) =>
+                        _addPointerFirst(event, atEdge: true),
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -271,7 +321,26 @@ class SlidableBackSwipe extends StatelessWidget {
   }
 }
 
-class _RightwardDragRecognizer extends HorizontalDragGestureRecognizer {
+/// A sideways drag that knows when the system took it away, as Android does
+/// with a swipe from the screen's edge once it's its own back gesture.
+/// Flutter ends such a drag as if it had been let go, with its speed, so a
+/// page that goes back then goes back twice: once for that, and once as
+/// Android says so.
+class BackDragRecognizer extends HorizontalDragGestureRecognizer {
+  BackDragRecognizer({super.debugOwner, super.supportedDevices});
+
+  /// In [onEnd], whether the drag was taken away rather than let go.
+  bool get takenAway => _takenAway;
+  bool _takenAway = false;
+
+  @override
+  void handleEvent(PointerEvent event) {
+    _takenAway = event is PointerCancelEvent;
+    super.handleEvent(event);
+  }
+}
+
+class _RightwardDragRecognizer extends BackDragRecognizer {
   _RightwardDragRecognizer({super.debugOwner})
     : super(
         supportedDevices: const <PointerDeviceKind>{PointerDeviceKind.touch},

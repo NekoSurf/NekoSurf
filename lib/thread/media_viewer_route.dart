@@ -6,6 +6,7 @@ import 'package:flutter_chan/media/post_thumbnail.dart';
 import 'package:flutter_chan/media/shared_media_viewer.dart';
 import 'package:flutter_chan/media/video_scrub_gesture.dart';
 import 'package:flutter_chan/thread/thread_media_viewer_page.dart';
+import 'package:flutter_chan/ui/back_swipe_route.dart';
 
 /// The media in a post the viewer was opened from: it zooms out of this box
 /// and, if the same post is still shown when it closes, back into it.
@@ -132,16 +133,17 @@ class ThreadMediaViewerRoute extends MaterialPageRoute<int>
     controller!.value -= delta;
   }
 
-  /// [velocity] is in screen widths per second.
-  void _swipeEnd(double velocity) {
+  /// [velocity] is in screen widths per second. [takenAway], the viewer stays
+  /// (see [BackDragRecognizer]).
+  void _swipeEnd(double velocity, {bool takenAway = false}) {
     final NavigatorState? navigator = _gesture;
     if (navigator == null) {
       return;
     }
     final AnimationController controller = this.controller!;
-    final bool stay = velocity.abs() >= 1
-        ? velocity <= 0
-        : controller.value > 0.5;
+    final bool stay =
+        takenAway ||
+        (velocity.abs() >= 1 ? velocity <= 0 : controller.value > 0.5);
 
     if (stay) {
       controller.animateTo(
@@ -383,15 +385,30 @@ class _EdgeSwipeToClose extends StatelessWidget {
           top: 0,
           bottom: 0,
           width: VideoScrubGesture.edgeInset,
-          child: GestureDetector(
+          child: RawGestureDetector(
             behavior: HitTestBehavior.translucent,
-            onHorizontalDragStart: (_) => route._swipeStart(),
-            onHorizontalDragUpdate: (details) =>
-                route._swipeUpdate(details.primaryDelta! / width()),
-            onHorizontalDragEnd: (details) =>
-                route._swipeEnd((details.primaryVelocity ?? 0) / width()),
-            // Only a drag that started has a swipe to settle.
-            onHorizontalDragCancel: () => route._swipeEnd(0),
+            gestures: <Type, GestureRecognizerFactory>{
+              BackDragRecognizer:
+                  GestureRecognizerFactoryWithHandlers<BackDragRecognizer>(
+                    BackDragRecognizer.new,
+                    (BackDragRecognizer drag) => drag
+                      ..gestureSettings = MediaQuery.maybeGestureSettingsOf(
+                        context,
+                      )
+                      ..onStart = ((_) => route._swipeStart())
+                      ..onUpdate = ((DragUpdateDetails details) {
+                        route._swipeUpdate(details.primaryDelta! / width());
+                      })
+                      ..onEnd = ((DragEndDetails details) {
+                        route._swipeEnd(
+                          (details.primaryVelocity ?? 0) / width(),
+                          takenAway: drag.takenAway,
+                        );
+                      })
+                      // Only a drag that started has a swipe to settle.
+                      ..onCancel = (() => route._swipeEnd(0)),
+                  ),
+            },
           ),
         ),
       ],

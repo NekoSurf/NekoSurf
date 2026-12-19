@@ -26,8 +26,11 @@ picture stays on the picture.
 
 ## What's fixed
 
+- **Going back on Android** goes back one page at a time: the back gesture no
+  longer closes the thread along with the picture you had open
 - **Zooming into a picture** stays on the picture: you can't move it off into
   the empty space around it any more
 
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
-ideas, and to everyone who answered the question on the Boards tab.
+ideas, to @potat0-te for reporting the back gesture (#106), and to everyone who
+answered the question on the Boards tab.

@@ -353,7 +353,13 @@ void main() {
       expect(_onPage(tester), isTrue);
       expect(ratio(tester), lessThan(0));
 
-      await dragRow(tester, const Offset(300, 0));
+      // From the middle: the row's text is at the edge now, which goes back.
+      await tester.timedDragFrom(
+        const Offset(300, 150),
+        const Offset(300, 0),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
       expect(_onPage(tester), isTrue);
       expect(ratio(tester), 0);
     });
