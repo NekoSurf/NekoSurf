@@ -11,6 +11,7 @@ import 'package:flutter_chan/chan/post.dart' show formatFileSize;
 import 'package:flutter_chan/media/media_video.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
 import 'package:flutter_chan/media/video_scrub_gesture.dart';
+import 'package:flutter_chan/media/zoom_bounds.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
@@ -1200,8 +1201,20 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
     );
   }
 
-  final TransformationController _transformationController =
-      TransformationController();
+  /// On the picture as it's laid out, to keep the zoom on it.
+  final GlobalKey _picture = GlobalKey();
+
+  late final ZoomBoundsController _transformationController =
+      ZoomBoundsController(
+        viewport: () => _sizeOf(context),
+        picture: () => _sizeOf(_picture.currentContext),
+      );
+
+  static Size? _sizeOf(BuildContext? context) {
+    final RenderObject? box = context?.findRenderObject();
+    return box is RenderBox && box.hasSize ? box.size : null;
+  }
+
   // Created eagerly: a lazy `late` first read in dispose() would create the
   // ticker on an already deactivated element.
   late final AnimationController _zoomController;
@@ -1232,14 +1245,16 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
     const double zoomScale = 2.5;
     final Matrix4 target = _isZoomedIn
         ? Matrix4.identity()
-        : (Matrix4.identity()
-            ..translateByDouble(
-              -_doubleTapPosition.dx * (zoomScale - 1),
-              -_doubleTapPosition.dy * (zoomScale - 1),
-              0,
-              1,
-            )
-            ..scaleByDouble(zoomScale, zoomScale, 1, 1));
+        : _transformationController.bounded(
+            Matrix4.identity()
+              ..translateByDouble(
+                -_doubleTapPosition.dx * (zoomScale - 1),
+                -_doubleTapPosition.dy * (zoomScale - 1),
+                0,
+                1,
+              )
+              ..scaleByDouble(zoomScale, zoomScale, 1, 1),
+          );
 
     _zoomAnimation?.removeListener(_onZoomTick);
     _zoomAnimation =
@@ -1288,6 +1303,7 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
           onInteractionEnd: (_) => _updateZoomState(),
           child: Center(
             child: Image(
+              key: _picture,
               image: widget.item.imageProvider,
               fit: BoxFit.contain,
               // Its thumbnail until it's ready, so that there's something to
