@@ -8,8 +8,8 @@ import 'package:flutter_chan/ui/toast.dart';
 
 /// A poll from the developer, at the top of the Boards tab while one runs
 /// (and for a few days after, with its results). Tapping an answer votes;
-/// tapping another changes the vote, until the poll ends. The cross hides
-/// it for good.
+/// tapping another changes the vote, until the poll ends. A question to
+/// answer in words has a text field instead. The cross hides it for good.
 class PollCard extends StatefulWidget {
   const PollCard({super.key, required this.polls, this.reloadKey});
 
@@ -72,6 +72,28 @@ class _PollCardState extends State<PollCard> {
     }
   }
 
+  /// Sends what was written; whether it went through.
+  Future<bool> _answer(Poll poll, String text) async {
+    HapticFeedback.selectionClick();
+    try {
+      final Poll updated = await widget.polls.answer(poll, text);
+      if (!mounted) {
+        return false;
+      }
+      setState(() => _poll = updated);
+      if (updated.ended) {
+        showToast(context, 'This question has ended');
+        return false;
+      }
+      return true;
+    } on Exception {
+      if (mounted) {
+        showToast(context, "Couldn't send your answer");
+      }
+      return false;
+    }
+  }
+
   Future<void> _dismiss(Poll poll) async {
     setState(() => _poll = null);
     await Polls.dismiss(poll);
@@ -101,7 +123,8 @@ class _PollCardState extends State<PollCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          poll.ended ? 'POLL · ENDED' : 'POLL',
+                          '${poll.text ? 'QUESTION' : 'POLL'}'
+                          '${poll.ended ? ' · ENDED' : ''}',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
@@ -127,7 +150,7 @@ class _PollCardState extends State<PollCard> {
                   minimumSize: const Size(36, 36),
                   onPressed: () => _dismiss(poll),
                   child: Semantics(
-                    label: 'Hide this poll',
+                    label: poll.text ? 'Hide this question' : 'Hide this poll',
                     child: Icon(
                       CupertinoIcons.xmark,
                       size: 16,
@@ -140,7 +163,13 @@ class _PollCardState extends State<PollCard> {
             const SizedBox(height: 10),
             Padding(
               padding: const EdgeInsets.only(right: 10),
-              child: pictures
+              child: poll.text
+                  ? _PollAnswer(
+                      key: ValueKey(poll.id),
+                      poll: poll,
+                      onSend: (text) => _answer(poll, text),
+                    )
+                  : pictures
                   ? _pictureOptions(poll)
                   : Column(
                       children: [
@@ -196,7 +225,7 @@ class _PollCardState extends State<PollCard> {
     final int voters = poll.voters;
     final String votes = '$voters ${voters == 1 ? 'vote' : 'votes'}';
     if (poll.ended) {
-      return votes;
+      return poll.text ? 'No longer taking answers' : votes;
     }
     final Duration left = poll.ends.difference(DateTime.now());
     final String ends = left.inDays >= 1
@@ -204,10 +233,162 @@ class _PollCardState extends State<PollCard> {
         : left.inHours >= 1
         ? 'Ends in ${left.inHours} ${left.inHours == 1 ? 'hour' : 'hours'}'
         : 'Ends soon';
+    if (poll.text) {
+      return '$ends · Only the developer reads your answer';
+    }
     if (poll.mine == null) {
       return '$ends · Tap one to vote, then see the results';
     }
     return '$votes · $ends · Tap another to change it';
+  }
+}
+
+/// The answer to a question, in words: a field to write it in, and once sent,
+/// what was written, which can be changed till the question ends.
+class _PollAnswer extends StatefulWidget {
+  const _PollAnswer({super.key, required this.poll, required this.onSend});
+
+  final Poll poll;
+
+  /// Sends the answer; whether it went through.
+  final Future<bool> Function(String text) onSend;
+
+  @override
+  State<_PollAnswer> createState() => _PollAnswerState();
+}
+
+class _PollAnswerState extends State<_PollAnswer> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.poll.mine,
+  );
+  bool _editing = false;
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final String text = _text.text.trim();
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (text == widget.poll.mine) {
+      setState(() => _editing = false);
+      return;
+    }
+    setState(() => _sending = true);
+    final bool sent = await widget.onSend(text);
+    if (mounted) {
+      setState(() {
+        _sending = false;
+        _editing = _editing && !sent;
+      });
+    }
+  }
+
+  void _change() {
+    _text.text = widget.poll.mine ?? '';
+    setState(() => _editing = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String? mine = widget.poll.mine;
+    final bool ended = widget.poll.ended;
+    if (ended || (mine != null && !_editing)) {
+      if (mine == null) {
+        return const SizedBox.shrink();
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Your answer',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: DashColors.muted(context),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            mine,
+            style: TextStyle(fontSize: 14, color: DashColors.text(context)),
+          ),
+          if (!ended) ...[
+            const SizedBox(height: 8),
+            _PollButton(label: 'Change', onPressed: _change),
+          ],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        CupertinoTextField(
+          controller: _text,
+          autofocus: _editing,
+          enabled: !_sending,
+          placeholder: 'Write your answer',
+          minLines: 2,
+          maxLines: 6,
+          maxLength: Polls.maxText,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
+          padding: const EdgeInsets.all(12),
+          style: TextStyle(fontSize: 15, color: DashColors.text(context)),
+          decoration: BoxDecoration(
+            color: DashColors.muted(context).withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(10),
+          ),
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _text,
+          builder: (context, value, _) => _PollButton(
+            label: 'Send',
+            busy: _sending,
+            onPressed: _sending || value.text.trim().isEmpty ? null : _send,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PollButton extends StatelessWidget {
+  const _PollButton({
+    required this.label,
+    required this.onPressed,
+    this.busy = false,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color accent = context.accent;
+    return CupertinoButton(
+      color: accent.withValues(alpha: 0.16),
+      disabledColor: DashColors.muted(context).withValues(alpha: 0.14),
+      borderRadius: BorderRadius.circular(10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      minimumSize: const Size(0, 36),
+      onPressed: onPressed,
+      child: busy
+          ? const CupertinoActivityIndicator(radius: 8)
+          : Text(
+              label,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: onPressed == null ? DashColors.muted(context) : accent,
+              ),
+            ),
+    );
   }
 }
 

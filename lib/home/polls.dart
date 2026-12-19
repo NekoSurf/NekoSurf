@@ -45,6 +45,7 @@ class Poll {
     required this.options,
     required this.ends,
     required this.ended,
+    this.text = false,
     this.mine,
     this.results,
   });
@@ -58,6 +59,7 @@ class Poll {
     ],
     ends: DateTime.parse(json['ends'] as String),
     ended: json['ended'] as bool? ?? false,
+    text: json['text'] as bool? ?? false,
     mine: json['mine'] as String?,
     results: (json['results'] as Map<String, dynamic>?)?.map(
       (key, value) => MapEntry(key, (value as num).toInt()),
@@ -70,7 +72,12 @@ class Poll {
   final DateTime ends;
   final bool ended;
 
-  /// The option this install voted for.
+  /// A question to answer in words: it has no [options], and no results but
+  /// for the developer.
+  final bool text;
+
+  /// The option this install voted for, or what it wrote if the poll asks for
+  /// [text].
   final String? mine;
 
   /// Votes for each option: only once voted, or once the poll has ended.
@@ -84,7 +91,7 @@ class Poll {
 }
 
 /// Fetches the poll running now and votes in it. All this sends is the
-/// install's random id ([installId]) and the option chosen.
+/// install's random id ([installId]) and the option chosen or text written.
 class Polls {
   Polls({http.Client? client, this.server = pollsServer})
     : _client = client ?? http.Client();
@@ -97,6 +104,10 @@ class Polls {
 
   /// Dismissed polls remembered, at most.
   static const int _dismissedKept = 20;
+
+  /// The longest answer to a question, in characters; the server takes a
+  /// little more.
+  static const int maxText = 1000;
 
   static const Duration _timeout = Duration(seconds: 8);
 
@@ -124,7 +135,8 @@ class Polls {
     try {
       final String install = await installId();
       final http.Response response = await _client
-          .get(Uri.parse('$server/v1/poll?install=$install'))
+          // text=1: this version can show a question to answer in words.
+          .get(Uri.parse('$server/v1/poll?install=$install&text=1'))
           .timeout(_timeout);
       if (response.statusCode != 200) {
         return null;
@@ -142,17 +154,20 @@ class Polls {
   /// Votes for [option] in [poll], or changes the vote; the poll as it is
   /// then, with its results. Throws if the vote didn't go through, but for
   /// a poll that has just ended, which comes back with its results.
-  Future<Poll> vote(Poll poll, String option) async {
+  Future<Poll> vote(Poll poll, String option) =>
+      _send(poll, {'option': option});
+
+  /// Sends [text] as the answer to [poll]'s question, or in place of the one
+  /// sent before. Throws, or comes back ended, as [vote] does.
+  Future<Poll> answer(Poll poll, String text) => _send(poll, {'text': text});
+
+  Future<Poll> _send(Poll poll, Map<String, String> answer) async {
     final String install = await installId();
     final http.Response response = await _client
         .post(
           Uri.parse('$server/v1/vote'),
           headers: const {'content-type': 'application/json'},
-          body: jsonEncode({
-            'install': install,
-            'poll': poll.id,
-            'option': option,
-          }),
+          body: jsonEncode({'install': install, 'poll': poll.id, ...answer}),
         )
         .timeout(_timeout);
     final Poll? updated =

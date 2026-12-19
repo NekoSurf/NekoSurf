@@ -178,7 +178,7 @@ class PrivacySettings extends StatelessWidget {
               title: 'Show polls',
               subtitle:
                   "Now and then, the developer's question on the Boards tab. "
-                  'A vote sends only your answer and a random number for '
+                  'Answering sends only your answer and a random number for '
                   'this phone.',
               trailing: SettingsSwitch(
                 value: settings.showPolls.value,

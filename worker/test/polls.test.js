@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { handle, SHOW_ENDED_FOR } from '../src/polls.js';
+import { handle, MAX_TEXT, SHOW_ENDED_FOR } from '../src/polls.js';
 
 // Just enough of D1: prepare, bind, first, all, run.
 function d1() {
@@ -186,4 +186,70 @@ test('admin deletes a poll and its votes', async () => {
   assert.equal((await call('GET', `/v1/poll?install=${A}`)).body.poll.mine, null);
   assert.equal((await call('DELETE', '/v1/admin/polls/icons/x', null, { token: 'secret' })).status, 404);
   assert.equal((await call('DELETE', '/v1/admin/polls/gone', null, { token: 'secret' })).status, 404);
+});
+
+test('a question answered in words: only apps that can show it get it', async () => {
+  const { call, start } = setUp();
+  await start('icons', { starts: new Date(T0 - HOUR).toISOString() });
+  assert.equal((await start('missing', { question: 'What is missing?', options: undefined, text: true })).status, 200);
+  const { poll } = (await call('GET', `/v1/poll?install=${A}&text=1`)).body;
+  assert.equal(poll.id, 'missing');
+  assert.equal(poll.text, true);
+  assert.deepEqual(poll.options, []);
+  assert.equal((await call('GET', `/v1/poll?install=${A}`)).body.poll.id, 'icons');
+});
+
+test('written answers: one each, can change, and only the admin reads them all', async () => {
+  const { call, start } = setUp();
+  await start('missing', { options: undefined, text: true });
+  let r = await call('POST', '/v1/vote', { install: A, poll: 'missing', text: '  Posting \n' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.poll.mine, 'Posting');
+  await call('POST', '/v1/vote', { install: B, poll: 'missing', text: 'Widgets' }, { now: T0 + 1 });
+  await call('POST', '/v1/vote', { install: A, poll: 'missing', text: 'Posting 🐈' }, { now: T0 + 2 });
+
+  r = await call('GET', `/v1/poll?install=${B}&text=1`);
+  assert.equal(r.body.poll.mine, 'Widgets');
+  assert.ok(!JSON.stringify(r.body).includes('Posting'));
+
+  assert.equal((await call('GET', '/v1/admin/polls/missing')).status, 401);
+  r = await call('GET', '/v1/admin/polls/missing', null, { token: 'secret' });
+  assert.deepEqual(r.body.poll.answers, [
+    { text: 'Posting 🐈', at: new Date(T0 + 2).toISOString() },
+    { text: 'Widgets', at: new Date(T0 + 1).toISOString() },
+  ]);
+  const { polls } = (await call('GET', '/v1/admin/polls', null, { token: 'secret' })).body;
+  assert.deepEqual([polls[0].text, polls[0].votes], [true, 2]);
+});
+
+test('refuses a bad written answer', async () => {
+  const { call, start } = setUp();
+  await start('missing', { options: undefined, text: true });
+  const status = async (body) => (await call('POST', '/v1/vote', { install: A, poll: 'missing', ...body })).status;
+  assert.equal(await status({ text: '  ' }), 400);
+  assert.equal(await status({ text: 'a'.repeat(MAX_TEXT + 1) }), 400);
+  assert.equal(await status({ text: 7 }), 400);
+  assert.equal(await status({ option: 'peek' }), 400);
+  await start('icons');
+  assert.equal((await call('POST', '/v1/vote', { install: A, poll: 'icons', text: 'peek' })).status, 400);
+});
+
+test('an ended question takes no answers and no longer shows', async () => {
+  const { call, start } = setUp();
+  await start('missing', { options: undefined, text: true });
+  const now = T0 + 49 * HOUR;
+  const r = await call('POST', '/v1/vote', { install: A, poll: 'missing', text: 'Late' }, { now });
+  assert.equal(r.status, 410);
+  assert.equal(r.body.poll.results, undefined);
+  assert.equal((await call('GET', `/v1/poll?install=${A}&text=1`, null, { now })).body.poll, null);
+});
+
+test("a poll with votes can't become the other kind", async () => {
+  const { call, start } = setUp();
+  await start();
+  const text = { options: undefined, text: true };
+  assert.equal((await start('icons', text)).status, 200);
+  await call('POST', '/v1/vote', { install: A, poll: 'icons', text: 'Peek' });
+  assert.equal((await start('icons')).status, 409);
+  assert.equal((await start('icons', { ...text, question: 'Which, and why?' })).status, 200);
 });

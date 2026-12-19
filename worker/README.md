@@ -4,7 +4,7 @@ The polls at the top of the Boards tab come from this Cloudflare Worker,
 with the polls and votes in a D1 database (`schema.sql`). The app
 (`lib/home/polls.dart`) asks for the poll running now and sends votes; it
 sends only a random number made for the install (one vote each, which can be
-changed until the poll ends) and the answer. The privacy policy says so,
+changed until the poll ends) and the answer, picked or written. The privacy policy says so,
 under "NekoSurf's poll server": keep it true when this changes.
 
 - `src/polls.js`: everything, as `handle(request, env)`; `src/index.js` is
@@ -57,6 +57,14 @@ curl -X PUT "$POLLS/v1/admin/polls/tabs-2027-01" \
          {"id": "saved", "title": "Saved"}]}'
 ```
 
+To ask something people answer in their own words, like "Which features are you
+missing?", pick "In their own words" on the page, or send `"text": true` in
+place of `options`. The answers show only on the admin page (or with the curl
+for results, as `answers`), never in the app, but for someone's own. Apps from
+before this kind of poll existed aren't offered it (they don't send `text=1`)
+and show the latest poll with options instead, if one runs. Once it ends, the
+app stops showing it.
+
 - Every poll, with its state and votes: `curl "$POLLS/v1/admin/polls" -H "Authorization: Bearer $ADMIN_TOKEN"`
 - Results, with the votes each day (`days`), to spot a flood: `curl "$POLLS/v1/admin/polls/tabs-2027-01" -H "Authorization: Bearer $ADMIN_TOKEN"`
 - End it now: the same address with `/end`, as a POST. The app shows it with
@@ -68,7 +76,7 @@ the server trusts the voters, keeping nothing about where a vote came from.
 Watch `days` for sudden jumps.
 
 The app shows the poll that started last and hasn't ended, or else, for three
-days, the one that ended last, with its results. An option with an `icon` the
+days, the one with options that ended last, with its results. An option with an `icon` the
 installed app doesn't know shows the standard icon: for anything new, use an
 `image`, which every version of the app can show.
 

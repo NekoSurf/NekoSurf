@@ -49,6 +49,9 @@
     font: inherit; color: var(--text); background: var(--bg-2); border: 1px solid var(--subtle);
     border-radius: 10px; padding: 8px 10px; width: 100%;
   }
+  .answers { list-style: none; margin: 0; padding: 0; }
+  .answers li { padding: 10px 0; border-top: 1px solid var(--subtle); }
+  .answers p { margin: 0 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; }
   input:focus, select:focus { outline: none; border-color: var(--accent); }
   input[readonly] { color: var(--muted); }
   .option { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-bottom: 8px; }
@@ -131,6 +134,8 @@ const local = (date) => {
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 };
+// "3 votes", or "3 answers" to a question answered in words.
+const count = (n, text) => `${n} ${text ? 'answer' : 'vote'}${n === 1 ? '' : 's'}`;
 const slug = (text) => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 
 function page(title, actions, ...body) {
@@ -179,20 +184,20 @@ async function list() {
       h('div', { class: 'row' },
         h('span', { class: `chip ${p.state}` }, p.state),
         h('span', { class: 'muted grow' }, p.id),
-        h('span', { class: 'muted' }, `${p.votes} ${p.votes === 1 ? 'vote' : 'votes'}`)),
+        h('span', { class: 'muted' }, count(p.votes, p.text))),
       h('div', { class: 'q' }, p.question),
       h('div', { class: 'muted' },
         p.state === 'scheduled' ? `Starts ${when(p.starts)} · ends ${when(p.ends)}`
           : p.state === 'running' ? `Ends ${when(p.ends)}` : `Ended ${when(p.ends)}`),
       h('div', { class: 'row', style: 'margin-top: 10px' },
-        h('button', { onclick: () => results(p.id) }, 'Results'),
+        h('button', { onclick: () => results(p.id) }, p.text ? 'Answers' : 'Results'),
         h('button', { onclick: () => edit(p.id) }, 'Edit'),
         p.state === 'running' && h('button', { onclick: () => end(p) }, 'End now'),
         h('button', { class: 'danger', onclick: () => remove(p) }, 'Delete'))))));
 }
 
 async function end(p) {
-  if (!confirm(`End "${p.question}" now? The app shows its results for 3 more days.`)) return;
+  if (!confirm(`End "${p.question}" now? ${p.text ? 'The app stops showing it.' : 'The app shows its results for 3 more days.'}`)) return;
   try {
     await api('POST', `/v1/admin/polls/${p.id}/end`);
     say('Ended');
@@ -203,7 +208,7 @@ async function end(p) {
 }
 
 async function remove(p) {
-  if (!confirm(`Delete "${p.question}" and its ${p.votes} ${p.votes === 1 ? 'vote' : 'votes'} for good?`)) return;
+  if (!confirm(`Delete "${p.question}" and its ${count(p.votes, p.text)} for good?`)) return;
   try {
     await api('DELETE', `/v1/admin/polls/${p.id}`);
     say('Deleted');
@@ -221,6 +226,15 @@ async function results(id) {
     ({ poll } = await api('GET', `/v1/admin/polls/${id}`));
   } catch (e) {
     if (e.message !== 'unauthorized') say(e.message, true);
+    return;
+  }
+  if (poll.text) {
+    const n = poll.answers.length;
+    page('Answers', h('button', { onclick: list }, 'All polls'),
+      h('div', { class: 'card' },
+        h('div', { class: 'q' }, poll.question),
+        h('p', { class: 'muted' }, `${count(n, true)} · ${poll.ended ? 'ended' : 'ends'} ${when(poll.ends)} · newest first`),
+        h('ul', { class: 'answers' }, poll.answers.map((a) => h('li', {}, h('p', {}, a.text), h('span', { class: 'muted' }, when(a.at)))))));
     return;
   }
   const total = Object.values(poll.results).reduce((a, b) => a + b, 0);
@@ -263,6 +277,11 @@ async function edit(id) {
     starts: h('input', { type: 'datetime-local', value: poll ? local(poll.starts) : '' }),
     ends: h('input', { type: 'datetime-local', value: local(poll?.ends ?? week) }),
   };
+  // How it's answered: by picking an answer, or in words.
+  const type = h('select', {},
+    h('option', { value: '' }, 'By picking an answer'),
+    h('option', { value: 'text', selected: !!poll?.text }, 'In their own words'));
+  const asksForText = () => type.value === 'text';
   const options = h('div', {});
   const preview = h('div', { class: 'preview' });
   let idTouched = !!poll;
@@ -305,6 +324,15 @@ async function edit(id) {
   const values = () => [...options.children].map((r) => r.value());
 
   function draw() {
+    answers.hidden = asksForText();
+    if (asksForText()) {
+      preview.replaceChildren(
+        h('div', { class: 'label' }, 'QUESTION'),
+        h('div', { class: 'q' }, f.question.value || 'Your question'),
+        h('div', { class: 'answer muted' }, 'Write your answer'),
+        h('div', { class: 'muted', style: 'margin-top: 8px' }, 'Only the developer reads it'));
+      return;
+    }
     const opts = values();
     const pictures = opts.every((o) => o.icon || o.image);
     preview.replaceChildren(
@@ -318,22 +346,28 @@ async function edit(id) {
       h('div', { class: 'muted', style: 'margin-top: 8px' }, 'Tap one to vote, then see the results'));
   }
 
-  for (const o of poll?.options ?? [{}, {}]) option(o);
+  const answers = h('div', {},
+    h('label', {}, 'Answers (2 to 20)'), options,
+    h('div', { class: 'hint' }, 'Pictures show only when every answer has one. A picture is a PNG in worker/public/polls, about 256 px square, deployed with the server; an app icon the installed app doesn\'t know shows as the standard one.'),
+    h('div', { class: 'row', style: 'margin-top: 10px' },
+      h('button', { type: 'button', onclick: () => { if (options.children.length < 20) option(); } }, 'Add an answer')));
+  type.addEventListener('change', draw);
+  for (const o of poll?.options.length ? poll.options : [{}, {}]) option(o);
 
   async function save(e) {
     e.preventDefault();
     const body = {
       question: f.question.value.trim(),
       ends: f.ends.value && new Date(f.ends.value).toISOString(),
-      options: values(),
+      ...(asksForText() ? { text: true } : { options: values() }),
       ...(f.starts.value && { starts: new Date(f.starts.value).toISOString() }),
     };
     const pid = f.id.value.trim();
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(pid)) return say('The poll needs an id: letters, numbers, - and _.', true);
     if (!body.question) return say('The poll needs a question.', true);
     if (!body.ends) return say('The poll needs an end.', true);
-    if (body.options.some((o) => !o.title || !/^[A-Za-z0-9_-]{1,64}$/.test(o.id))) return say('Every answer needs a title and an id.', true);
-    if (poll && poll.options.some((o) => !body.options.find((n) => n.id === o.id)) && Object.keys(poll.results).length &&
+    if (body.options?.some((o) => !o.title || !/^[A-Za-z0-9_-]{1,64}$/.test(o.id))) return say('Every answer needs a title and an id.', true);
+    if (poll && body.options && poll.options.some((o) => !body.options.find((n) => n.id === o.id)) && Object.keys(poll.results).length &&
       !confirm('Votes for an answer whose id is gone no longer count. Save anyway?')) return;
     if (!poll && !confirm(`Start "${body.question}"${body.starts ? ` on ${when(body.starts)}` : ' now'}? Everyone with the app sees it.`)) return;
     try {
@@ -353,10 +387,10 @@ async function edit(id) {
       h('div', { class: 'row' },
         h('div', { class: 'grow' }, h('label', {}, 'Starts (empty: now)'), f.starts),
         h('div', { class: 'grow' }, h('label', {}, 'Ends'), f.ends)),
-      h('label', {}, 'Answers (2 to 20)'), options,
-      h('div', { class: 'hint' }, 'Pictures show only when every answer has one. A picture is a PNG in worker/public/polls, about 256 px square, deployed with the server; an app icon the installed app doesn\'t know shows as the standard one.'),
+      h('label', {}, 'How people answer'), type,
+      h('div', { class: 'hint' }, 'Answers in their own words show only here, not in the app, and only newer versions of the app ask for them. It can\'t change once there are votes.'),
+      answers,
       h('div', { class: 'row', style: 'margin-top: 10px' },
-        h('button', { type: 'button', onclick: () => { if (options.children.length < 20) option(); } }, 'Add an answer'),
         h('span', { class: 'grow' }),
         h('button', { class: 'primary' }, poll ? 'Save' : 'Start poll'))),
     h('div', { class: 'card' }, h('h2', {}, 'In the app'), preview));
