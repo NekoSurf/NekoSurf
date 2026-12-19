@@ -96,6 +96,8 @@ flutter {
 dependencies {
     // Writing to the download folder picked with Android's folder picker.
     implementation "androidx.documentfile:documentfile:1.1.0"
+    // Handing a downloaded update to Android's installer.
+    implementation "androidx.core:core:1.13.1"
 }
 
 subprojects {

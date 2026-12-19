@@ -15,7 +15,77 @@ const _testFlightMarker = '<!-- testflight: live -->';
 /// broke), so iOS users aren't stuck.
 const _testFlightFallback = Duration(days: 7);
 
-Future<Uri?> checkForAppUpdate() async {
+/// The APK of an update for this phone, on its GitHub release.
+class UpdateApk {
+  const UpdateApk({
+    required this.url,
+    required this.size,
+    required this.sha256,
+  });
+
+  final Uri url;
+
+  /// In bytes.
+  final int size;
+
+  /// The file's checksum, in hex, as GitHub gives it.
+  final String sha256;
+}
+
+/// A newer version of the app than the one installed.
+class AppUpdate {
+  const AppUpdate({required this.tag, required this.page, this.apk});
+
+  /// Its release's tag, like v0.13.1+342.
+  final String tag;
+
+  /// Where to get it by hand: TestFlight on iPhone, its release on Android.
+  final Uri page;
+
+  /// On Android, what the app can download itself; null if the release has
+  /// none for this phone.
+  final UpdateApk? apk;
+}
+
+/// What `flutter build apk --split-per-abi` puts before the build number, by
+/// what the APK is built for (2342 is build 342 for arm64-v8a): an update is
+/// the same kind as the app installed.
+const Map<int, String> _abis = <int, String>{
+  1: 'armeabi-v7a',
+  2: 'arm64-v8a',
+  4: 'x86_64',
+};
+
+/// The APK in [release] (as GitHub's API gives it) of the kind installed as
+/// [buildNumber]. Null without one, or without its checksum to check the
+/// download against.
+@visibleForTesting
+UpdateApk? updateApkOf(Map<String, dynamic> release, String buildNumber) {
+  final String? abi =
+      _abis[(int.tryParse(buildNumber) ?? 0) ~/
+          _androidAbiVersionCodeMultiplier];
+  if (abi == null) {
+    return null;
+  }
+  for (final Object? asset
+      in release['assets'] as List<dynamic>? ?? const <Object?>[]) {
+    if (asset case {
+      'name': final String name,
+      'browser_download_url': final String url,
+      'size': final int size,
+      'digest': final String digest,
+    } when name == 'app-$abi-release.apk' && digest.startsWith('sha256:')) {
+      return UpdateApk(
+        url: Uri.parse(url),
+        size: size,
+        sha256: digest.substring('sha256:'.length).toLowerCase(),
+      );
+    }
+  }
+  return null;
+}
+
+Future<AppUpdate?> checkForAppUpdate() async {
   try {
     final packageInfo = await PackageInfo.fromPlatform();
     final response = await http
@@ -61,7 +131,13 @@ Future<Uri?> checkForAppUpdate() async {
 
     for (var index = 0; index < latestVersion.length; index++) {
       if (latestVersion[index] > installedVersion[index]) {
-        return updateUrl;
+        return AppUpdate(
+          tag: release['tag_name'] as String,
+          page: updateUrl,
+          apk: Platform.isAndroid
+              ? updateApkOf(release, packageInfo.buildNumber)
+              : null,
+        );
       }
       if (latestVersion[index] < installedVersion[index]) {
         return null;

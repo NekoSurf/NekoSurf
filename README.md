@@ -27,7 +27,7 @@
 <a href="https://github.com/NekoSurf/NekoSurf/releases/latest/download/Runner.ipa"><img src="https://altdirect.app/assets/png/Download_Blue.png" alt="Download .ipa" width="200"></a>
 </h3>
 
-**Android:** [download the APK](https://github.com/NekoSurf/NekoSurf/releases/latest/download/app-arm64-v8a-release.apk) for most phones, or pick the one for yours from the [latest release](https://github.com/NekoSurf/NekoSurf/releases/latest).
+**Android:** [download the APK](https://github.com/NekoSurf/NekoSurf/releases/latest/download/app-arm64-v8a-release.apk) for most phones, or pick the one for yours from the [latest release](https://github.com/NekoSurf/NekoSurf/releases/latest). From then on, NekoSurf offers each update when you open it, and downloads it for you.
 
 ## Features
 
@@ -76,7 +76,7 @@
 
 ### 🔒 Private
 
-- No account, no ads, no analytics: NekoSurf talks to 4chan, to GitHub to check for updates, to an archive only when you look for a deleted thread there, and to the developer's poll server for the polls and questions on the Boards tab (turn them off in Settings → Privacy)
+- No account, no ads, no analytics: NekoSurf talks to 4chan, to GitHub to check for updates and, on Android, download them, to an archive only when you look for a deleted thread there, and to the developer's poll server for the polls and questions on the Boards tab (turn them off in Settings → Privacy)
 - Your favorites, bookmarks, history and saved files stay on your phone
 - NSFW boards stay hidden until you turn them on, or until you tap the flame each time; their images can stay covered until you tap them
 - Keep the Saved tab, your saved files and history out of sight: out of the tab bar, out of the Files app, and forgotten when you leave the app; and hide the app in the app switcher

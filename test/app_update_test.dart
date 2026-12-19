@@ -1,0 +1,188 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_chan/home/update_checker.dart';
+import 'package:flutter_chan/home/update_download.dart';
+import 'package:flutter_chan/home/update_prompt.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// A download that goes as the test says.
+class _FakeDownload extends UpdateDownload {
+  _FakeDownload(super.update) : super(client: MockClient((_) async => _none));
+
+  static final http.Response _none = http.Response('', 500);
+
+  final Completer<File> done = Completer<File>();
+  late void Function(double progress) progress;
+  bool cancelled = false;
+
+  @override
+  Future<File> run({void Function(double progress)? onProgress}) {
+    progress = onProgress!;
+    return done.future;
+  }
+
+  @override
+  void cancel() => cancelled = true;
+}
+
+void main() {
+  const List<int> body = <int>[1, 2, 3, 4];
+  final AppUpdate update = AppUpdate(
+    tag: 'v0.14.0+350',
+    page: Uri.parse('https://github.com/release'),
+    apk: UpdateApk(
+      url: Uri.parse('https://github.com/app.apk'),
+      size: body.length,
+      sha256: '${sha256.convert(body)}',
+    ),
+  );
+
+  group('the APK of a release', () {
+    Map<String, dynamic> asset(String abi, {String? digest = 'sha256:AB'}) => {
+      'name': 'app-$abi-release.apk',
+      'browser_download_url': 'https://github.com/$abi.apk',
+      'size': 60,
+      'digest': digest,
+    };
+
+    test('is the one for the kind installed', () {
+      final Map<String, dynamic> release = {
+        'assets': [asset('arm64-v8a'), asset('armeabi-v7a'), asset('x86_64')],
+      };
+      expect(updateApkOf(release, '1342')?.url.path, '/armeabi-v7a.apk');
+      expect(updateApkOf(release, '2342')?.url.path, '/arm64-v8a.apk');
+      expect(updateApkOf(release, '4342')?.url.path, '/x86_64.apk');
+      expect(updateApkOf(release, '2342')?.sha256, 'ab');
+      // One APK for every phone, built by hand.
+      expect(updateApkOf(release, '342'), isNull);
+    });
+
+    test('needs a checksum', () {
+      expect(
+        updateApkOf({
+          'assets': [asset('arm64-v8a', digest: null)],
+        }, '2342'),
+        isNull,
+      );
+      expect(updateApkOf({}, '2342'), isNull);
+    });
+  });
+
+  group('downloading', () {
+    late Directory folder;
+    late int asked;
+
+    setUp(() {
+      asked = 0;
+      folder = Directory.systemTemp.createTempSync('app_update_test');
+      addTearDown(() => folder.deleteSync(recursive: true));
+    });
+
+    UpdateDownload download(List<int> answer, {int status = 200}) =>
+        UpdateDownload(
+          update,
+          folder: folder,
+          client: MockClient((_) async {
+            asked++;
+            return http.Response.bytes(answer, status);
+          }),
+        );
+
+    test('keeps the file, and finds it again', () async {
+      final List<double> progress = <double>[];
+      final File file = await download(body).run(onProgress: progress.add);
+      expect(file.readAsBytesSync(), body);
+      expect(progress.last, 1);
+      expect((await download(body).run()).path, file.path);
+      expect(asked, 1);
+    });
+
+    test("refuses a file that isn't the release's", () async {
+      await expectLater(
+        download(<int>[9, 9, 9, 9]).run(),
+        throwsA(isA<UpdateDamaged>()),
+      );
+      expect(folder.listSync(), isEmpty);
+    });
+
+    test('fails on an error', () async {
+      await expectLater(
+        download(body, status: 404).run(),
+        throwsA(isA<http.ClientException>()),
+      );
+      expect(folder.listSync(), isEmpty);
+    });
+  });
+
+  group('the dialog', () {
+    late List<_FakeDownload> downloads;
+    late List<File> installed;
+
+    Future<void> pump(WidgetTester tester) async {
+      downloads = <_FakeDownload>[];
+      installed = <File>[];
+      await tester.pumpWidget(
+        CupertinoApp(
+          home: DownloadUpdateDialog(
+            update: update,
+            download: (update) {
+              downloads.add(_FakeDownload(update));
+              return downloads.last;
+            },
+            install: (apk) async => installed.add(apk),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('downloads, then opens the installer', (tester) async {
+      await pump(tester);
+      expect(downloads, isEmpty);
+      await tester.tap(find.text('Update'));
+      await tester.pump();
+      downloads.single.progress(0.5);
+      await tester.pump();
+      expect(find.text('Downloading update'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+
+      downloads.single.done.complete(File('a.apk'));
+      await tester.pump();
+      await tester.pump();
+      expect(installed, hasLength(1));
+      // Backed out of the installer, it can be opened again.
+      await tester.tap(find.text('Install'));
+      await tester.pump();
+      expect(installed, hasLength(2));
+    });
+
+    testWidgets('closed, it stops the download', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Update'));
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      expect(downloads.single.cancelled, isTrue);
+      downloads.single.done.completeError(http.ClientException('closed'));
+      await tester.pump();
+      expect(installed, isEmpty);
+    });
+
+    testWidgets('failed, it offers to try again', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Update'));
+      await tester.pump();
+      downloads.single.done.completeError(http.ClientException('offline'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('View release'), findsOneWidget);
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(downloads, hasLength(2));
+      expect(find.text('Downloading update'), findsOneWidget);
+    });
+  });
+}
