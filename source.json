@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B342/Runner.ipa",
+          "size": 177583723,
+          "version": "0.13.1",
+          "buildVersion": "342",
+          "date": "2026-12-19T10:08:59+00:00",
+          "localizedDescription": "Polls on the Boards tab can now ask a question you answer in your own words, which only the developer reads.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B341/Runner.ipa",
           "size": 177580269,
           "version": "0.13.1",
