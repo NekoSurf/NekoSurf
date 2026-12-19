@@ -1,11 +1,8 @@
-Threads you save for offline now get their new posts, images and videos by themselves when you open the app, on Wi-Fi to start with, and you can update them all at once whenever you like.
+Polls on the Boards tab can now ask something you answer in writing, like which features you're missing, so you can say what you'd like instead of picking from a list.
 
 WHAT'S NEW
 
-Saved threads keep up to date
+Answer in your own words
 
-• By themselves. When you open the app, or come back to it after a while, threads saved for offline get their new posts with their images and videos. Posts 4chan has deleted since stay, and so does a thread 4chan deleted
-• On Wi-Fi, or always. Choose when in Settings → Storage → Update saved threads: on Wi-Fi, on Wi-Fi and mobile data, or off
-• All at once. Tap the update button on the Saved for offline page to update every thread there now, and see how many new posts came in
-
-Thanks to billybobherpaderp-glitch for the idea (#103).
+• Write back. Now and then a question from the developer shows at the top of the Boards tab: write your answer and tap Send. You can change it until the question ends
+• Only the developer reads it. It's sent with nothing but a random number for your phone. Turn questions and polls off in Settings → Privacy → Show polls

@@ -1,1 +1,0 @@
-Polls on the Boards tab can now ask a question you answer in your own words, which only the developer reads.
