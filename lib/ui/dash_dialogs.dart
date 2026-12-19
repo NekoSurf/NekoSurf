@@ -69,15 +69,19 @@ class DashDialog extends StatelessWidget {
                     child: title!,
                   ),
                 if (content != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: DefaultTextStyle(
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        height: 1.4,
-                        color: DashColors.muted(context),
+                  // Scrolls where it's too tall, as on a phone held sideways,
+                  // with the actions in reach below it.
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: DefaultTextStyle(
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          height: 1.4,
+                          color: DashColors.muted(context),
+                        ),
+                        child: content!,
                       ),
-                      child: content!,
                     ),
                   ),
                 if (actions.isNotEmpty) ...[

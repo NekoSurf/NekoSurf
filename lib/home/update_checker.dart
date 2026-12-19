@@ -34,10 +34,28 @@ class UpdateApk {
 
 /// A newer version of the app than the one installed.
 class AppUpdate {
-  const AppUpdate({required this.tag, required this.page, this.apk});
+  const AppUpdate({
+    required this.tag,
+    required this.page,
+    required this.notes,
+    this.headline,
+    this.apk,
+  });
 
   /// Its release's tag, like v0.13.1+342.
   final String tag;
+
+  /// As its release is titled, like 0.13.1 (342): a new build can have the
+  /// version that's installed.
+  String get version => tag
+      .replaceFirst(RegExp('^v'), '')
+      .replaceFirstMapped(RegExp(r'\+(\d+)$'), (match) => ' (${match[1]})');
+
+  /// Its main changes in a line; null if its release isn't titled with them.
+  final String? headline;
+
+  /// Its release on GitHub, with all that's new.
+  final Uri notes;
 
   /// Where to get it by hand: TestFlight on iPhone, its release on Android.
   final Uri page;
@@ -85,6 +103,12 @@ UpdateApk? updateApkOf(Map<String, dynamic> release, String buildNumber) {
   return null;
 }
 
+/// What comes after the version in a release's title, like
+/// "NekoSurf 0.13.1 (342) - Answer in your own words".
+@visibleForTesting
+String? releaseHeadline(String? title) =>
+    RegExp(r'^NekoSurf \S+ \(\d+\) - (.*\S)').firstMatch(title ?? '')?[1];
+
 Future<AppUpdate?> checkForAppUpdate() async {
   try {
     final packageInfo = await PackageInfo.fromPlatform();
@@ -115,13 +139,10 @@ Future<AppUpdate?> checkForAppUpdate() async {
       normalizeAndroidBuildNumber: Platform.isAndroid,
     );
     final releaseUrl = Uri.tryParse(release['html_url'] as String? ?? '');
-    final updateUrl = Platform.isIOS
-        ? Uri.parse('https://testflight.apple.com/join/ky5bRwMY')
-        : releaseUrl;
 
     if (latestVersion == null ||
         installedVersion == null ||
-        updateUrl == null) {
+        releaseUrl == null) {
       return null;
     }
 
@@ -133,7 +154,11 @@ Future<AppUpdate?> checkForAppUpdate() async {
       if (latestVersion[index] > installedVersion[index]) {
         return AppUpdate(
           tag: release['tag_name'] as String,
-          page: updateUrl,
+          page: Platform.isIOS
+              ? Uri.parse('https://testflight.apple.com/join/ky5bRwMY')
+              : releaseUrl,
+          notes: releaseUrl,
+          headline: releaseHeadline(release['name'] as String?),
           apk: Platform.isAndroid
               ? updateApkOf(release, packageInfo.buildNumber)
               : null,

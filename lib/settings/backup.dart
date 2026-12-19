@@ -29,11 +29,12 @@ const int _format = 1;
 
 /// Preferences about this install rather than what's backed up, like
 /// whether it syncs with iCloud, or its random number for the polls (Polls in
-/// home/polls.dart: one vote per install): never backed up, nor replaced by
-/// a restore.
+/// home/polls.dart: one vote per install), or the update it skipped
+/// (home/update_prompt.dart): never backed up, nor replaced by a restore.
 bool isLocalPreference(String key) =>
     key.startsWith('sync.') ||
     key.startsWith('polls.') ||
+    key.startsWith('updates.') ||
     key == savedFilesHiddenKey ||
     key == savedFilesMovingKey ||
     key == SettingsProvider.downloadFolderKey;

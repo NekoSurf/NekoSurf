@@ -24,6 +24,13 @@ picture stays on the picture.
 > This works from the next update on; this one you still install by hand. The
 > first time, Android asks you to allow NekoSurf to install apps.
 
+### ⏭️ Know what an update brings, or skip it
+
+- **See what's in it.** The update popup names the new version and its main
+  changes, and What's new opens the full notes
+- **Skip this version.** Tap it and the popup stays away until the next version
+  is out
+
 ## What's fixed
 
 - **Going back on Android** goes back one page at a time: the back gesture no
@@ -32,5 +39,6 @@ picture stays on the picture.
   the empty space around it any more
 
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
-ideas, to @potat0-te for reporting the back gesture (#106), and to everyone who
-answered the question on the Boards tab.
+ideas, to @potat0-te for reporting the back gesture (#106) and the idea for
+updates inside the app (#107), and to everyone who answered the question on the
+Boards tab.

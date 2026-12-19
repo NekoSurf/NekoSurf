@@ -8,49 +8,123 @@ import 'package:flutter_chan/home/update_download.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
 import 'package:flutter_chan/ui/open_url.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> offerAppUpdate(BuildContext context) async {
-  final AppUpdate? update = await checkForAppUpdate();
+/// The tag of the version that's been skipped: it isn't offered again, the
+/// next one is.
+const String skippedUpdateKey = 'updates.skipped';
+
+Future<void> offerAppUpdate(
+  BuildContext context, {
+  @visibleForTesting Future<AppUpdate?> Function() check = checkForAppUpdate,
+}) async {
+  final SharedPreferences prefs = await SharedPreferences.getInstance();
+  final AppUpdate? found = await check();
+  final AppUpdate? update = found?.tag == prefs.getString(skippedUpdateKey)
+      ? null
+      : found;
   if (Platform.isAndroid) {
     unawaited(clearUpdates(except: update));
   }
   if (!context.mounted || update == null) {
     return;
   }
+  void skip() => unawaited(prefs.setString(skippedUpdateKey, update.tag));
   await showDashDialog<void>(
     context: context,
     builder: (_) => update.apk == null
-        ? _OpenUpdateDialog(update: update)
+        ? _OpenUpdateDialog(update: update, onSkip: skip)
         : DownloadUpdateDialog(
             update: update,
             download: UpdateDownload.new,
             install: installUpdate,
+            onSkip: skip,
           ),
   );
 }
 
-/// Offers [update] where it's to be had: on TestFlight or its release.
-class _OpenUpdateDialog extends StatelessWidget {
-  const _OpenUpdateDialog({required this.update});
+/// Which version [update] is and what it brings, with a link to the rest;
+/// [note] below.
+class _AboutUpdate extends StatelessWidget {
+  const _AboutUpdate({required this.update, this.note});
 
   final AppUpdate update;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'NekoSurf ${update.version}',
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            color: DashColors.text(context),
+          ),
+        ),
+        if (update.headline case final String headline) Text(headline),
+        // The dialog stays, to choose after reading.
+        Semantics(
+          link: true,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => openUrl(update.notes.toString()),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                "What's new",
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: context.accent,
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (note case final String note) Text(note),
+      ],
+    );
+  }
+}
+
+/// Closes the dialog, and the version isn't offered again.
+class _SkipAction extends StatelessWidget {
+  const _SkipAction({required this.onSkip});
+
+  final VoidCallback onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    return DashDialogAction(
+      child: const Text('Skip this version'),
+      onPressed: () {
+        onSkip();
+        Navigator.of(context).pop();
+      },
+    );
+  }
+}
+
+/// Offers [update] where it's to be had: on TestFlight or its release.
+class _OpenUpdateDialog extends StatelessWidget {
+  const _OpenUpdateDialog({required this.update, required this.onSkip});
+
+  final AppUpdate update;
+  final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
     return DashDialog(
       title: const Text('Update available'),
-      content: Text(
-        Platform.isIOS
-            ? 'A newer version of NekoSurf is available on TestFlight. With '
-                  'Automatic Updates on there, it installs new versions by '
-                  'itself.'
-            : 'A newer version of NekoSurf is available.',
+      content: _AboutUpdate(
+        update: update,
+        note: Platform.isIOS
+            ? 'With Automatic Updates on in TestFlight, it installs new '
+                  'versions by itself.'
+            : null,
       ),
       actions: [
-        DashDialogAction(
-          child: const Text('Later'),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
         DashDialogAction(
           isDefaultAction: true,
           child: Text(Platform.isIOS ? 'Open TestFlight' : 'View release'),
@@ -59,6 +133,11 @@ class _OpenUpdateDialog extends StatelessWidget {
             openUrl(update.page.toString());
           },
         ),
+        DashDialogAction(
+          child: const Text('Later'),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        _SkipAction(onSkip: onSkip),
       ],
     );
   }
@@ -72,11 +151,13 @@ class DownloadUpdateDialog extends StatefulWidget {
     required this.update,
     required this.download,
     required this.install,
+    required this.onSkip,
   });
 
   final AppUpdate update;
   final UpdateDownload Function(AppUpdate update) download;
   final Future<void> Function(File apk) install;
+  final VoidCallback onSkip;
 
   @override
   State<DownloadUpdateDialog> createState() => _DownloadUpdateDialogState();
@@ -164,18 +245,31 @@ class _DownloadUpdateDialogState extends State<DownloadUpdateDialog> {
                 child: _ProgressBar(progress: _progress),
               ),
             )
+          : !ready && !_failed
+          ? _AboutUpdate(
+              update: widget.update,
+              note: 'A download of ${formatFileSize(widget.update.apk!.size)}.',
+            )
           : Text(
               ready
                   ? 'Android asks you to confirm. The first time, it may ask '
                         'you to allow NekoSurf to install apps. Your boards, '
                         'saves and settings stay.'
-                  : _failed
-                  ? 'Try again, or get it from its release on GitHub.'
-                  : 'A newer version of NekoSurf is available '
-                        '(${formatFileSize(widget.update.apk!.size)}).',
+                  : 'Try again, or get it from its release on GitHub.',
             ),
       actions: [
-        if (_failed)
+        if (!downloading && !ready && !_failed) ...[
+          DashDialogAction(
+            isDefaultAction: true,
+            onPressed: _update,
+            child: const Text('Update'),
+          ),
+          DashDialogAction(
+            child: const Text('Later'),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          _SkipAction(onSkip: widget.onSkip),
+        ] else if (_failed)
           DashDialogAction(
             child: const Text('View release'),
             onPressed: () {
@@ -188,17 +282,11 @@ class _DownloadUpdateDialogState extends State<DownloadUpdateDialog> {
             child: Text(downloading ? 'Cancel' : 'Later'),
             onPressed: () => Navigator.of(context).pop(),
           ),
-        if (!downloading)
+        if (ready || _failed)
           DashDialogAction(
             isDefaultAction: true,
             onPressed: ready ? _install : _update,
-            child: Text(
-              ready
-                  ? 'Install'
-                  : _failed
-                  ? 'Try again'
-                  : 'Update',
-            ),
+            child: Text(ready ? 'Install' : 'Try again'),
           ),
       ],
     );

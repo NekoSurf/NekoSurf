@@ -6,9 +6,11 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/home/update_checker.dart';
 import 'package:flutter_chan/home/update_download.dart';
 import 'package:flutter_chan/home/update_prompt.dart';
+import 'package:flutter_chan/settings/backup.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// A download that goes as the test says.
 class _FakeDownload extends UpdateDownload {
@@ -35,12 +37,101 @@ void main() {
   final AppUpdate update = AppUpdate(
     tag: 'v0.14.0+350',
     page: Uri.parse('https://github.com/release'),
+    notes: Uri.parse('https://github.com/release'),
+    headline: 'A gallery and better zooming',
     apk: UpdateApk(
       url: Uri.parse('https://github.com/app.apk'),
       size: body.length,
       sha256: '${sha256.convert(body)}',
     ),
   );
+
+  test("a release's version and headline come from its tag and title", () {
+    expect(update.version, '0.14.0 (350)');
+    expect(
+      releaseHeadline('NekoSurf 0.13.1 (342) - Answer - in your own words'),
+      'Answer - in your own words',
+    );
+    expect(releaseHeadline('NekoSurf 0.13.1 (342)'), isNull);
+    expect(releaseHeadline(null), isNull);
+  });
+
+  group('offering an update', () {
+    final AppUpdate next = AppUpdate(
+      tag: 'v0.14.0+351',
+      page: update.page,
+      notes: update.notes,
+    );
+
+    Future<void> launch(WidgetTester tester, AppUpdate found) async {
+      await tester.pumpWidget(CupertinoApp(home: Container(key: UniqueKey())));
+      unawaited(
+        offerAppUpdate(
+          tester.element(find.byType(Container).first),
+          check: () async => found,
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    for (final AppUpdate offered in [
+      update,
+      AppUpdate(
+        tag: update.tag,
+        page: update.page,
+        notes: update.notes,
+        headline: update.headline,
+      ),
+    ]) {
+      final String kind = offered.apk == null ? 'opened' : 'downloaded';
+
+      testWidgets('$kind, says what it brings', (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await launch(tester, offered);
+        expect(find.text('NekoSurf 0.14.0 (350)'), findsOneWidget);
+        expect(find.text('A gallery and better zooming'), findsOneWidget);
+        expect(find.text("What's new"), findsOneWidget);
+      });
+
+      testWidgets('$kind, is skipped until the next one', (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await launch(tester, offered);
+        await tester.tap(find.text('Skip this version'));
+        await tester.pumpAndSettle();
+        expect(find.text('Update available'), findsNothing);
+
+        await launch(tester, offered);
+        expect(find.text('Update available'), findsNothing);
+        await launch(tester, next);
+        expect(find.text('NekoSurf 0.14.0 (351)'), findsOneWidget);
+      });
+
+      testWidgets('$kind, comes back after Later', (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        await launch(tester, offered);
+        await tester.tap(find.text('Later'));
+        await tester.pumpAndSettle();
+        expect(find.text('Update available'), findsNothing);
+        await launch(tester, offered);
+        expect(find.text('Update available'), findsOneWidget);
+      });
+    }
+
+    testWidgets('fits a phone held sideways', (tester) async {
+      tester.view
+        ..physicalSize = const Size(640, 360)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      await launch(tester, update);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Skip this version').hitTestable(), findsOneWidget);
+    });
+
+    test("what's skipped isn't backed up", () {
+      expect(isLocalPreference(skippedUpdateKey), isTrue);
+    });
+  });
 
   group('the APK of a release', () {
     Map<String, dynamic> asset(String abi, {String? digest = 'sha256:AB'}) => {
@@ -135,6 +226,7 @@ void main() {
               return downloads.last;
             },
             install: (apk) async => installed.add(apk),
+            onSkip: () {},
           ),
         ),
       );
