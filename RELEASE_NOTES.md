@@ -25,8 +25,10 @@ the picture.
   the Saved tab, Delete and Add to list too. Holding a video still
   fast-forwards it
 
-### 🧭 From a picture to its post
+### 🧭 A thread's gallery, closer to its posts
 
+- **One tap away.** The gallery button is back at the top of a thread, next to
+  the bookmark
 - **Show in thread.** Open a picture from a thread's gallery or the offline
   gallery, then tap Show in thread to go to the post it's in
 

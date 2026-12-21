@@ -170,6 +170,19 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets("the gallery button by the bookmark opens the thread's gallery", (
+    tester,
+  ) async {
+    await tester.pumpWidget(app(ThreadPage(post: Post(board: 'g', no: 1))));
+    await waitUntil(tester, () => find.text('Words').evaluate().isNotEmpty);
+
+    await tester.tap(find.bySemanticsLabel('Gallery'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ThreadGalleryPage), findsOneWidget);
+    await finish(tester);
+  });
+
   testWidgets("the gallery shows every saved thread's files, by thread", (
     tester,
   ) async {
