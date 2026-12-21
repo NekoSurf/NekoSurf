@@ -7,7 +7,7 @@ import 'package:flutter_chan/ui/toast.dart';
 import 'package:provider/provider.dart';
 
 /// Anchored long-press menu that turns a thread's title or comment into a
-/// hidden-thread filter. Comments are truncated to keep patterns readable —
+/// hidden-thread filter, or its title into a highlight. Comments are truncated to keep patterns readable —
 /// reposts share the same prefix, so a substring still catches them. Patterns
 /// are escaped: a title containing '?', '|' or '(…)' must match literally,
 /// not act as regex.
@@ -44,6 +44,17 @@ void showThreadFilterMenu(BuildContext context, Post post) {
           icon: CupertinoIcons.eye_slash,
           onPressed: () => add(commentPrefix),
         ),
+      if (title.isNotEmpty) ...[
+        const DashMenuDivider(),
+        DashMenuEntry(
+          title: 'Highlight: $title',
+          icon: CupertinoIcons.star,
+          onPressed: () {
+            settings.addHighlightPattern(RegExp.escape(title));
+            showToast(context, 'Highlight added. Edit it in Settings.');
+          },
+        ),
+      ],
     ],
   );
 }

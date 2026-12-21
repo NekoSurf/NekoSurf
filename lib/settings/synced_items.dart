@@ -58,6 +58,10 @@ List<SyncItem> localSyncItems(
       in prefs.getStringList(SettingsProvider.hiddenPatternsKey) ??
           const <String>[])
     threadFilterSyncItem(pattern),
+  for (final String pattern
+      in prefs.getStringList(SettingsProvider.highlightPatternsKey) ??
+          const <String>[])
+    threadHighlightSyncItem(pattern),
   for (final PostFilter filter in _decodedList(
     prefs,
     SettingsProvider.postFiltersKey,

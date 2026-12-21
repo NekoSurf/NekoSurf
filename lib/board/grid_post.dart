@@ -9,6 +9,7 @@ import 'package:flutter_chan/history/new_replies.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/post_thumbnail.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
+import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/haptics.dart';
 import 'package:flutter_chan/ui/hover.dart';
@@ -48,6 +49,11 @@ class GridPost extends StatelessWidget {
 
     final Bookmark bookmark = Bookmark.fromPost(post);
     final bool isBookmarked = bookmarks.isBookmarked(bookmark);
+    // A thread highlight matches it: outlined in the accent colour.
+    final bool isHighlighted = context.select<SettingsProvider?, bool>(
+      (SettingsProvider? settings) =>
+          settings?.isThreadHighlighted(post) ?? false,
+    );
     // A covered picture stays hidden, even this blurry.
     final ImageProvider? frost =
         post.tim != null && coveredUpload(context, post) == null
@@ -65,7 +71,9 @@ class GridPost extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardColor,
             borderRadius: BorderRadius.circular(DashColors.cardRadius),
-            border: Border.all(color: DashColors.border(context)),
+            border: isHighlighted
+                ? Border.all(color: context.accent, width: 2)
+                : Border.all(color: DashColors.border(context)),
             boxShadow: DashColors.cardShadow(isDark),
           ),
           child: ClipRRect(

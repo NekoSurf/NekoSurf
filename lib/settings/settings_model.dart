@@ -148,6 +148,10 @@ SyncItem settingSyncItem(String key, Object value, {DateTime? changedAt}) =>
 SyncItem threadFilterSyncItem(String pattern) =>
     SyncItem(SyncKind.threadFilter, pattern, {'pattern': pattern});
 
+/// A thread highlight, as iCloud sync keeps it.
+SyncItem threadHighlightSyncItem(String pattern) =>
+    SyncItem(SyncKind.threadHighlight, pattern, {'pattern': pattern});
+
 /// A post filter, as iCloud sync keeps it.
 SyncItem postFilterSyncItem(PostFilter filter) =>
     SyncItem(SyncKind.postFilter, filter.stored, {'filter': filter.stored});
@@ -594,12 +598,14 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
   Set<SyncKind> get syncKinds => const <SyncKind>{
     SyncKind.setting,
     SyncKind.threadFilter,
+    SyncKind.threadHighlight,
     SyncKind.postFilter,
   };
 
   @override
   Future<void> applySync(List<SyncChange> changes) async {
     List<String> patterns = _hiddenPatterns;
+    List<String> highlights = _highlightPatterns;
     List<PostFilter> filters = _postFilters;
     for (final SyncChange change in changes) {
       switch (change.kind) {
@@ -630,6 +636,17 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
                   ...patterns,
                   if (pattern != null && !patterns.contains(pattern)) pattern,
                 ];
+        case SyncKind.threadHighlight:
+          final String? pattern = change.data['pattern'] as String?;
+          highlights = change.deleted
+              ? [
+                  for (final String each in highlights)
+                    if (!change.isFor(each)) each,
+                ]
+              : [
+                  ...highlights,
+                  if (pattern != null && !highlights.contains(pattern)) pattern,
+                ];
         case SyncKind.postFilter:
           final PostFilter? filter = PostFilter.parse(
             change.data['filter'] as String? ?? '',
@@ -649,6 +666,9 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     }
     if (!listEquals(patterns, _hiddenPatterns)) {
       await _setHiddenPatterns(patterns);
+    }
+    if (!listEquals(highlights, _highlightPatterns)) {
+      await _setHighlightPatterns(highlights);
     }
     if (!listEquals(filters, _postFilters)) {
       await _setPostFilters(filters);
@@ -752,6 +772,73 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     _hiddenRegexes = _compileAll(_hiddenPatterns);
     notifyListeners();
     await _prefs.setStringList(hiddenPatternsKey, patterns);
+  }
+
+  /// Where the thread highlights are kept in SharedPreferences.
+  static const String highlightPatternsKey = 'highlightThreadPatterns';
+
+  late List<String> _highlightPatterns = List<String>.unmodifiable(
+    _prefs.getStringList(highlightPatternsKey) ?? const <String>[],
+  );
+  late List<RegExp> _highlightRegexes = _compileAll(_highlightPatterns);
+
+  /// Thread highlights: threads matching any of these are marked, and listed
+  /// first on boards and in the feed.
+  List<String> get highlightThreadPatterns => _highlightPatterns;
+
+  /// Whether [post] matches a thread highlight.
+  bool isThreadHighlighted(Post post) {
+    if (_highlightRegexes.isEmpty) {
+      return false;
+    }
+    final String text = plainText('${post.sub ?? ''}\n${post.com ?? ''}');
+    return _highlightRegexes.any((RegExp regex) => regex.hasMatch(text));
+  }
+
+  Future<void> addHighlightPattern(String pattern) async {
+    final String trimmed = pattern.trim();
+    if (trimmed.isNotEmpty && !_highlightPatterns.contains(trimmed)) {
+      _sync.put(threadHighlightSyncItem(trimmed));
+      await _setHighlightPatterns([..._highlightPatterns, trimmed]);
+    }
+  }
+
+  /// Changes highlight [pattern] to [edited], keeping its place in the list.
+  /// Clearing it removes it.
+  Future<void> editHighlightPattern(String pattern, String edited) async {
+    final String trimmed = edited.trim();
+    if (!_highlightPatterns.contains(pattern) || trimmed == pattern) {
+      return;
+    }
+    if (trimmed.isEmpty) {
+      return removeHighlightPattern(pattern);
+    }
+    _sync.remove(SyncKind.threadHighlight, pattern);
+    final bool isKept = !_highlightPatterns.contains(trimmed);
+    if (isKept) {
+      _sync.put(threadHighlightSyncItem(trimmed));
+    }
+    await _setHighlightPatterns([
+      for (final String p in _highlightPatterns)
+        if (p != pattern) p else if (isKept) trimmed,
+    ]);
+  }
+
+  Future<void> removeHighlightPattern(String pattern) async {
+    if (_highlightPatterns.contains(pattern)) {
+      _sync.remove(SyncKind.threadHighlight, pattern);
+      await _setHighlightPatterns([
+        for (final String p in _highlightPatterns)
+          if (p != pattern) p,
+      ]);
+    }
+  }
+
+  Future<void> _setHighlightPatterns(List<String> patterns) async {
+    _highlightPatterns = List<String>.unmodifiable(patterns);
+    _highlightRegexes = _compileAll(_highlightPatterns);
+    notifyListeners();
+    await _prefs.setStringList(highlightPatternsKey, patterns);
   }
 
   /// Where the post filters are kept in SharedPreferences.

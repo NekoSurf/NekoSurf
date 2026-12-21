@@ -178,6 +178,51 @@ void main() {
       expect(settings.hiddenThreadPatterns, ['linux']);
     });
 
+    test('highlights threads, kept and edited like thread filters', () async {
+      SharedPreferences.setMockInitialValues({});
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final SettingsProvider settings = SettingsProvider(prefs);
+
+      await settings.addHighlightPattern('cats?');
+      await settings.addHighlightPattern('dogs');
+      expect(prefs.getStringList('highlightThreadPatterns'), ['cats?', 'dogs']);
+      expect(
+        settings.isThreadHighlighted(Post(board: 'an', no: 1, sub: 'CATS')),
+        isTrue,
+      );
+      expect(
+        settings.isThreadHighlighted(Post(board: 'an', no: 1, com: 'a dog')),
+        isFalse,
+      );
+      // Highlighting hides nothing.
+      expect(
+        settings.isThreadHidden(Post(board: 'an', no: 1, sub: 'cats')),
+        isFalse,
+      );
+
+      await settings.editHighlightPattern('dogs', 'dog');
+      expect(settings.highlightThreadPatterns, ['cats?', 'dog']);
+      await settings.removeHighlightPattern('cats?');
+      expect(SettingsProvider(prefs).highlightThreadPatterns, ['dog']);
+    });
+
+    test('lists highlighted threads first, after the stickies', () {
+      final List<Post> threads = [
+        Post(board: 'g', no: 1, sticky: 1),
+        Post(board: 'g', no: 2),
+        Post(board: 'g', no: 3, sub: 'cats'),
+        Post(board: 'g', no: 4),
+        Post(board: 'g', no: 5, sub: 'more cats'),
+      ];
+      expect(
+        highlightedFirst(
+          threads,
+          (Post post) => post.sub?.contains('cats') ?? false,
+        ).map((Post post) => post.no),
+        [1, 3, 5, 2, 4],
+      );
+    });
+
     test('edits keyword post filters in place', () async {
       SharedPreferences.setMockInitialValues({});
       final SharedPreferences prefs = await SharedPreferences.getInstance();

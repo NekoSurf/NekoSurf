@@ -342,6 +342,15 @@ void main() {
     await pumpEventQueue();
     expect(sentIds(), {syncId(SyncKind.threadFilter, 'spoiler')});
     expect(deleted, [syncId(SyncKind.threadFilter, 'spoilers')]);
+
+    // Highlights go out on their own.
+    sent.clear();
+    deleted.clear();
+    await a.settings.addHighlightPattern('cats');
+    await a.settings.editHighlightPattern('cats', 'kittens');
+    await pumpEventQueue();
+    expect(sentIds(), {syncId(SyncKind.threadHighlight, 'kittens')});
+    expect(deleted, [syncId(SyncKind.threadHighlight, 'cats')]);
   });
 
   test('changes made elsewhere are applied, and not sent back', () async {
@@ -377,6 +386,7 @@ void main() {
         visit(5, 'there', DateTime(2026, 4)),
         visit(6, 'newer', DateTime(2026, 6)),
         change(SyncKind.setting, 'allowNSFW', {'value': true}),
+        change(SyncKind.threadHighlight, 'cats', {'pattern': 'cats'}),
         // Not one this device takes from others.
         change(SyncKind.setting, 'dataSaver', {'value': true}),
       ])
@@ -390,6 +400,7 @@ void main() {
     expect(File('${folders.media}/dog.png').existsSync(), isFalse);
     expect(a.history.threads.map((t) => t.title), ['newer', 'here']);
     expect(a.settings.allowNSFW.value, isTrue);
+    expect(a.settings.highlightThreadPatterns, ['cats']);
     expect(a.settings.dataSaver.value, isFalse);
     expect(calls, isNot(contains('save')));
     expect(calls, isNot(contains('delete')));

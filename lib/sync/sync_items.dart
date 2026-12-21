@@ -6,6 +6,9 @@ import 'package:crypto/crypto.dart';
 enum SyncKind {
   setting,
   threadFilter,
+
+  /// A keyword or regex whose threads are marked and listed first.
+  threadHighlight,
   postFilter,
   board,
   bookmark,

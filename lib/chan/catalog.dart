@@ -26,6 +26,21 @@ List<Post> stickyFirst(List<Post> threads) => [
   ...threads.where((p) => !p.isSticky),
 ];
 
+/// [threads] with those [isHighlighted] says are first, after the stickies
+/// leading them, each part in its order.
+List<Post> highlightedFirst(
+  List<Post> threads,
+  bool Function(Post post) isHighlighted,
+) {
+  final int stickies = threads.takeWhile((p) => p.isSticky).length;
+  final Iterable<Post> rest = threads.skip(stickies);
+  return [
+    ...threads.take(stickies),
+    ...rest.where(isHighlighted),
+    ...rest.where((p) => !isHighlighted(p)),
+  ];
+}
+
 /// Threads whose subject, name and comment together contain every word of
 /// [query], in any order and ignoring case, like find.4chan.org matches.
 List<Post> filterThreads(List<Post> threads, String query) {

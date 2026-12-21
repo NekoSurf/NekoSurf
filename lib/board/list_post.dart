@@ -10,6 +10,7 @@ import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/thread_status.dart';
 import 'package:flutter_chan/history/new_replies.dart';
 import 'package:flutter_chan/media/post_thumbnail.dart';
+import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_widgets.dart';
@@ -47,6 +48,11 @@ class ListPost extends StatelessWidget {
 
     final Bookmark bookmark = Bookmark.fromPost(post);
     final bool isBookmarked = bookmarks.isBookmarked(bookmark);
+    // A thread highlight matches it: outlined in the accent colour.
+    final bool isHighlighted = context.select<SettingsProvider?, bool>(
+      (SettingsProvider? settings) =>
+          settings?.isThreadHighlighted(post) ?? false,
+    );
 
     return Slidable(
       endActionPane: isBookmarked
@@ -80,7 +86,9 @@ class ListPost extends StatelessWidget {
             decoration: BoxDecoration(
               color: cardColor,
               borderRadius: BorderRadius.circular(DashColors.cardRadius),
-              border: Border.all(color: DashColors.border(context)),
+              border: isHighlighted
+                  ? Border.all(color: context.accent, width: 2)
+                  : Border.all(color: DashColors.border(context)),
               boxShadow: DashColors.cardShadow(isDark),
             ),
             child: Column(

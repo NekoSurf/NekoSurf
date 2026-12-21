@@ -36,7 +36,7 @@
 - All boards in one place, your favorites first, and a Feed of threads from all of them
 - Threads in a grid or a list, sorted by bump order, newest, oldest, replies or images
 - Search your favorite boards, or all of 4chan
-- Hide threads by keyword or regex, and paste a 4chan link to open its thread
+- Hide threads by keyword or regex, or highlight them to see them first on boards and in the feed, and paste a 4chan link to open its thread
 
 ### 📖 Read
 

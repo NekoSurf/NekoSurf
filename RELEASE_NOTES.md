@@ -32,6 +32,13 @@ the picture.
 - **Show in thread.** Open a picture from a thread's gallery or the offline
   gallery, then tap Show in thread to go to the post it's in
 
+### ⭐ Highlight the threads you care about
+
+- **Add a highlight.** In Settings → Highlighted threads, add a
+  keyword or regex. Matching threads are outlined and listed first on boards
+  and in the feed
+- **Or hold a thread.** Highlight its title from the menu
+
 ### ↩️ Reply in your browser
 
 - **Hold a post, then tap Reply in browser.** The thread opens in your browser

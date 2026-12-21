@@ -108,9 +108,10 @@ class _BoardPageState extends State<BoardPage> with ThreadOrder<BoardPage> {
   Widget build(BuildContext context) {
     final settings = Provider.of<SettingsProvider>(context);
     final favorites = Provider.of<FavoriteProvider>(context);
-    final List<Post> visibleThreads = _threads
-        .where(settings.isThreadListed)
-        .toList();
+    final List<Post> visibleThreads = highlightedFirst(
+      _threads.where(settings.isThreadListed).toList(),
+      settings.isThreadHighlighted,
+    );
     final bool isFavorite = favorites.contains(widget.board);
 
     return MasterDetail(

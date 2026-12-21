@@ -38,7 +38,7 @@ class BrowsingSettings extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'A plain word hides as a keyword; regex works too. '
+              'A plain word matches as a keyword; regex works too. '
               'Matching is case-insensitive against $matchedAgainst.',
             ),
             const SizedBox(height: 12),
@@ -92,7 +92,7 @@ class BrowsingSettings extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'A plain word hides as a keyword; regex works too. '
+              'A plain word matches as a keyword; regex works too. '
               'Clear it to remove the filter.',
             ),
             const SizedBox(height: 12),
@@ -414,6 +414,43 @@ class BrowsingSettings extends StatelessWidget {
                 title: 'Hide threads matching',
                 matchedAgainst: 'the thread title and comment',
                 onAdd: settings.addHiddenThreadPattern,
+              ),
+            ),
+          ],
+        ),
+        SettingsGroup(
+          title: 'Highlighted threads',
+          footer:
+              'Threads matching a highlight are outlined and listed first on '
+              'boards and in the feed. Matching works like the hidden '
+              'threads above. Tap a highlight to edit it.',
+          children: [
+            for (final String pattern in settings.highlightThreadPatterns)
+              SettingsRow(
+                icon: CupertinoIcons.star_fill,
+                color: context.accent,
+                title: pattern,
+                onTap: () => _showEditFilter(
+                  context,
+                  pattern: pattern,
+                  onSave: (String edited) =>
+                      settings.editHighlightPattern(pattern, edited),
+                ),
+                trailing: _RemoveButton(
+                  label: 'Remove $pattern',
+                  onTap: () => settings.removeHighlightPattern(pattern),
+                ),
+              ),
+            SettingsRow(
+              icon: CupertinoIcons.add_circled_solid,
+              color: context.accent,
+              title: 'Add highlight',
+              subtitle: 'Keyword or regex',
+              onTap: () => _showAddFilter(
+                context,
+                title: 'Highlight threads matching',
+                matchedAgainst: 'the thread title and comment',
+                onAdd: settings.addHighlightPattern,
               ),
             ),
           ],

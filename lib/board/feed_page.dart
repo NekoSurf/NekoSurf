@@ -72,12 +72,16 @@ class _FeedPageState extends State<FeedPage> with ThreadOrder<FeedPage> {
     final int boardCount = Provider.of<FavoriteProvider>(
       context,
     ).boards.where((board) => !settings.hidesBoard(board)).length;
-    final List<Post> visibleThreads = _threads
-        .where(
-          (Post post) =>
-              settings.isThreadListed(post) && !settings.hidesBoard(post.board),
-        )
-        .toList();
+    final List<Post> visibleThreads = highlightedFirst(
+      _threads
+          .where(
+            (Post post) =>
+                settings.isThreadListed(post) &&
+                !settings.hidesBoard(post.board),
+          )
+          .toList(),
+      settings.isThreadHighlighted,
+    );
 
     return MasterDetail(
       master: DashScaffold(
