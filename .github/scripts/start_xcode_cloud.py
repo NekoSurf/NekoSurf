@@ -19,6 +19,7 @@ import json
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 
 from next_build_number import API, TIMEOUT, get, token
@@ -40,8 +41,12 @@ def post(path: str, body: dict, auth: str) -> dict:
         method="POST",
         headers={"Authorization": f"Bearer {auth}", "Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-        return json.load(response)
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        # Apple says why in the body, e.g. a start condition refusing it.
+        sys.exit(f"App Store Connect refused it ({error.code}): {error.read().decode()}")
 
 
 def find_workflow(product_id: str, name: str, auth: str) -> str:
