@@ -6,10 +6,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_chan/chan/board_link.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/post_text.dart';
-import 'package:flutter_chan/thread/quoted_post_page.dart';
+import 'package:flutter_chan/thread/quoted_post_card.dart';
 import 'package:flutter_chan/thread/spoiler_text.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
-import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/open.dart';
 import 'package:flutter_chan/ui/open_url.dart';
@@ -31,7 +30,7 @@ class ThreadPostComment extends StatefulWidget {
   final VoidCallback? onTap;
 
   /// A tap on a quote, with the post it names. Returns whether it took care of
-  /// it: if not, or without this, the post opens on its own page.
+  /// it: if not, or without this, the post shows in a card over the page.
   final bool Function(int post)? onTapQuote;
 
   /// The post this one is listed under here. Its quote stands out from any
@@ -379,11 +378,7 @@ class _ThreadPostCommentState extends State<ThreadPostComment> {
     if (widget.onTapQuote?.call(post) ?? false) {
       return;
     }
-    Navigator.of(context).push(
-      BackSwipePageRoute(
-        builder: (context) => QuotedPostPage(post: post, thread: widget.thread),
-      ),
-    );
+    showQuotedPost(context, post: post, thread: widget.thread);
   }
 
   void _openElsewhere(({String board, int? thread, int? post}) target) {

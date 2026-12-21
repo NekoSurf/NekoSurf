@@ -346,6 +346,10 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
   );
   late final Setting<bool> showStickyThreads = _bool('showStickyThreads', true);
 
+  /// Tapping a quote goes to the post in the thread, with a button to go back;
+  /// off, the post shows in a card over the thread, which stays where it was.
+  late final Setting<bool> quotesJumpToPost = _bool('quotesJumpToPost', false);
+
   /// A swipe to the right from anywhere on a page goes back; off, only one
   /// from the screen's edge does.
   late final Setting<bool> swipeAnywhereToGoBack = _bool(

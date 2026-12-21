@@ -215,6 +215,18 @@ class BrowsingSettings extends StatelessWidget {
               ),
             ),
             SettingsRow(
+              icon: CupertinoIcons.arrow_turn_left_up,
+              color: const Color(0xFF34D399),
+              title: 'Jump to quoted posts',
+              subtitle:
+                  'Tapping a quote goes to the post in the thread, instead of '
+                  'showing it over the thread',
+              trailing: SettingsSwitch(
+                value: settings.quotesJumpToPost.value,
+                onChanged: settings.quotesJumpToPost.set,
+              ),
+            ),
+            SettingsRow(
               icon: CupertinoIcons.list_bullet_indent,
               color: const Color(0xFFA78BFA),
               title: 'Layout',

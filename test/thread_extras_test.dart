@@ -21,7 +21,7 @@ import 'package:flutter_chan/media/shared_media_viewer.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
-import 'package:flutter_chan/thread/quoted_post_page.dart';
+import 'package:flutter_chan/thread/quoted_post_card.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
 import 'package:flutter_chan/thread/thread_page_post.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
@@ -346,7 +346,7 @@ void main() {
       answer = (_) => http.Response('{"posts":[{"no":1}]}', 200);
       await tester.pumpWidget(
         app(
-          QuotedPostPage(
+          QuotedPostCard(
             post: 99,
             thread: ThreadPosts(
               board: 'g',

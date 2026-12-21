@@ -2,11 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
+import 'package:flutter_chan/thread/quoted_post_card.dart';
 import 'package:flutter_chan/thread/thread_branch.dart';
 import 'package:flutter_chan/thread/thread_page_post.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
@@ -14,6 +14,7 @@ import 'package:flutter_chan/thread/thread_rows.dart';
 import 'package:flutter_chan/thread/thread_search.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
+import 'package:flutter_chan/ui/frosted.dart';
 import 'package:flutter_chan/ui/pull_to_refresh.dart';
 import 'package:flutter_chan/ui/row_list.dart';
 import 'package:flutter_chan/ui/scrollbars.dart';
@@ -71,6 +72,14 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   Timer? _markTimer;
   static const Duration _markEvery = Duration(milliseconds: 250);
   bool _isAutoScrolling = false;
+
+  /// Where the reader was before a quote took them elsewhere in the list,
+  /// until they go back: the row, and where its top was on screen.
+  ({ThreadRow row, double edge})? _backTo;
+
+  /// The list was dragged since the last quote's jump: getting back to
+  /// [_backTo] then means the reader went there.
+  bool _draggedSinceJump = false;
   int _drive = 0;
   _Aim? _aim;
   Timer? _autoScrollTimer;
@@ -665,21 +674,74 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   /// Goes to the post a quote names. Returns false if it isn't in this list at
   /// all.
   bool _showQuotedPost(int post) {
-    final int row = _nearestRow(post);
-    ThreadRow? target = row >= 0 ? rows[row] : null;
-    if (target == null || target.isPreview) {
-      target =
-          _rowsWithoutFolds()
-              .where((ThreadRow r) => r.post.no == post && !r.isPreview)
-              .firstOrNull ??
-          target;
-    }
+    final ThreadRow? target = _quotedRow(post);
     if (target == null) {
       return false;
     }
 
     _goToRow(target, belowHeader);
     return true;
+  }
+
+  /// The row a quote of [post] goes to: the nearest, in full if it can be,
+  /// unfolding what it's in. Null if it isn't in this list at all.
+  ThreadRow? _quotedRow(int post) {
+    final int row = _nearestRow(post);
+    final ThreadRow? nearest = row >= 0 ? rows[row] : null;
+    if (nearest == null || nearest.isPreview) {
+      return _rowsWithoutFolds()
+              .where((ThreadRow r) => r.post.no == post && !r.isPreview)
+              .firstOrNull ??
+          nearest;
+    }
+    return nearest;
+  }
+
+  /// A tap on a quote: the post shows in a card over the list, or, as chosen
+  /// in Settings, the list goes to it, with a button back.
+  bool _onTapQuote(int post) {
+    if (_settings.quotesJumpToPost.value) {
+      return _jumpToQuoted(post);
+    }
+    showQuotedPost(
+      context,
+      post: post,
+      thread: thread,
+      jump: QuoteJump(
+        canGo: (int post) => _quotedRow(post) != null,
+        go: _jumpToQuoted,
+      ),
+    );
+    return true;
+  }
+
+  /// Goes to the post a quote names, keeping where the reader was to go back
+  /// to: the first place, if they follow several quotes.
+  bool _jumpToQuoted(int post) {
+    final ThreadRow? target = _quotedRow(post);
+    if (target == null) {
+      return false;
+    }
+    final RowPosition? here = _positionAtLine();
+    if (_backTo == null && here != null && here.index < rows.length) {
+      final ThreadRow row = rows[here.index];
+      if (row.path != target.path) {
+        setState(() => _backTo = (row: row, edge: here.itemLeadingEdge));
+      }
+    }
+    _draggedSinceJump = false;
+    _goToRow(target, belowHeader);
+    return true;
+  }
+
+  /// Back to where the reader was before following quotes.
+  void _goBack() {
+    final ({ThreadRow row, double edge})? back = _backTo;
+    if (back == null) {
+      return;
+    }
+    setState(() => _backTo = null);
+    _goToRow(back.row, back.edge);
   }
 
   /// The row at the line just below the header, where a jump puts a row; -1
@@ -689,6 +751,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
 
   void _onPositionsChanged() {
     rowAtLine.value = _positionAtLine()?.index ?? -1;
+    _forgetBackIfThere();
     if (_isCheckingNewPosts || _isAutoScrolling || !isListSettled) {
       return;
     }
@@ -701,6 +764,26 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
       }
     });
     WidgetsBinding.instance.scheduleFrame();
+  }
+
+  /// Scrolled back by hand to where the quotes started, the button back isn't
+  /// needed anymore.
+  void _forgetBackIfThere() {
+    final ({ThreadRow row, double edge})? back = _backTo;
+    final int line = rowAtLine.value;
+    if (back == null ||
+        !_draggedSinceJump ||
+        line < 0 ||
+        line >= rows.length ||
+        rows[line].path != back.row.path) {
+      return;
+    }
+    _backTo = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {});
+      }
+    });
   }
 
   /// The list has been told where it's staying, if anywhere else: what's on
@@ -914,8 +997,39 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
   }
 
   /// The list of [rows]. Replies at its top level answer [rootPost], the post
-  /// the list is about; the opening post if not said.
-  Widget buildRowList({int? rootPost}) {
+  /// the list is about; the opening post if not said. After following quotes,
+  /// a button over it goes back, unless not [showsBack], as when something
+  /// else is in its place.
+  Widget buildRowList({int? rootPost, bool showsBack = true}) {
+    final ({ThreadRow row, double edge})? back = _backTo;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        NotificationListener<ScrollStartNotification>(
+          onNotification: (ScrollStartNotification notification) {
+            if (notification.depth == 0 && notification.dragDetails != null) {
+              _draggedSinceJump = true;
+            }
+            return false;
+          },
+          child: _rowList(rootPost),
+        ),
+        if (back != null && showsBack)
+          Positioned(
+            // In the column the posts keep to, in a wide window; across from
+            // the button to the next unread post.
+            left: readableInset(MediaQuery.sizeOf(context).width) + 16,
+            bottom: MediaQuery.paddingOf(context).bottom + 16,
+            child: _BackButton(
+              label: thread.labelOf(back.row.post.no),
+              onPressed: _goBack,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _rowList(int? rootPost) {
     final bool isFlat = layout == ThreadLayout.flat;
 
     // In a wide window, the posts keep to a readable column in the middle;
@@ -993,7 +1107,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
                     onHideAgain: () => _hideAgain(row),
                     countOpensReplies: isFlat,
                     newReplies: row.newReplies,
-                    onTapQuote: _showQuotedPost,
+                    onTapQuote: _onTapQuote,
                     // The top level answers the post the list is about. Flat, no
                     // post is under another, so none of its quotes stands out.
                     repliedTo: isFlat
@@ -1032,6 +1146,55 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     rowAtLine.dispose();
     rowList.dispose();
     super.dispose();
+  }
+}
+
+/// Floats over the list after following quotes: back to where the reader was.
+class _BackButton extends StatelessWidget {
+  const _BackButton({required this.label, required this.onPressed});
+
+  /// The post it goes back to, like "#38".
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Back to where you were, at $label',
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onPressed,
+        child: Frosted(
+          radius: 20,
+          // Stays over the thread's videos: not blurred, see Frosted.
+          blur: 0,
+          shadow: true,
+          color: DashColors.card(context).withValues(alpha: 0.96),
+          borderColor: DashColors.border(context),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                CupertinoIcons.arrow_uturn_left,
+                size: 15,
+                color: context.accent,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Back to $label',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: DashColors.text(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

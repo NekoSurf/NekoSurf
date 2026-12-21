@@ -5,7 +5,7 @@ import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/media/inline_video.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
-import 'package:flutter_chan/thread/quoted_post_page.dart';
+import 'package:flutter_chan/thread/quoted_post_card.dart';
 import 'package:flutter_chan/thread/thread_page_post.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/thread/thread_replies.dart';
@@ -183,7 +183,7 @@ void main() {
       await tester.tap(find.text('OP'), warnIfMissed: false);
       await tester.pumpAndSettle();
 
-      expect(find.byType(QuotedPostPage), findsNothing);
+      expect(find.byType(QuotedPostCard), findsNothing);
     });
 
     testWidgets('has an arrow, even without replies', (tester) async {
@@ -431,8 +431,7 @@ void main() {
       await tester.tapOnText(find.textRange.ofSubstring('#1'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(QuotedPostPage), findsOneWidget);
-      expect(find.text('Replies to #1'), findsOneWidget);
+      expect(find.byType(QuotedPostCard), findsOneWidget);
     });
 
     testWidgets('leave no gap for blank lines after the text', (tester) async {
@@ -566,19 +565,21 @@ void main() {
       await tester.pump();
     }
 
-    testWidgets('jumps to a post in the list, without a new page', (
+    testWidgets('set to jump, goes to a post in the list, without a card', (
       tester,
     ) async {
+      await settings.quotesJumpToPost.set(true);
       await pumpReplies(tester);
 
       await tester.tap(find.text('#2'));
       await tester.pumpAndSettle(const Duration(seconds: 2));
 
-      expect(find.byType(QuotedPostPage), findsNothing);
+      expect(find.byType(QuotedPostCard), findsNothing);
       expect(find.text('Words of 4'), findsOneWidget);
     });
 
-    testWidgets('unfolds the post it names', (tester) async {
+    testWidgets('set to jump, unfolds the post it names', (tester) async {
+      await settings.quotesJumpToPost.set(true);
       // 3 and 4 answer 2, and 5 quotes both, so it's listed under each.
       final Post top = Post(board: 'g', no: 2, time: 1700000000);
       await tester.pumpWidget(
@@ -628,10 +629,10 @@ void main() {
       await tester.pumpAndSettle(const Duration(seconds: 2));
 
       expect(find.text('Words of 4'), findsOneWidget);
-      expect(find.byType(QuotedPostPage), findsNothing);
+      expect(find.byType(QuotedPostCard), findsNothing);
     });
 
-    testWidgets('opens a post that is not in the list on its own page', (
+    testWidgets('shows a post that is not in the list in a card', (
       tester,
     ) async {
       await pumpReplies(tester);
@@ -639,7 +640,7 @@ void main() {
       await tester.tap(find.text('#1'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(QuotedPostPage), findsOneWidget);
+      expect(find.byType(QuotedPostCard), findsOneWidget);
     });
   });
 
@@ -708,7 +709,10 @@ void main() {
       }
     }
 
-    testWidgets('a quote goes to its post, far down', (tester) async {
+    testWidgets('set to jump, a quote goes to its post, far down', (
+      tester,
+    ) async {
+      await settings.quotesJumpToPost.set(true);
       final Post first = Post(
         board: 'g',
         no: 3,
@@ -743,10 +747,144 @@ void main() {
       expect(header(2), findsNothing);
     });
 
+    group('far down', () {
+      // 3 quotes 28, whose place in the thread is #27.
+      Future<void> pumpQuotingFar(WidgetTester tester) async {
+        final Post first = Post(
+          board: 'g',
+          no: 3,
+          time: 1700000000,
+          com: '${_quoteOf(2)}<br>${_quoteOf(28)}<br>$tall',
+        );
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+              ChangeNotifierProvider<WatchedPostsProvider>.value(
+                value: watched,
+              ),
+            ],
+            child: MaterialApp(
+              home: ThreadReplies(
+                post: root,
+                thread: ThreadPosts(
+                  board: 'g',
+                  number: 1,
+                  posts: [posts[0], root, first, ...posts.skip(3)],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+      }
+
+      Finder inCard(Finder finder) =>
+          find.descendant(of: find.byType(QuotedPostCard), matching: finder);
+
+      testWidgets('a quote shows its post in a card; the list stays', (
+        tester,
+      ) async {
+        await pumpQuotingFar(tester);
+
+        await tester.tap(find.text('#27'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(QuotedPostCard), findsOneWidget);
+        expect(inCard(header(27)), findsOneWidget);
+        expect(header(2), findsOneWidget);
+        expect(find.textContaining('Back to'), findsNothing);
+
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(QuotedPostCard), findsNothing);
+        expect(header(2), findsOneWidget);
+      });
+
+      testWidgets('a quote in the card opens another, closed one by one', (
+        tester,
+      ) async {
+        await pumpQuotingFar(tester);
+        await tester.tap(find.text('#27'));
+        await tester.pumpAndSettle();
+
+        // 28 quotes the post the replies are to, the thread's #1.
+        await tester.tap(inCard(find.text('#1')).first);
+        await tester.pumpAndSettle();
+        expect(find.byType(QuotedPostCard), findsNWidgets(2));
+
+        await tester.tapAt(const Offset(4, 4));
+        await tester.pumpAndSettle();
+        expect(find.byType(QuotedPostCard), findsOneWidget);
+      });
+
+      testWidgets('"Show in thread" goes there, with a button back', (
+        tester,
+      ) async {
+        await pumpQuotingFar(tester);
+        await tester.tap(find.text('#27'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Show in thread'));
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+
+        expect(find.byType(QuotedPostCard), findsNothing);
+        expect(header(27), findsOneWidget);
+        expect(header(2), findsNothing);
+
+        await tester.tap(find.textContaining('Back to'));
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+
+        expect(header(2), findsOneWidget);
+        expect(find.textContaining('Back to'), findsNothing);
+      });
+
+      testWidgets('set to jump, a quote goes there, with a button back', (
+        tester,
+      ) async {
+        await settings.quotesJumpToPost.set(true);
+        await pumpQuotingFar(tester);
+
+        await tester.tap(find.text('#27'));
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+
+        expect(find.byType(QuotedPostCard), findsNothing);
+        expect(header(27), findsOneWidget);
+
+        await tester.tap(find.textContaining('Back to'));
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+
+        expect(header(2), findsOneWidget);
+        expect(header(27), findsNothing);
+      });
+
+      testWidgets('set to jump, scrolling back by hand drops the button', (
+        tester,
+      ) async {
+        await settings.quotesJumpToPost.set(true);
+        await pumpQuotingFar(tester);
+        await tester.tap(find.text('#27'));
+        await tester.pumpAndSettle(const Duration(seconds: 2));
+        expect(find.textContaining('Back to'), findsOneWidget);
+
+        for (int i = 0; i < 80 && header(2).evaluate().isEmpty; i++) {
+          await tester.drag(find.byType(ThreadReplies), const Offset(0, 600));
+          await tester.pumpAndSettle();
+        }
+        await tester.drag(find.byType(ThreadReplies), const Offset(0, 600));
+        await tester.pumpAndSettle();
+
+        expect(header(2), findsOneWidget);
+        expect(find.textContaining('Back to'), findsNothing);
+      });
+    });
+
     testWidgets(
       'a quote of the last post stops at the end, without going past it',
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       (tester) async {
+        await settings.quotesJumpToPost.set(true);
         // Short posts, so that the last one can't reach the top of the screen.
         final Post first = Post(
           board: 'g',
@@ -821,6 +959,7 @@ void main() {
       'a quote of a post already on screen slows down at the end too',
       variant: TargetPlatformVariant.only(TargetPlatform.iOS),
       (tester) async {
+        await settings.quotesJumpToPost.set(true);
         // About a screen and a half of short posts, with the quoted one in view.
         final Post first = Post(
           board: 'g',
@@ -1048,13 +1187,16 @@ void main() {
       expect(find.byIcon(CupertinoIcons.arrow_turn_left_up), findsNWidgets(4));
     });
 
-    testWidgets('a quote still jumps, without a new page', (tester) async {
+    testWidgets('set to jump, a quote still jumps, without a card', (
+      tester,
+    ) async {
+      await settings.quotesJumpToPost.set(true);
       await pumpFlat(tester);
 
       await tester.tap(find.text('#2').last);
       await tester.pumpAndSettle(const Duration(seconds: 2));
 
-      expect(find.byType(QuotedPostPage), findsNothing);
+      expect(find.byType(QuotedPostCard), findsNothing);
     });
   });
 
@@ -1292,7 +1434,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(folds, 0);
-      expect(find.byType(QuotedPostPage), findsOneWidget);
+      expect(find.byType(QuotedPostCard), findsOneWidget);
     });
 
     testWidgets('folds without replies too', (tester) async {

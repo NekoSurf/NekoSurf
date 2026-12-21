@@ -41,6 +41,7 @@
 ### 📖 Read
 
 - Threads read like comments: replies nested under the post they answer, and folded away with a tap; or a flat list in the order they were posted, if you prefer
+- Tap a quote to see the post it names in a card over the thread, without losing your place, and follow quotes from card to card; or, set in Settings, jump to the post, with a button back to where you were
 - Hold a post to hide it, or a poster's posts by their ID, name, tripcode or country, and filter replies by keyword or regex
 - Tap a poster's ID to see all their posts in the thread
 - Bookmarks that show when a thread is archived or deleted

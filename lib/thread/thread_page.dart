@@ -988,7 +988,7 @@ class _ThreadPageState extends State<ThreadPage>
                     ignoring: !_isListShown,
                     child: Opacity(
                       opacity: _isListShown ? 1 : 0,
-                      child: buildRowList(),
+                      child: buildRowList(showsBack: !_searchOpen),
                     ),
                   ),
                   if (!_isListShown)

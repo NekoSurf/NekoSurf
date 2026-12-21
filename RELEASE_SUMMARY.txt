@@ -1,1 +1,1 @@
-A gallery shows the images and videos of all your threads saved for offline, NekoSurf downloads its own updates on Android, and zooming into a picture stays on the picture.
+Tapping a quote shows its post over the thread without losing your place, a gallery shows all your offline threads' media, and NekoSurf downloads its own updates on Android.

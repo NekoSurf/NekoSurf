@@ -1,10 +1,20 @@
-# A gallery for your offline threads, updates inside the app on Android and better zooming
+# Quotes that keep your place, a gallery for your offline threads and updates inside the app on Android
 
+Tapping a quote shows its post over the thread, so you don't lose your place.
 See the images and videos of all the threads you saved for offline in one
 place. On Android, NekoSurf can now download its own updates, and zooming into a
 picture stays on the picture.
 
 ## What's new
+
+### 💬 Quotes that keep your place
+
+- **See the quoted post over the thread.** Tap a quote and its post shows in a
+  card, while the thread stays where you were. A quote in the card opens
+  another on top; tap outside or go back to close one
+- **Or go there.** Show in thread on the card jumps to the post, and Back to
+  takes you back to where you were. To always jump, turn on Settings → Threads
+  → Jump to quoted posts
 
 ### 🖼️ A gallery for your offline threads
 ![The offline gallery](release_images/offline-gallery.jpg)
@@ -42,5 +52,5 @@ picture stays on the picture.
 
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
 ideas, to @potat0-te for reporting the back gesture (#106) and the idea for
-updates inside the app (#107), and to everyone who answered the question on the
+updates inside the app (#107), and to everyone who answered the questions on the
 Boards tab.
