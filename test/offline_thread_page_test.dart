@@ -15,6 +15,7 @@ import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/offline/offline_threads_page.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
+import 'package:flutter_chan/thread/offline_gallery_page.dart';
 import 'package:flutter_chan/thread/thread_gallery_page.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -203,6 +204,58 @@ void main() {
     expect(find.byType(GalleryTile), findsOneWidget);
     expect(find.text('Cats').hitTestable(), findsOneWidget);
     expect(find.text('Dogs').hitTestable(), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets("a thread's files fold away in the gallery", (tester) async {
+    await tester.runAsync(() async {
+      await offline.save(<Post>[
+        Post(board: 'g', no: 1, sub: 'Cats', tim: 100, ext: '.jpg'),
+      ]);
+      await offline.save(<Post>[
+        Post(board: 'g', no: 10, sub: 'Dogs', tim: 110, ext: '.png'),
+      ]);
+    });
+
+    await tester.pumpWidget(app(const OfflineGalleryPage()));
+    await waitUntil(
+      tester,
+      () => find.byType(GalleryTile).evaluate().length == 2,
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    // Tapping the title folds its files, and tapping again shows them.
+    await tester.tap(find.text('Cats'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<int>(1)), findsNothing);
+    expect(find.byKey(const ValueKey<int>(10)), findsOneWidget);
+    expect(find.text('Cats'), findsOneWidget);
+    await tester.tap(find.text('Cats'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey<int>(1)), findsOneWidget);
+
+    await tester.tap(find.bySemanticsLabel('Fold all'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GalleryTile), findsNothing);
+
+    // Left folded, it opens again as it was.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(app(const OfflineGalleryPage()));
+    await waitUntil(
+      tester,
+      () => find.bySemanticsLabel('Unfold all').evaluate().isNotEmpty,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(GalleryTile), findsNothing);
+    await tester.tap(find.bySemanticsLabel('Unfold all'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GalleryTile), findsNWidgets(2));
+
+    // The arrow opens the thread.
+    await tester.tap(find.bySemanticsLabel('Open thread').first);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ThreadPage), findsOneWidget);
     await finish(tester);
   });
 

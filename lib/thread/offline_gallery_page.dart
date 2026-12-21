@@ -11,6 +11,7 @@ import 'package:flutter_chan/thread/media_viewer_route.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
 import 'package:flutter_chan/thread/thread_gallery_page.dart';
 import 'package:flutter_chan/ui/colors.dart';
+import 'package:flutter_chan/ui/dash_header.dart';
 import 'package:flutter_chan/ui/dash_scaffold.dart';
 import 'package:flutter_chan/ui/empty_state.dart';
 import 'package:flutter_chan/ui/open.dart';
@@ -18,7 +19,8 @@ import 'package:flutter_chan/ui/pills.dart';
 import 'package:provider/provider.dart';
 
 /// The images and videos of every thread saved for offline, thread by
-/// thread, in the order they're listed in.
+/// thread, in the order they're listed in. Tapping a thread's title folds
+/// its files away, or shows them again.
 class OfflineGalleryPage extends StatefulWidget {
   const OfflineGalleryPage({super.key});
 
@@ -28,6 +30,16 @@ class OfflineGalleryPage extends StatefulWidget {
 
 class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
   MediaFilter _filter = MediaFilter.all;
+
+  /// The threads folded away, by key: kept while the app runs, so the
+  /// gallery opens again as it was left.
+  static final Set<String> _folded = <String>{};
+
+  void _fold(String key) => setState(() {
+    if (!_folded.remove(key)) {
+      _folded.add(key);
+    }
+  });
 
   /// What each thread's kept text says is in it, by the thread's key, with
   /// the save it was read for: it's read again once that's another.
@@ -150,12 +162,37 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
     final bool both = images > 0 && videos > 0;
     final MediaFilter filter = both ? _filter : MediaFilter.all;
     final GalleryGrid grid = GalleryGrid.of(context);
+    final List<String> shownKeys = [
+      for (final (OfflineThread thread, List<Post> media) in sections)
+        if (media.any((post) => filter.shows(isVideo: post.isVideo)))
+          thread.key,
+    ];
+    final bool allFolded = shownKeys.every(_folded.contains);
 
     return DashScaffold(
       title: 'Offline gallery',
       subtitle: images + videos == 0
           ? null
           : describeMedia(images: images, videos: videos),
+      actions: [
+        if (shownKeys.length > 1)
+          DashIconButton(
+            label: allFolded ? 'Unfold all' : 'Fold all',
+            icon: Icon(
+              allFolded
+                  ? CupertinoIcons.rectangle_expand_vertical
+                  : CupertinoIcons.rectangle_compress_vertical,
+              size: 20,
+            ),
+            onPressed: () => setState(() {
+              if (allFolded) {
+                _folded.removeAll(shownKeys);
+              } else {
+                _folded.addAll(shownKeys);
+              }
+            }),
+          ),
+      ],
       slivers: [
         if (both)
           SliverToBoxAdapter(
@@ -203,83 +240,123 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
     if (shown.isNotEmpty) ...[
       SliverToBoxAdapter(
         key: ValueKey<String>('title ${thread.key}'),
-        child: _ThreadTitle(thread: thread, count: shown.length),
-      ),
-      SliverPadding(
-        key: ValueKey<String>('media ${thread.key}'),
-        padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-        sliver: SliverGrid.builder(
-          itemCount: shown.length,
-          gridDelegate: grid.delegate,
-          itemBuilder: (context, index) => GalleryTile(
-            key: ValueKey<int>(shown[index].no),
-            post: shown[index],
-            decodeWidth: grid.decodeWidth,
-            onTap: () => _open(thread, shown, index),
-          ),
+        child: _ThreadTitle(
+          thread: thread,
+          count: shown.length,
+          folded: _folded.contains(thread.key),
+          onFold: () => _fold(thread.key),
         ),
       ),
+      if (!_folded.contains(thread.key))
+        SliverPadding(
+          key: ValueKey<String>('media ${thread.key}'),
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+          sliver: SliverGrid.builder(
+            itemCount: shown.length,
+            gridDelegate: grid.delegate,
+            itemBuilder: (context, index) => GalleryTile(
+              key: ValueKey<int>(shown[index].no),
+              post: shown[index],
+              decodeWidth: grid.decodeWidth,
+              onTap: () => _open(thread, shown, index),
+            ),
+          ),
+        ),
     ],
   ];
 }
 
-/// A thread's title over its images and videos, which opens it.
+/// A thread's title over its images and videos: tapping it folds them away
+/// or shows them again, and the arrow at the end opens the thread.
 class _ThreadTitle extends StatelessWidget {
-  const _ThreadTitle({required this.thread, required this.count});
+  const _ThreadTitle({
+    required this.thread,
+    required this.count,
+    required this.folded,
+    required this.onFold,
+  });
 
   final OfflineThread thread;
   final int count;
+  final bool folded;
+  final VoidCallback onFold;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => openThread(context, thread.toPost()),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Row(
-            children: [
-              Text(
-                '/${thread.board}/',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: boardTextColor(context, thread.board),
+    final Color muted = DashColors.muted(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            button: true,
+            expanded: !folded,
+            onTapHint: folded ? 'Show files' : 'Fold away',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onFold,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 4, 8),
+                child: Row(
+                  children: [
+                    AnimatedRotation(
+                      turns: folded ? -0.25 : 0,
+                      duration: const Duration(milliseconds: 150),
+                      child: Icon(
+                        CupertinoIcons.chevron_down,
+                        size: 13,
+                        color: muted,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '/${thread.board}/',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: boardTextColor(context, thread.board),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        thread.headline,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: DashColors.text(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '$count',
+                      style: TextStyle(fontSize: 13, color: muted),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  thread.headline,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: DashColors.text(context),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                '$count',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: DashColors.muted(context),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                CupertinoIcons.chevron_right,
-                size: 13,
-                color: DashColors.muted(context),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        Semantics(
+          button: true,
+          label: 'Open thread',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => openThread(context, thread.toPost()),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 12, 12, 8),
+              child: Icon(
+                CupertinoIcons.arrow_up_right_square,
+                size: 18,
+                color: muted,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

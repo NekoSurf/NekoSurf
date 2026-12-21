@@ -40,7 +40,9 @@ the picture.
 - **Everything in one place.** Tap the gallery button on the Saved for offline
   page to see the images and videos of every thread you saved, thread by thread
 - **Only images, or only videos.** Choose at the top what to show
-- **Straight to the thread.** Tap a thread's title to open it
+- **Fold threads away.** Tap a thread's title to fold its files away or show
+  them again, or fold them all with the button at the top
+- **Straight to the thread.** Tap the arrow next to a thread's title to open it
 
 ### 📲 Updates inside the app, on Android
 
