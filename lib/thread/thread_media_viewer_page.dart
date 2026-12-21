@@ -10,6 +10,7 @@ import 'package:flutter_chan/saved/downloads.dart';
 import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/saved/media_tasks.dart';
 import 'package:flutter_chan/saved/photos_prompt.dart';
+import 'package:flutter_chan/saved/photos_record.dart';
 import 'package:flutter_chan/saved/report_failure.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_lists_model.dart';
@@ -159,7 +160,12 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
   Future<void> _saveToPhotos() async {
     final Post post = _currentPost;
     final String name = _givenName(post);
-    if (!await confirmSavingToPhotos(context) || !mounted) {
+    final PhotosRecord? record = context.read<PhotosRecord?>();
+    if (!await confirmSavingToPhotos(
+          context,
+          savedBefore: record?.contains(post.uploadId) ?? false,
+        ) ||
+        !mounted) {
       return;
     }
     keepFeedback();
@@ -167,7 +173,7 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
       context.read<SettingsProvider>(),
       threadFolder: widget.threadFolder,
     );
-    await reportingFailure(
+    if (await reportingFailure(
       context,
       () => _toPhotos.run(
         post.uploadId,
@@ -178,7 +184,9 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
           onProgress: onProgress,
         ),
       ),
-    );
+    )) {
+      await record?.add(<String>[post.uploadId]);
+    }
   }
 
   /// Gets the post ready to share, and opens the share sheet for it once
@@ -206,6 +214,8 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
         .watch<SavedAttachmentsProvider>();
     final Post post = _currentPost;
     final String key = post.uploadId;
+    final bool inPhotos =
+        context.watch<PhotosRecord?>()?.contains(key) ?? false;
 
     // As coveredUpload says, once for them all.
     final String covered = context.select<SettingsProvider, String>(
@@ -245,8 +255,10 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
             progress: saved.saves.progressOf(key),
           ),
         SharedMediaViewerAction(
-          icon: CupertinoIcons.arrow_down_to_line,
-          label: 'Save to Photos',
+          icon: inPhotos
+              ? CupertinoIcons.checkmark_circle
+              : CupertinoIcons.arrow_down_to_line,
+          label: inPhotos ? 'In Photos, save again' : 'Save to Photos',
           onPressed: (_) => _saveToPhotos(),
           isBusy: _toPhotos.isRunning(key),
           progress: _toPhotos.progressOf(key),

@@ -16,6 +16,12 @@ picture stays on the picture.
   takes you back to where you were. To always jump, turn on Settings → Threads
   → Jump to quoted posts
 
+### ✅ See what's already in Photos
+
+- **A check on the button.** In the gallery, Save to Photos shows a check for a
+  picture or video you saved to Photos before, and asks before saving it again.
+  It counts what you save from now on, on this phone
+
 ### 🖼️ A gallery for your offline threads
 ![The offline gallery](release_images/offline-gallery.jpg)
 

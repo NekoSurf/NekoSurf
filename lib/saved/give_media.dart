@@ -102,11 +102,12 @@ Future<void> downloadToPhotos(
 }
 
 /// Copies saved files to Photos/gallery, on Android to [place]; returns how
-/// many failed. Throws [PhotosDenied], [DownloadFolderGone] or
-/// [StorageDenied].
+/// many failed, telling [onSaved] of each that didn't. Throws [PhotosDenied],
+/// [DownloadFolderGone] or [StorageDenied].
 Future<int> copySavedToPhotos(
   List<String> fileNames, {
   PhotosPlace place = const PhotosPlace(),
+  ValueChanged<String>? onSaved,
 }) async {
   await _askForPhotos(place);
   final SavedFolders folders = await openSavedFolders();
@@ -117,6 +118,8 @@ Future<int> copySavedToPhotos(
     if (!await File(path).exists() ||
         !await _addToPhotos(path, fileName, place)) {
       failed++;
+    } else {
+      onSaved?.call(fileName);
     }
   }
   return failed;

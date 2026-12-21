@@ -10,6 +10,7 @@ import 'package:flutter_chan/saved/download_folder.dart';
 import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/saved/media_tasks.dart';
 import 'package:flutter_chan/saved/photos_prompt.dart';
+import 'package:flutter_chan/saved/photos_record.dart';
 import 'package:flutter_chan/saved/report_failure.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
@@ -118,11 +119,17 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
 
   Future<void> _saveToPhotos() async {
     final String fileName = _current.fileName;
-    if (!await confirmSavingToPhotos(context) || !mounted) {
+    final String id = _current.id;
+    final PhotosRecord? record = context.read<PhotosRecord?>();
+    if (!await confirmSavingToPhotos(
+          context,
+          savedBefore: record?.contains(id) ?? false,
+        ) ||
+        !mounted) {
       return;
     }
     final PhotosPlace place = PhotosPlace.of(context.read<SettingsProvider>());
-    await reportingFailure(
+    if (await reportingFailure(
       context,
       () => _toPhotos.run(fileName, (_) async {
         if (await copySavedToPhotos(<String>[fileName], place: place) > 0) {
@@ -130,7 +137,9 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
         }
       }),
       message: "Couldn't save it to Photos",
-    );
+    )) {
+      await record?.add(<String>[id]);
+    }
   }
 
   Future<void> _share(BuildContext button) async {
@@ -204,6 +213,8 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
   @override
   Widget build(BuildContext context) {
     final String fileName = _current.fileName;
+    final bool inPhotos =
+        context.watch<PhotosRecord?>()?.contains(_current.id) ?? false;
     return SharedMediaViewer(
       items: _items,
       index: _currentIndex,
@@ -221,8 +232,10 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
           isBusy: _removals.isRunning(fileName),
         ),
         SharedMediaViewerAction(
-          icon: CupertinoIcons.arrow_down_to_line,
-          label: 'Save to Photos',
+          icon: inPhotos
+              ? CupertinoIcons.checkmark_circle
+              : CupertinoIcons.arrow_down_to_line,
+          label: inPhotos ? 'In Photos, save again' : 'Save to Photos',
           onPressed: (_) => _saveToPhotos(),
           isBusy: _toPhotos.isRunning(fileName),
           isCompleted: _toPhotos.isDone(fileName),

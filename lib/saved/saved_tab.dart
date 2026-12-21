@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/saved/download_folder.dart';
 import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/saved/photos_prompt.dart';
+import 'package:flutter_chan/saved/photos_record.dart';
 import 'package:flutter_chan/saved/report_failure.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
@@ -64,12 +65,16 @@ class _SavedTabState extends State<SavedTab> {
     }
     keepFeedback();
     int failed = 0;
+    final Set<String> copied = <String>{};
+    final PhotosRecord? record = context.read<PhotosRecord?>();
     final bool ran = await reportingFailure(context, () async {
       failed = await copySavedToPhotos(
         names,
         place: PhotosPlace.of(context.read<SettingsProvider>()),
+        onSaved: copied.add,
       );
     });
+    await record?.add(_idsOf(saved, copied));
     if (ran && mounted) {
       showToast(
         context,

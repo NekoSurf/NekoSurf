@@ -1,1 +1,1 @@
-Tapping a quote shows its post over the thread without losing your place, a gallery shows all your offline threads' media, and NekoSurf downloads its own updates on Android.
+Tapping a quote shows its post over the thread without losing your place, a gallery shows all your offline threads' media, the gallery shows what's already in Photos, and NekoSurf downloads its own updates on Android.

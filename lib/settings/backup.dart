@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter_chan/saved/photos_record.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_folders.dart';
@@ -35,6 +36,7 @@ bool isLocalPreference(String key) =>
     key.startsWith('sync.') ||
     key.startsWith('polls.') ||
     key.startsWith('updates.') ||
+    key == PhotosRecord.key ||
     key == savedFilesHiddenKey ||
     key == savedFilesMovingKey ||
     key == SettingsProvider.downloadFolderKey;

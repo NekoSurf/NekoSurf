@@ -7,6 +7,10 @@ Quotes that keep your place
 • See the quoted post over the thread. Tap a quote and its post shows in a card, while the thread stays where you were. A quote in the card opens another on top; tap outside or go back to close one
 • Or go there. Show in thread on the card jumps to the post, and Back to takes you back to where you were. To always jump, turn on Settings → Threads → Jump to quoted posts
 
+See what's already in Photos
+
+• A check on the button. In the gallery, Save to Photos shows a check for a picture or video you saved to Photos before, and asks before saving it again. It counts what you save from now on, on this phone
+
 A gallery for your offline threads
 
 • Everything in one place. Tap the gallery button on the Saved for offline page to see the images and videos of every thread you saved, thread by thread
