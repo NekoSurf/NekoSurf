@@ -1,4 +1,4 @@
-Tapping a quote shows its post over the thread, so you don't lose your place, and you can reply to a post in your browser in two taps. See the images and videos of all the threads you saved for offline in one place. On Android, NekoSurf can now download its own updates, and zooming into a picture stays on the picture.
+Tapping a quote shows its post over the thread, so you don't lose your place. Hold a post or a picture to save it with one hand, jump between pictures with thumbnails, and highlight the threads you care about. On Android, NekoSurf can now download its own updates.
 
 WHAT'S NEW
 
@@ -6,6 +6,25 @@ Quotes that keep your place
 
 • See the quoted post over the thread. Tap a quote and its post shows in a card, while the thread stays where you were. A quote in the card opens another on top; tap outside or go back to close one
 • Or go there. Show in thread on the card jumps to the post, and Back to takes you back to where you were. To always jump, turn on Settings → Threads → Jump to quoted posts
+
+Save with one hand
+
+• Hold a post with a picture or video. Save, Save to Photos and Share are at the top of its menu, without opening the picture first
+• Hold a picture you've opened. The same choices open by your finger, and Delete in the Saved tab. Holding a video still fast-forwards it
+
+A thread's gallery, closer to its posts
+
+• One tap away. The gallery button is back at the top of a thread, next to the bookmark
+• Show in thread. Open a picture from a thread's gallery or the offline gallery, then tap Show in thread to go to the post it's in
+
+Thumbnails in the viewer
+
+• Jump to any picture. Opened full screen, a picture or video has the others' thumbnails under it: scroll them, tap one to go there. Turn it off in Settings → Threads
+
+Highlight the threads you care about
+
+• Add a highlight. In Settings → Highlighted threads, add a keyword or regex. Matching threads are outlined and listed first on boards and in the feed
+• Or hold a thread. Highlight its title from the menu
 
 Reply in your browser
 
@@ -23,7 +42,8 @@ A gallery for your offline threads
 
 • Everything in one place. Tap the gallery button on the Saved for offline page to see the images and videos of every thread you saved, thread by thread
 • Only images, or only videos. Choose at the top what to show
-• Straight to the thread. Tap a thread's title to open it
+• Fold threads away. Tap a thread's title to fold its files away or show them again, or all of them with the button at the top
+• Straight to the thread. The arrow next to a thread's title opens it
 
 Updates inside the app, on Android
 
@@ -35,11 +55,11 @@ Know what an update brings, or skip it
 
 • See what's in it. The update popup names the new version and its main changes, and What's new opens the full notes
 • Skip this version. Tap it and the popup stays away until the next version is out
-• Try betas, on Android. Turn on Settings → Updates → Get beta versions and NekoSurf offers those too. They're off unless you do
+• Try betas, on Android. Turn on Settings → Updates → Get beta versions. They're off unless you do
 
 WHAT'S FIXED
 
 • Going back on Android goes back one page at a time: the back gesture no longer closes the thread along with the picture you had open
 • Zooming into a picture stays on the picture: you can't move it off into the empty space around it any more
 
-Thanks to billybobherpaderp-glitch for the gallery (#104) and zoom (#105) ideas, to potat0-te for reporting the back gesture (#106) and the ideas for updates inside the app (#107), a more discreet NSFW switch (#109) and replying (#110), and to everyone who answered the questions on the Boards tab.
+Thanks to billybobherpaderp-glitch for the gallery (#104) and zoom (#105) ideas, to potat0-te for reporting the back gesture (#106) and the ideas for updates inside the app (#107), a more discreet NSFW switch (#109) and replying (#110), and to everyone who answered the polls on the Boards tab.
