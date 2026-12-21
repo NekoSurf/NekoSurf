@@ -2,6 +2,9 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/urls.dart' as urls;
 import 'package:flutter_chan/history/watched_posts_model.dart';
+import 'package:flutter_chan/saved/photos_record.dart';
+import 'package:flutter_chan/saved/post_media_actions.dart';
+import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
 import 'package:flutter_chan/thread/posts_by_id_page.dart';
@@ -16,9 +19,10 @@ import 'package:provider/provider.dart';
 /// the same, so that's enough to catch it.
 const int _textFilterLength = 80;
 
-/// What holding [post] offers: replying to it on 4chan's website, the other
-/// posts by its ID, and hiding it or posts like it, or no longer hiding them. [anchor] is the post, which lifts
-/// off the page as [preview] builds it, with the menu under it.
+/// What holding [post] offers: saving or sharing its file, replying to it on
+/// 4chan's website, the other posts by its ID, and hiding it or posts like
+/// it, or no longer hiding them. [anchor] is the post, which lifts off the
+/// page as [preview] builds it, with the menu under it.
 ///
 /// Completes once the menu has gone.
 Future<void> showPostMenu(
@@ -66,11 +70,56 @@ Future<void> showPostMenu(
   final bool isIdHidden =
       id != null && (memory?.hiddenIds.contains(id) ?? false);
   final int idPosts = id == null ? 0 : thread.postsById[id]?.length ?? 0;
+  final bool isSaved =
+      post.hasFile &&
+      (Provider.of<SavedAttachmentsProvider?>(
+            anchor,
+            listen: false,
+          )?.contains(post.uploadId) ??
+          false);
+  final bool inPhotos =
+      post.hasFile &&
+      (Provider.of<PhotosRecord?>(
+            anchor,
+            listen: false,
+          )?.contains(post.uploadId) ??
+          false);
 
   return showLiftedMenu(
     anchor,
     preview: preview,
     entries: [
+      if (post.hasFile) ...[
+        if (isSaved)
+          DashMenuEntry(
+            title: 'Remove from Saved',
+            icon: CupertinoIcons.trash,
+            onPressed: () => removeSavedPostMedia(anchor, post),
+          )
+        else
+          DashMenuEntry(
+            title: 'Save',
+            icon: CupertinoIcons.add_circled,
+            onPressed: () => savePostMedia(anchor, anchor, post, toast: true),
+          ),
+        DashMenuEntry(
+          title: inPhotos ? 'In Photos, save again' : 'Save to Photos',
+          icon: inPhotos
+              ? CupertinoIcons.checkmark_circle
+              : CupertinoIcons.arrow_down_to_line,
+          onPressed: () => savePostToPhotos(
+            anchor,
+            post,
+            threadFolder: threadFolderOf(thread),
+          ),
+        ),
+        DashMenuEntry(
+          title: 'Share',
+          icon: CupertinoIcons.share,
+          onPressed: () => sharePostMedia(anchor, anchor, post),
+        ),
+        const DashMenuDivider(),
+      ],
       DashMenuEntry(
         title: 'Reply in browser',
         icon: CupertinoIcons.arrowshape_turn_up_left,

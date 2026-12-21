@@ -485,6 +485,47 @@ void main() {
       });
     });
 
+    testWidgets('holding a picture in the viewer offers what its buttons do', (
+      tester,
+    ) async {
+      final List<BuildContext> pressed = <BuildContext>[];
+      await tester.pumpWidget(
+        app(
+          SharedMediaViewer(
+            items: [
+              SharedMediaViewerItem(
+                id: '1',
+                name: 'a.jpg',
+                source: 'a.jpg',
+                isVideo: false,
+                imageProvider: _pixel,
+              ),
+            ],
+            index: 0,
+            onClose: () {},
+            actions: [
+              SharedMediaViewerAction(
+                icon: CupertinoIcons.share,
+                label: 'Share',
+                onPressed: pressed.add,
+              ),
+            ],
+            onIndexChanged: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.longPress(find.byType(Image).first);
+      await tester.pumpAndSettle();
+      expect(find.text('Share'), findsOneWidget);
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      expect(pressed, hasLength(1));
+      // What it opens next opens by the finger too, not over the page.
+      expect(tester.getSize(find.byWidget(pressed.single.widget)).width, 1);
+    });
+
     group('the data saver', () {
       final Post image = Post(
         board: 'g',

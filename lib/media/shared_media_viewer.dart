@@ -15,6 +15,7 @@ import 'package:flutter_chan/media/zoom_bounds.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/ui/colors.dart';
 import 'package:flutter_chan/ui/dash_dialogs.dart';
+import 'package:flutter_chan/ui/dash_menu.dart';
 import 'package:flutter_chan/ui/frosted.dart';
 import 'package:flutter_chan/ui/keys.dart';
 import 'package:flutter_chan/ui/progress_ring.dart';
@@ -163,6 +164,39 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
 
   void _toggleChrome() => setState(() => _chromeVisible = !_chromeVisible);
 
+  /// Where a picture was last held, on screen: [_heldAnchor] marks it, for
+  /// what the menu's choices open in turn (a list to save into, a share
+  /// sheet on iPad).
+  Offset? _heldAt;
+  final GlobalKey _heldAnchor = GlobalKey();
+
+  /// Holding a picture offers what the buttons do, by the finger, for one
+  /// hand; a video's hold fast-forwards instead.
+  Future<void> _showActionsAt(BuildContext page, Offset at) async {
+    if (_isImageZoomed || widget.actions.isEmpty) {
+      return;
+    }
+    HapticFeedback.mediumImpact();
+    setState(() => _heldAt = at);
+    await WidgetsBinding.instance.endOfFrame;
+    final BuildContext? anchor = _heldAnchor.currentContext;
+    if (!mounted || anchor == null || !anchor.mounted) {
+      return;
+    }
+    await showDashMenu(
+      anchor,
+      entries: [
+        for (final SharedMediaViewerAction action in widget.actions)
+          DashMenuEntry(
+            title: action.label,
+            icon: action.icon,
+            onPressed: () =>
+                action.onPressed(_heldAnchor.currentContext ?? page),
+          ),
+      ],
+    );
+  }
+
   void _cycleRate() {
     setState(() {
       _rate = _rates[(_rates.indexOf(_rate) + 1) % _rates.length];
@@ -303,6 +337,12 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
         backgroundColor: Colors.transparent,
         body: Stack(
           children: [
+            if (_heldAt case final Offset at)
+              Positioned(
+                left: at.dx,
+                top: at.dy,
+                child: SizedBox.square(key: _heldAnchor, dimension: 1),
+              ),
             Positioned.fill(
               child: _zoomed(
                 (zoom) => zoom.buildBackgroundFade,
@@ -384,6 +424,7 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                           key: ValueKey('shared-media-image-${item.id}'),
                           item: item,
                           onTap: _toggleChrome,
+                          onHold: _showActionsAt,
                           onZoomStateChanged: (isZoomed) {
                             if (!mounted || _isImageZoomed == isZoomed) {
                               return;
@@ -1163,11 +1204,15 @@ class _SharedMediaImagePage extends StatefulWidget {
     super.key,
     required this.item,
     required this.onTap,
+    required this.onHold,
     required this.onZoomStateChanged,
   });
 
   final SharedMediaViewerItem item;
   final VoidCallback onTap;
+
+  /// Held at a point on screen, to offer what the buttons do.
+  final void Function(BuildContext page, Offset at) onHold;
   final ValueChanged<bool> onZoomStateChanged;
 
   @override
@@ -1293,6 +1338,8 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
       onPointerCancel: _pointerGone,
       child: GestureDetector(
         onTap: widget.onTap,
+        onLongPressStart: (details) =>
+            widget.onHold(context, details.globalPosition),
         onDoubleTapDown: (details) =>
             _doubleTapPosition = details.localPosition,
         onDoubleTap: _handleDoubleTap,

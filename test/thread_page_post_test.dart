@@ -106,6 +106,60 @@ void main() {
 
     expect(find.text('Hide this post'), findsOneWidget);
     expect(find.text('Reply in browser'), findsOneWidget);
+    // Without a file, nothing to save.
+    expect(find.text('Save'), findsNothing);
+    expect(find.text('Save to Photos'), findsNothing);
+  });
+
+  testWidgets('holding a post with a file offers to save or share it', (
+    tester,
+  ) async {
+    final Post post = Post(
+      board: 'g',
+      no: 2,
+      time: 1700000000,
+      com: 'Hi',
+      tim: 100,
+      ext: '.jpg',
+      w: 10,
+      h: 10,
+    );
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<SettingsProvider>.value(value: settings),
+          ChangeNotifierProvider<WatchedPostsProvider>.value(value: watched),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: ThreadPagePost(
+              post: post,
+              thread: ThreadPosts(
+                board: 'g',
+                number: 1,
+                posts: [
+                  Post(board: 'g', no: 1, time: 1700000000),
+                  post,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(
+      find.textContaining('Anonymous'),
+      buttons: kSecondaryMouseButton,
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Save to Photos'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Reply in browser'), findsOneWidget);
   });
 
   group('folded', () {

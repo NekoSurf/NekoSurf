@@ -17,6 +17,14 @@ the picture.
   takes you back to where you were. To always jump, turn on Settings → Threads
   → Jump to quoted posts
 
+### 💾 Save with one hand
+
+- **Hold a post with a picture or video.** Save, Save to Photos and Share are
+  at the top of its menu, without opening the picture first
+- **Hold a picture you've opened.** The same choices open by your finger; in
+  the Saved tab, Delete and Add to list too. Holding a video still
+  fast-forwards it
+
 ### ↩️ Reply in your browser
 
 - **Hold a post, then tap Reply in browser.** The thread opens in your browser
