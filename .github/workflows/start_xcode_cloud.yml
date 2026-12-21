@@ -1,0 +1,48 @@
+name: Start Xcode Cloud build
+
+# Starts Xcode Cloud's build of a release tag, as Build starten in App Store
+# Connect would: Deploy Dev Testflight for a beta's tag (beta-v...), Deploy
+# TestFlight for a full release's (v...). Nothing happens if that workflow
+# already built the tag's commit. Prepare Release does the same by itself;
+# this is for a tag it didn't get to build.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. beta-v0.13.1+346"
+        required: true
+        type: string
+
+env:
+  BUNDLE_ID: com.wrngwrld.Chanyan
+
+jobs:
+  start:
+    name: Start the build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: pip install "pyjwt[crypto]"
+
+      - name: Start it, unless it's built
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          case "$TAG" in
+            beta-v*+*) WORKFLOW="Deploy Dev Testflight" ;;
+            v*+*) WORKFLOW="Deploy TestFlight" ;;
+            *) echo "::error::$TAG isn't a release tag like v0.13.1+342 or beta-v0.13.1+346"; exit 1 ;;
+          esac
+          COMMIT=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha)
+          python .github/scripts/start_xcode_cloud.py "$BUNDLE_ID" "$WORKFLOW" "$TAG" "$COMMIT"
