@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/chan/post.dart';
+import 'package:flutter_chan/chan/urls.dart' as urls;
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
@@ -7,6 +8,7 @@ import 'package:flutter_chan/thread/posts_by_id_page.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/dash_menu.dart';
+import 'package:flutter_chan/ui/open_url.dart';
 import 'package:flutter_chan/ui/toast.dart';
 import 'package:provider/provider.dart';
 
@@ -14,8 +16,8 @@ import 'package:provider/provider.dart';
 /// the same, so that's enough to catch it.
 const int _textFilterLength = 80;
 
-/// What holding [post] offers: the other posts by its ID, and hiding it or
-/// posts like it, or no longer hiding them. [anchor] is the post, which lifts
+/// What holding [post] offers: replying to it on 4chan's website, the other
+/// posts by its ID, and hiding it or posts like it, or no longer hiding them. [anchor] is the post, which lifts
 /// off the page as [preview] builds it, with the menu under it.
 ///
 /// Completes once the menu has gone.
@@ -69,6 +71,14 @@ Future<void> showPostMenu(
     anchor,
     preview: preview,
     entries: [
+      DashMenuEntry(
+        title: 'Reply in browser',
+        icon: CupertinoIcons.arrowshape_turn_up_left,
+        onPressed: () => openUrl(
+          urls.replyPage(thread.board, thread.number, post.no),
+          inBrowserApp: true,
+        ),
+      ),
       if (id != null)
         DashMenuEntry(
           title: idPosts == 1

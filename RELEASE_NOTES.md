@@ -1,9 +1,10 @@
 # Quotes that keep your place, a gallery for your offline threads and updates inside the app on Android
 
-Tapping a quote shows its post over the thread, so you don't lose your place.
-See the images and videos of all the threads you saved for offline in one
-place. On Android, NekoSurf can now download its own updates, and zooming into a
-picture stays on the picture.
+Tapping a quote shows its post over the thread, so you don't lose your place,
+and you can reply to a post in your browser in two taps. See the images and
+videos of all the threads you saved for offline in one place. On Android,
+NekoSurf can now download its own updates, and zooming into a picture stays on
+the picture.
 
 ## What's new
 
@@ -15,6 +16,11 @@ picture stays on the picture.
 - **Or go there.** Show in thread on the card jumps to the post, and Back to
   takes you back to where you were. To always jump, turn on Settings → Threads
   → Jump to quoted posts
+
+### ↩️ Reply in your browser
+
+- **Hold a post, then tap Reply in browser.** The thread opens in your browser
+  with 4chan's reply form started and the post already quoted
 
 ### ✅ See what's already in Photos
 
@@ -64,5 +70,5 @@ picture stays on the picture.
 
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
 ideas, to @potat0-te for reporting the back gesture (#106) and the ideas for
-updates inside the app (#107) and a more discreet NSFW switch (#109), and to
-everyone who answered the questions on the Boards tab.
+updates inside the app (#107), a more discreet NSFW switch (#109) and replying
+(#110), and to everyone who answered the questions on the Boards tab.

@@ -105,6 +105,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hide this post'), findsOneWidget);
+    expect(find.text('Reply in browser'), findsOneWidget);
   });
 
   group('folded', () {

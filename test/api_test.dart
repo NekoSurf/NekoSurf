@@ -41,6 +41,11 @@ void main() {
       'https://i.4cdn.org/wsg/1700000000000s.jpg',
     );
     expect(urls.threadPage('g', 123), 'https://boards.4chan.org/g/thread/123');
+    // 4chan's page starts its reply form with a quote of the post after #q.
+    expect(
+      urls.replyPage('g', 123, 456),
+      'https://boards.4chan.org/g/thread/123#q456',
+    );
   });
 
   test('ApiException tells the status in its message', () {

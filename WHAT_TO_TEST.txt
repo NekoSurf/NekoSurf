@@ -1,4 +1,4 @@
-Tapping a quote shows its post over the thread, so you don't lose your place. See the images and videos of all the threads you saved for offline in one place. On Android, NekoSurf can now download its own updates, and zooming into a picture stays on the picture.
+Tapping a quote shows its post over the thread, so you don't lose your place, and you can reply to a post in your browser in two taps. See the images and videos of all the threads you saved for offline in one place. On Android, NekoSurf can now download its own updates, and zooming into a picture stays on the picture.
 
 WHAT'S NEW
 
@@ -6,6 +6,10 @@ Quotes that keep your place
 
 • See the quoted post over the thread. Tap a quote and its post shows in a card, while the thread stays where you were. A quote in the card opens another on top; tap outside or go back to close one
 • Or go there. Show in thread on the card jumps to the post, and Back to takes you back to where you were. To always jump, turn on Settings → Threads → Jump to quoted posts
+
+Reply in your browser
+
+• Hold a post, then tap Reply in browser. The thread opens in your browser with 4chan's reply form started and the post already quoted
 
 See what's already in Photos
 
@@ -38,4 +42,4 @@ WHAT'S FIXED
 • Going back on Android goes back one page at a time: the back gesture no longer closes the thread along with the picture you had open
 • Zooming into a picture stays on the picture: you can't move it off into the empty space around it any more
 
-Thanks to billybobherpaderp-glitch for the gallery (#104) and zoom (#105) ideas, to potat0-te for reporting the back gesture (#106) and the ideas for updates inside the app (#107) and a more discreet NSFW switch (#109), and to everyone who answered the questions on the Boards tab.
+Thanks to billybobherpaderp-glitch for the gallery (#104) and zoom (#105) ideas, to potat0-te for reporting the back gesture (#106) and the ideas for updates inside the app (#107), a more discreet NSFW switch (#109) and replying (#110), and to everyone who answered the questions on the Boards tab.
