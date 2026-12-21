@@ -29,7 +29,11 @@ class AppUpdates(private val activity: Activity) : MethodChannel.MethodCallHandl
             activity.startActivity(
                 Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    // A task of its own: in the app's, which the update
+                    // empties, the installer's Open only brought that task
+                    // to the front and started nothing.
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             result.success(null)
         } catch (e: Exception) {
