@@ -6,6 +6,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/chan/post.dart' show formatFileSize;
 import 'package:flutter_chan/media/media_video.dart';
@@ -162,7 +163,15 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
   /// Playback speed for every video in this viewer session.
   double _rate = 1.0;
 
+  /// Whether the video controls are at the bottom, under the thumbnails.
+  bool get _controlsUnder =>
+      _activeVideo != null && widget.items[_currentIndex].isVideo;
+
   void _toggleChrome() => setState(() => _chromeVisible = !_chromeVisible);
+
+  /// How tall the video controls at the bottom are, for the thumbnails to
+  /// sit above them.
+  double _controlsHeight = 0;
 
   /// Where a picture was last held, on screen: [_heldAnchor] marks it, for
   /// what the menu's choices open in turn (a list to save into, a share
@@ -460,16 +469,48 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                     hiddenOffset: 0.3,
                     child: controls!,
                   ),
-                  child: ListenableBuilder(
-                    listenable: video,
-                    builder: (context, _) => _VideoControls(
-                      video: video,
-                      rate: _rate,
-                      onCycleRate: _cycleRate,
-                      autoAdvance: settings.fullscreenAutoAdvance.value,
-                      onToggleAutoAdvance: () => settings.fullscreenAutoAdvance
-                          .set(!settings.fullscreenAutoAdvance.value),
+                  child: _ReportsHeight(
+                    onHeight: (double height) {
+                      if (mounted && height != _controlsHeight) {
+                        setState(() => _controlsHeight = height);
+                      }
+                    },
+                    child: ListenableBuilder(
+                      listenable: video,
+                      builder: (context, _) => _VideoControls(
+                        video: video,
+                        rate: _rate,
+                        onCycleRate: _cycleRate,
+                        autoAdvance: settings.fullscreenAutoAdvance.value,
+                        onToggleAutoAdvance: () => settings
+                            .fullscreenAutoAdvance
+                            .set(!settings.fullscreenAutoAdvance.value),
+                      ),
                     ),
+                  ),
+                ),
+              ),
+            if (settings.viewerThumbnails.value && itemCount > 1)
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: 0,
+                right: 0,
+                // Above a video's controls, which keep the bottom inset.
+                bottom: _controlsUnder ? _controlsHeight : 0,
+                child: _Chrome(
+                  visible: _chromeVisible && !_isImageZoomed,
+                  hiddenOffset: 0.3,
+                  child: _ThumbnailStrip(
+                    items: widget.items,
+                    index: _currentIndex,
+                    bottomInset: _controlsUnder ? 0 : safe.bottom,
+                    onTap: (int index) {
+                      if (index != _currentIndex &&
+                          _pageController.hasClients) {
+                        _pageController.jumpToPage(index);
+                      }
+                    },
                   ),
                 ),
               ),
@@ -1434,4 +1475,201 @@ abstract interface class MediaZoomTransition {
   Widget buildMediaZoom(BuildContext context, Widget media);
 
   Widget buildBackgroundFade(BuildContext context, Widget background);
+}
+
+/// Tells [onHeight] its child's height after each layout that changes it.
+class _ReportsHeight extends SingleChildRenderObjectWidget {
+  const _ReportsHeight({required this.onHeight, super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderReportsHeight(onHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderReportsHeight renderObject,
+  ) => renderObject.onHeight = onHeight;
+}
+
+class _RenderReportsHeight extends RenderProxyBox {
+  _RenderReportsHeight(this.onHeight);
+
+  ValueChanged<double> onHeight;
+  double? _reported;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final double height = size.height;
+    if (height != _reported) {
+      _reported = height;
+      // Not during layout: what it tells rebuilds.
+      WidgetsBinding.instance.addPostFrameCallback((_) => onHeight(height));
+    }
+  }
+}
+
+/// A row of every item's thumbnail at the bottom of the viewer, the one shown
+/// marked and kept in sight. Scrolling it moves nothing else; tapping one goes
+/// to it.
+class _ThumbnailStrip extends StatefulWidget {
+  const _ThumbnailStrip({
+    required this.items,
+    required this.index,
+    required this.bottomInset,
+    required this.onTap,
+  });
+
+  final List<SharedMediaViewerItem> items;
+  final int index;
+  final double bottomInset;
+  final ValueChanged<int> onTap;
+
+  @override
+  State<_ThumbnailStrip> createState() => _ThumbnailStripState();
+}
+
+class _ThumbnailStripState extends State<_ThumbnailStrip> {
+  static const double _size = 46;
+  static const double _gap = 6;
+  static const double _stride = _size + _gap;
+
+  final ScrollController _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Once it's laid out, with what's shown in the middle.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) {
+        _scroll.jumpTo(_offsetFor(widget.index));
+      }
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _ThumbnailStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index && _scroll.hasClients) {
+      _scroll.animateTo(
+        _offsetFor(widget.index),
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Where the strip is scrolled with [index] in the middle.
+  double _offsetFor(int index) {
+    final ScrollPosition position = _scroll.position;
+    final double middle =
+        12 + index * _stride + _size / 2 - position.viewportDimension / 2;
+    return middle.clamp(0, position.maxScrollExtent);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final EdgeInsets safe = MediaQuery.paddingOf(context);
+    return Container(
+      padding: EdgeInsets.only(top: 18, bottom: widget.bottomInset + 10),
+      decoration: widget.bottomInset > 0
+          ? BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.6),
+                  Colors.transparent,
+                ],
+              ),
+            )
+          : null,
+      child: SizedBox(
+        height: _size,
+        child: ListView.builder(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: EdgeInsets.only(
+            left: safe.left + 12,
+            right: safe.right + 12,
+          ),
+          itemExtent: _stride,
+          itemCount: widget.items.length,
+          itemBuilder: (BuildContext context, int index) {
+            final SharedMediaViewerItem item = widget.items[index];
+            final bool current = index == widget.index;
+            return Padding(
+              padding: const EdgeInsets.only(right: _gap),
+              child: Semantics(
+                button: true,
+                selected: current,
+                label: '${index + 1} of ${widget.items.length}',
+                child: GestureDetector(
+                  onTap: () => widget.onTap(index),
+                  child: AnimatedOpacity(
+                    opacity: current ? 1 : 0.6,
+                    duration: const Duration(milliseconds: 150),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: current ? Colors.white : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: ValueListenableBuilder<Set<int>>(
+                        valueListenable: revealedSpoilers,
+                        builder: (context, _, _) =>
+                            isSpoilerCovered(item.spoilerUpload)
+                            ? const Icon(
+                                CupertinoIcons.eye_slash,
+                                size: 16,
+                                color: Colors.white70,
+                              )
+                            : Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image(
+                                    image: item.thumbnail ?? item.imageProvider,
+                                    fit: BoxFit.cover,
+                                    gaplessPlayback: true,
+                                    errorBuilder: (_, _, _) =>
+                                        const SizedBox.shrink(),
+                                  ),
+                                  if (item.isVideo)
+                                    const Align(
+                                      alignment: Alignment.bottomRight,
+                                      child: Padding(
+                                        padding: EdgeInsets.all(3),
+                                        child: Icon(
+                                          CupertinoIcons.play_fill,
+                                          size: 11,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }

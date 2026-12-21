@@ -227,6 +227,18 @@ class BrowsingSettings extends StatelessWidget {
               ),
             ),
             SettingsRow(
+              icon: CupertinoIcons.rectangle_split_3x1_fill,
+              color: const Color(0xFFF59E0B),
+              title: 'Thumbnails in the viewer',
+              subtitle:
+                  'A row of thumbnails under a picture or video opened full '
+                  'screen; tap one to go to it',
+              trailing: SettingsSwitch(
+                value: settings.viewerThumbnails.value,
+                onChanged: settings.viewerThumbnails.set,
+              ),
+            ),
+            SettingsRow(
               icon: CupertinoIcons.list_bullet_indent,
               color: const Color(0xFFA78BFA),
               title: 'Layout',

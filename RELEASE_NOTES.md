@@ -1,10 +1,9 @@
-# Quotes that keep your place, a gallery for your offline threads and updates inside the app on Android
+# Quotes that keep your place, saving with one hand and updates inside the app on Android
 
-Tapping a quote shows its post over the thread, so you don't lose your place,
-and you can reply to a post in your browser in two taps. See the images and
-videos of all the threads you saved for offline in one place. On Android,
-NekoSurf can now download its own updates, and zooming into a picture stays on
-the picture.
+Tapping a quote shows its post over the thread, so you don't lose your place.
+Hold a post or a picture to save it with one hand, jump between pictures with
+thumbnails, and highlight the threads you care about. On Android, NekoSurf can
+now download its own updates.
 
 ## What's new
 
@@ -21,9 +20,8 @@ the picture.
 
 - **Hold a post with a picture or video.** Save, Save to Photos and Share are
   at the top of its menu, without opening the picture first
-- **Hold a picture you've opened.** The same choices open by your finger; in
-  the Saved tab, Delete and Add to list too. Holding a video still
-  fast-forwards it
+- **Hold a picture you've opened.** The same choices open by your finger, and
+  Delete in the Saved tab. Holding a video still fast-forwards it
 
 ### 🧭 A thread's gallery, closer to its posts
 
@@ -31,6 +29,12 @@ the picture.
   the bookmark
 - **Show in thread.** Open a picture from a thread's gallery or the offline
   gallery, then tap Show in thread to go to the post it's in
+
+### 🎞️ Thumbnails in the viewer
+
+- **Jump to any picture.** Opened full screen, a picture or video has the
+  others' thumbnails under it: scroll them, tap one to go there. Turn it off
+  in Settings → Threads
 
 ### ⭐ Highlight the threads you care about
 
@@ -63,8 +67,8 @@ the picture.
   page to see the images and videos of every thread you saved, thread by thread
 - **Only images, or only videos.** Choose at the top what to show
 - **Fold threads away.** Tap a thread's title to fold its files away or show
-  them again, or fold them all with the button at the top
-- **Straight to the thread.** Tap the arrow next to a thread's title to open it
+  them again, or all of them with the button at the top
+- **Straight to the thread.** The arrow next to a thread's title opens it
 
 ### 📲 Updates inside the app, on Android
 
@@ -82,8 +86,8 @@ the picture.
   changes, and What's new opens the full notes
 - **Skip this version.** Tap it and the popup stays away until the next version
   is out
-- **Try betas, on Android.** Turn on Settings → Updates → Get beta versions and
-  NekoSurf offers those too. They're off unless you do
+- **Try betas, on Android.** Turn on Settings → Updates → Get beta versions.
+  They're off unless you do
 
 ## What's fixed
 
@@ -95,4 +99,4 @@ the picture.
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
 ideas, to @potat0-te for reporting the back gesture (#106) and the ideas for
 updates inside the app (#107), a more discreet NSFW switch (#109) and replying
-(#110), and to everyone who answered the questions on the Boards tab.
+(#110), and to everyone who answered the polls on the Boards tab.

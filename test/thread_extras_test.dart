@@ -526,6 +526,44 @@ void main() {
       expect(tester.getSize(find.byWidget(pressed.single.widget)).width, 1);
     });
 
+    testWidgets('the thumbnails in the viewer go to the one tapped', (
+      tester,
+    ) async {
+      int shown = 0;
+      Widget viewer() => app(
+        StatefulBuilder(
+          builder: (context, setState) => SharedMediaViewer(
+            items: [
+              for (int i = 1; i <= 3; i++)
+                SharedMediaViewerItem(
+                  id: '$i',
+                  name: '$i.jpg',
+                  source: '$i.jpg',
+                  isVideo: false,
+                  imageProvider: _pixel,
+                ),
+            ],
+            index: shown,
+            onClose: () {},
+            actions: const [],
+            onIndexChanged: (int index) => setState(() => shown = index),
+          ),
+        ),
+      );
+      await tester.pumpWidget(viewer());
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('1 of 3'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('3 of 3'));
+      await tester.pumpAndSettle();
+      expect(shown, 2);
+      expect(find.text('3 of 3'), findsOneWidget);
+
+      await settings.viewerThumbnails.set(false);
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('1 of 3'), findsNothing);
+    });
+
     group('the data saver', () {
       final Post image = Post(
         board: 'g',
