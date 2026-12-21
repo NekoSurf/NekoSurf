@@ -25,6 +25,11 @@ the picture.
   the Saved tab, Delete and Add to list too. Holding a video still
   fast-forwards it
 
+### 🧭 From a picture to its post
+
+- **Show in thread.** Open a picture from a thread's gallery or the offline
+  gallery, then tap Show in thread to go to the post it's in
+
 ### ↩️ Reply in your browser
 
 - **Hold a post, then tap Reply in browser.** The thread opens in your browser

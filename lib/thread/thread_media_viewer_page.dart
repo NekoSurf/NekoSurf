@@ -19,6 +19,7 @@ class ThreadMediaViewerPage extends StatefulWidget {
     required this.initialIndex,
     required this.currentPost,
     this.threadFolder,
+    this.onShowInThread,
   });
 
   final List<Post> mediaPosts;
@@ -26,6 +27,10 @@ class ThreadMediaViewerPage extends StatefulWidget {
 
   /// The thread's folder, for Save to Photos with a folder per thread.
   final String? threadFolder;
+
+  /// Given, a button closes the viewer and shows the post on screen in its
+  /// thread: from a gallery, which doesn't show it.
+  final ValueChanged<Post>? onShowInThread;
 
   /// Told which post is on screen, as the route returns it when closed.
   final ValueNotifier<int?> currentPost;
@@ -175,6 +180,15 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
           isBusy: _shares.isRunning(key),
           progress: _shares.progressOf(key),
         ),
+        if (widget.onShowInThread case final ValueChanged<Post> show)
+          SharedMediaViewerAction(
+            icon: CupertinoIcons.text_bubble,
+            label: 'Show in thread',
+            onPressed: (_) {
+              Navigator.of(context).pop(post.no);
+              show(post);
+            },
+          ),
         SharedMediaViewerAction(
           icon: CupertinoIcons.search,
           label: post.isVideo

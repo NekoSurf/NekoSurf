@@ -737,6 +737,7 @@ class _ThreadPageState extends State<ThreadPage>
         // What's hidden stays out of sight here too.
         builder: (_) => ThreadGalleryPage(
           threadFolder: threadFolderOf(thread),
+          onShowPost: showPost,
           mediaPosts: <Post>[
             for (final Post post in thread.media)
               if (!isHidden(post.no)) post,

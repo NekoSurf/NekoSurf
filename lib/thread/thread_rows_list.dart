@@ -956,7 +956,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     WidgetsBinding.instance.scheduleFrame();
   }
 
-  void _showPost(int post) {
+  /// Scrolls to [post], or the nearest row shown of it.
+  void showPost(int post) {
     final int target = _nearestRow(post);
     if (target < 0) {
       return;
@@ -1115,7 +1116,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
                         : row.ancestors.isNotEmpty
                         ? row.ancestors.last
                         : rootPost ?? thread.posts.firstOrNull?.no,
-                    onViewerMovedTo: _showPost,
+                    onViewerMovedTo: showPost,
                   ),
                 ),
               ),

@@ -49,11 +49,13 @@ class ThreadMediaViewerRoute extends MaterialPageRoute<int>
     required int initialIndex,
     MediaZoomOrigin? origin,
     String? threadFolder,
+    ValueChanged<Post>? onShowInThread,
   }) : this._(
          mediaPosts: mediaPosts,
          initialIndex: initialIndex,
          origin: origin,
          threadFolder: threadFolder,
+         onShowInThread: onShowInThread,
          currentPost: ValueNotifier<int?>(mediaPosts[initialIndex].no),
        );
 
@@ -63,6 +65,7 @@ class ThreadMediaViewerRoute extends MaterialPageRoute<int>
     required this.origin,
     required String? threadFolder,
     required ValueNotifier<int?> currentPost,
+    ValueChanged<Post>? onShowInThread,
   }) : _currentPost = currentPost,
        super(
          // Keeps the thread from sliding aside (iOS parallax) while the
@@ -73,6 +76,7 @@ class ThreadMediaViewerRoute extends MaterialPageRoute<int>
            initialIndex: initialIndex,
            currentPost: currentPost,
            threadFolder: threadFolder,
+           onShowInThread: onShowInThread,
          ),
        );
 

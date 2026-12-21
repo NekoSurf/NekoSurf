@@ -12,12 +12,17 @@ class ThreadGalleryPage extends StatefulWidget {
     super.key,
     required this.mediaPosts,
     this.threadFolder,
+    this.onShowPost,
   });
 
   final List<Post> mediaPosts;
 
   /// The thread's folder, for Save to Photos with a folder per thread.
   final String? threadFolder;
+
+  /// Shows a post in the thread behind, once this page has gone back to it:
+  /// what the viewer's Show in thread does.
+  final ValueChanged<int>? onShowPost;
 
   @override
   State<ThreadGalleryPage> createState() => _ThreadGalleryPageState();
@@ -34,6 +39,12 @@ class _ThreadGalleryPageState extends State<ThreadGalleryPage> {
         mediaPosts: shown,
         initialIndex: index,
         threadFolder: widget.threadFolder,
+        onShowInThread: widget.onShowPost == null
+            ? null
+            : (Post post) {
+                Navigator.of(context).pop();
+                widget.onShowPost!(post.no);
+              },
       ),
     );
   }

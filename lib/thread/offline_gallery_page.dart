@@ -136,6 +136,8 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
         mediaPosts: shown,
         initialIndex: index,
         threadFolder: threadFolderName(thread.no, thread.toPost().title),
+        onShowInThread: (Post post) =>
+            openThread(context, thread.toPost(), atPost: post.no),
       ),
     );
   }
