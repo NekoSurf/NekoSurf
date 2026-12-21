@@ -441,6 +441,19 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
   /// until the app is closed: that's kept in memory only ([nsfwSessionOn]).
   late final Setting<bool> nsfwEachSession = _bool('nsfwEachSession', false);
 
+  /// With [nsfwEachSession], Boards has no flame: tapping the app's logo
+  /// there three times turns NSFW boards on or off instead, more discreetly.
+  late final Setting<bool> nsfwByLogo = _bool('nsfwByLogo', false);
+
+  /// The flame on Boards turns NSFW boards on and off for the session.
+  bool get showsNsfwFlame =>
+      allowNSFW.value && nsfwEachSession.value && !nsfwByLogo.value;
+
+  /// Tapping the logo on Boards three times turns NSFW boards on and off for
+  /// the session.
+  bool get nsfwOnLogo =>
+      allowNSFW.value && nsfwEachSession.value && nsfwByLogo.value;
+
   /// Images from NSFW boards are covered until tapped.
   late final Setting<bool> blurNsfwImages = _bool('blurNsfwImages', false);
 

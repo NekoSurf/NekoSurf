@@ -90,12 +90,29 @@ class PrivacySettings extends StatelessWidget {
                 icon: CupertinoIcons.flame_fill,
                 color: const Color(0xFFFB923C),
                 title: 'Turn on each time',
-                subtitle:
-                    'Hidden until you tap the flame on Boards, and again '
-                    'once the app is closed',
+                subtitle: settings.nsfwByLogo.value
+                    ? 'Hidden until you tap the logo on Boards three times, '
+                          'and again once the app is closed'
+                    : 'Hidden until you tap the flame on Boards, and again '
+                          'once the app is closed',
                 trailing: SettingsSwitch(
                   value: settings.nsfwEachSession.value,
                   onChanged: settings.nsfwEachSession.set,
+                ),
+              ),
+            ),
+            _enabledIf(
+              nsfw && settings.nsfwEachSession.value,
+              SettingsRow(
+                icon: CupertinoIcons.hand_draw_fill,
+                color: const Color(0xFF94A3B8),
+                title: 'Hide the flame',
+                subtitle:
+                    'Tap the logo on Boards three times instead, to show or '
+                    'hide them',
+                trailing: SettingsSwitch(
+                  value: settings.nsfwByLogo.value,
+                  onChanged: settings.nsfwByLogo.set,
                 ),
               ),
             ),

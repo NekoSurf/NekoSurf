@@ -22,6 +22,12 @@ picture stays on the picture.
   picture or video you saved to Photos before, and asks before saving it again.
   It counts what you save from now on, on this phone
 
+### 🔥 A more discreet NSFW switch
+
+- **Hide the flame.** With Settings → Privacy → Turn on each time on, turn on
+  Hide the flame, then tap the logo on Boards three times to show or hide NSFW
+  boards
+
 ### 🖼️ A gallery for your offline threads
 ![The offline gallery](release_images/offline-gallery.jpg)
 
@@ -57,6 +63,6 @@ picture stays on the picture.
   the empty space around it any more
 
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
-ideas, to @potat0-te for reporting the back gesture (#106) and the idea for
-updates inside the app (#107), and to everyone who answered the questions on the
-Boards tab.
+ideas, to @potat0-te for reporting the back gesture (#106) and the ideas for
+updates inside the app (#107) and a more discreet NSFW switch (#109), and to
+everyone who answered the questions on the Boards tab.

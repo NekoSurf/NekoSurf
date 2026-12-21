@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_chan/board/archive_page.dart';
@@ -49,6 +51,25 @@ class _DashboardState extends State<Dashboard> {
   /// Threads in "Continue reading", at most.
   static const int _continueCount = 10;
 
+  /// Taps on the logo in a row, each soon after the last: three turn NSFW
+  /// boards on or off, when that's the setting.
+  int _logoTaps = 0;
+  Timer? _logoTapsTimer;
+
+  void _onLogoTapped(SettingsProvider settings) {
+    _logoTapsTimer?.cancel();
+    _logoTapsTimer = Timer(
+      const Duration(milliseconds: 600),
+      () => _logoTaps = 0,
+    );
+    _logoTaps++;
+    if (_logoTaps >= 3) {
+      _logoTaps = 0;
+      keepFeedback();
+      settings.setNsfwSession(!settings.nsfwSessionOn);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -60,6 +81,7 @@ class _DashboardState extends State<Dashboard> {
   @override
   void dispose() {
     _search.dispose();
+    _logoTapsTimer?.cancel();
     super.dispose();
   }
 
@@ -325,9 +347,16 @@ class _DashboardState extends State<Dashboard> {
     return DashScaffold(
       title: 'NekoSurf',
       subtitle: 'Browse the boards',
-      leading: const AppLogo(size: 38, radius: 12),
+      leading: settings.nsfwOnLogo
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: () => _onLogoTapped(settings),
+              child: const AppLogo(size: 38, radius: 12),
+            )
+          : const AppLogo(size: 38, radius: 12),
       actions: [
-        if (settings.allowNSFW.value && settings.nsfwEachSession.value)
+        if (settings.showsNsfwFlame)
           DashIconButton(
             label: settings.nsfwSessionOn
                 ? 'Hide NSFW boards'
