@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Start Xcode Cloud's build of a release's tag, unless it started by itself.
+"""Start Xcode Cloud's build of a release's tag, unless it's built already.
 
-Xcode Cloud starts a workflow when GitHub tells it of a new tag, but it has
-missed that more than once (beta-v0.13.1+346), leaving the release off
-TestFlight. Prepare Release runs this a few minutes after pushing the tag,
-and Start Xcode Cloud build for any tag: if [workflow] has no run of the tag's
-commit by then, it starts one for the tag, as Build starten in App Store
-Connect would. Xcode Cloud numbers it as the
+Xcode Cloud used to start when GitHub told it of a new tag, but it missed
+that for beta-v0.13.1+346, leaving the release off TestFlight; its workflows
+now only start on tags beginning with never-. Prepare Release runs this once
+the tag is pushed, and Start Xcode Cloud build for any tag: if [workflow] has
+no run of the tag's commit, it starts one for the tag, as Build starten in
+App Store Connect would. Xcode Cloud numbers it as the
 next build either way, the number the tag was given.
 
 Env: ASC_ISSUER_ID, ASC_KEY_ID, ASC_PRIVATE_KEY (contents of the .p8 file).

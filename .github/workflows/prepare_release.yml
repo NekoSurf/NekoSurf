@@ -1,9 +1,8 @@
 name: Prepare Release
 
 # Bumps pubspec to <version>+<next Xcode Cloud build number> (left empty, the
-# version stays as it is and only the build goes up), tags it (which
-# starts Xcode Cloud; if it hasn't a few minutes later, this starts it),
-# creates the GitHub release, builds and uploads the
+# version stays as it is and only the build goes up), tags it, starts Xcode
+# Cloud's build of the tag, creates the GitHub release, builds and uploads the
 # APK/IPA, adds the version to source.json, and starts TestFlight Status
 # watching for Apple to approve the build.
 #
@@ -228,11 +227,12 @@ jobs:
           gh release create "$TAG" --title "$(cat "$RUNNER_TEMP/title.txt")" \
             --notes-file "$RUNNER_TEMP/release.md" --verify-tag "${FLAGS[@]}"
 
-  # Xcode Cloud has missed a new tag before (beta-v0.13.1+346), leaving the
-  # release off TestFlight: if it hasn't started on the tag a few minutes
-  # later, this starts it. Failing here doesn't fail the release.
+  # Xcode Cloud missed the tag of beta-v0.13.1+346, leaving it off
+  # TestFlight, so it no longer starts on tags by itself (its workflows only
+  # start on tags beginning with never-): this starts it. Failing here doesn't
+  # fail the release: start its build with Start Xcode Cloud build then.
   xcode_cloud:
-    name: Make sure Xcode Cloud builds it
+    name: Start Xcode Cloud's build
     needs: prepare
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -247,7 +247,7 @@ jobs:
 
       - run: pip install "pyjwt[crypto]"
 
-      - name: Start its build, unless it started by itself
+      - name: Start its build
         env:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -256,8 +256,6 @@ jobs:
           COMMIT: ${{ needs.prepare.outputs.commit }}
           WORKFLOW: ${{ inputs.prerelease && 'Deploy Dev Testflight' || 'Deploy TestFlight' }}
         run: |
-          # Time for it to hear of the tag, as it usually does.
-          sleep 300
           python .github/scripts/start_xcode_cloud.py "$BUNDLE_ID" "$WORKFLOW" "$TAG" "$COMMIT"
 
   # A release made with GITHUB_TOKEN doesn't trigger release_build.yml, so
