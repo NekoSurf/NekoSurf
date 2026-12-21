@@ -454,12 +454,26 @@ class _DashMenuState extends State<_DashMenu>
     final bool alignRight = anchor.center.dx > screen.width / 2;
     final double left = (alignRight ? anchor.right - _width : anchor.left)
         .clamp(_margin, screen.width - _width - _margin);
-    final double top = anchor.bottom + 8;
-    final double roomBelow = screen.height - top - safe.bottom - _margin;
+    double top = anchor.bottom + 8;
+    double roomBelow = screen.height - top - safe.bottom - _margin;
     final double bottom = screen.height - anchor.top + 8;
     final double roomAbove = screen.height - bottom - safe.top - _margin;
+    // Anchored by something that fills the screen, like a tall post, with
+    // little room on either side: it opens over its middle instead.
+    final bool opensOver = roomBelow < _enoughBelow && roomAbove < _enoughBelow;
+    if (opensOver) {
+      top = max(
+        safe.top + _margin,
+        min(
+          anchor.center.dy - _enoughBelow / 2,
+          screen.height - safe.bottom - _margin - _enoughBelow,
+        ),
+      );
+      roomBelow = screen.height - top - safe.bottom - _margin;
+    }
     // Anchored low on the screen, like a post near the bottom, it opens above.
-    final bool opensAbove = roomBelow < _enoughBelow && roomAbove > roomBelow;
+    final bool opensAbove =
+        !opensOver && roomBelow < _enoughBelow && roomAbove > roomBelow;
     final double maxHeight = max(0, opensAbove ? roomAbove : roomBelow);
 
     return Stack(
