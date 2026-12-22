@@ -26,10 +26,12 @@ flutter pub get
 # the app's update check and the TestFlight Status action go by the tag's. If
 # the two differ (Xcode Cloud skipped a run, or ran something else), the
 # build would carry another release's number, so stop instead of uploading.
+# A release is built from main when Xcode Cloud doesn't know its tag (see
+# .github/scripts/start_xcode_cloud.py), so the same goes for main.
 PUBSPEC_BUILD=$(sed -nE 's/^version: .*\+([0-9]+)$/\1/p' pubspec.yaml)
-if [[ -n "$CI_TAG" && -n "$CI_BUILD_NUMBER" && "$CI_BUILD_NUMBER" != "$PUBSPEC_BUILD" ]]; then
-  echo "error: Xcode Cloud build number $CI_BUILD_NUMBER isn't the tag's ($CI_TAG, build $PUBSPEC_BUILD)."
-  echo "error: Set Xcode Cloud's Next Build Number to $PUBSPEC_BUILD (App Store Connect → Xcode Cloud → Settings → Build Number) and start this tag's build again."
+if [[ ( -n "$CI_TAG" || "$CI_BRANCH" == "main" ) && -n "$CI_BUILD_NUMBER" && "$CI_BUILD_NUMBER" != "$PUBSPEC_BUILD" ]]; then
+  echo "error: Xcode Cloud build number $CI_BUILD_NUMBER isn't the release's (${CI_TAG:-$CI_BRANCH}, build $PUBSPEC_BUILD)."
+  echo "error: Set Xcode Cloud's Next Build Number to $PUBSPEC_BUILD (App Store Connect → Xcode Cloud → Settings → Build Number) and start this build again."
   exit 1
 fi
 flutter build ios --config-only --no-codesign ${CI_BUILD_NUMBER:+--build-number=$CI_BUILD_NUMBER}

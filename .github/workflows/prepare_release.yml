@@ -229,8 +229,9 @@ jobs:
 
   # Xcode Cloud missed the tag of beta-v0.13.1+346, leaving it off
   # TestFlight, so it no longer starts on tags by itself (its workflows only
-  # start on tags beginning with never-): this starts it. Failing here doesn't
-  # fail the release: start its build with Start Xcode Cloud build then.
+  # start by hand): this starts it, from main if it doesn't know the tag.
+  # Failing here doesn't fail the release: start its build with Start Xcode
+  # Cloud build then.
   xcode_cloud:
     name: Start Xcode Cloud's build
     needs: prepare
