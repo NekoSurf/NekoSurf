@@ -66,6 +66,8 @@ now download its own updates.
 
 - **Everything in one place.** Tap the gallery button on the Saved for offline
   page to see the images and videos of every thread you saved
+- **Shuffle them.** The shuffle button mixes the files of all your threads; tap
+  it again to go back
 - **Only images, or only videos.** Choose at the top what to show
 - **Fold threads away.** Tap a thread's title, or the button at the top for all
   of them

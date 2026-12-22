@@ -25,8 +25,9 @@ class ThreadMediaViewerPage extends StatefulWidget {
   final List<Post> mediaPosts;
   final int initialIndex;
 
-  /// The thread's folder, for Save to Photos with a folder per thread.
-  final String? threadFolder;
+  /// The folder of a post's thread, for Save to Photos with a folder per
+  /// thread.
+  final String Function(Post post)? threadFolder;
 
   /// Given, a button closes the viewer and shows the post on screen in its
   /// thread: from a gallery, which doesn't show it.
@@ -91,7 +92,8 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
     return _items = widget.mediaPosts
         .map((Post post) {
           return SharedMediaViewerItem(
-            id: '${post.no}',
+            // By its board too: the offline gallery's can be from several.
+            id: '${post.board}/${post.no}',
             name: post.posterFileName,
             source: post.fileUrl,
             isVideo: post.isVideo,
@@ -165,7 +167,7 @@ class _ThreadMediaViewerPageState extends State<ThreadMediaViewerPage> {
           onPressed: (_) => savePostToPhotos(
             context,
             post,
-            threadFolder: widget.threadFolder,
+            threadFolder: widget.threadFolder?.call(post),
             tasks: _toPhotos,
           ),
           isBusy: _toPhotos.isRunning(key),

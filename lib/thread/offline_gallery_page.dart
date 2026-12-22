@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/chan/post.dart';
@@ -19,8 +20,8 @@ import 'package:flutter_chan/ui/pills.dart';
 import 'package:provider/provider.dart';
 
 /// The images and videos of every thread saved for offline, thread by
-/// thread, in the order they're listed in. Tapping a thread's title folds
-/// its files away, or shows them again.
+/// thread, in the order they're listed in, or all mixed up. Tapping a
+/// thread's title folds its files away, or shows them again.
 class OfflineGalleryPage extends StatefulWidget {
   const OfflineGalleryPage({super.key});
 
@@ -40,6 +41,27 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
       _folded.add(key);
     }
   });
+
+  /// Shuffled, what the order is made from, so it stays the same as more
+  /// threads are read; null for thread by thread. Kept as [_folded] is.
+  static int? _shuffle;
+
+  /// [sections]' files in one list, in the order [seed] gives.
+  static List<(OfflineThread, Post)> _shuffled(
+    List<(OfflineThread, List<Post>)> sections,
+    MediaFilter filter,
+    int seed,
+  ) {
+    final List<(int, OfflineThread, Post)> files = [
+      for (final (OfflineThread thread, List<Post> media) in sections)
+        for (final Post post in media)
+          if (filter.shows(isVideo: post.isVideo))
+            (Object.hash(seed, thread.key, post.no), thread, post),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return [
+      for (final (_, OfflineThread thread, Post post) in files) (thread, post),
+    ];
+  }
 
   /// What each thread's kept text says is in it, by the thread's key, with
   /// the save it was read for: it's read again once that's another.
@@ -127,17 +149,25 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
     return media;
   }
 
-  /// Swiping in the viewer stays within the thread, and within what's shown
-  /// of it here.
-  void _open(OfflineThread thread, List<Post> shown, int index) {
+  /// Swiping in the viewer stays within [files]: what's shown of a thread
+  /// here, or of all of them when shuffled.
+  void _open(List<(OfflineThread, Post)> files, int index) {
+    final Map<Post, OfflineThread> threadOf =
+        Map<Post, OfflineThread>.identity()..addEntries([
+          for (final (OfflineThread thread, Post post) in files)
+            MapEntry(post, thread),
+        ]);
     // Over the whole window, even from a pane beside another.
     Navigator.of(context, rootNavigator: true).push<int>(
       ThreadMediaViewerRoute(
-        mediaPosts: shown,
+        mediaPosts: [for (final (_, Post post) in files) post],
         initialIndex: index,
-        threadFolder: threadFolderName(thread.no, thread.toPost().title),
+        threadFolder: (Post post) => threadFolderName(
+          threadOf[post]!.no,
+          threadOf[post]!.toPost().title,
+        ),
         onShowInThread: (Post post) =>
-            openThread(context, thread.toPost(), atPost: post.no),
+            openThread(context, threadOf[post]!.toPost(), atPost: post.no),
       ),
     );
   }
@@ -170,6 +200,11 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
           thread.key,
     ];
     final bool allFolded = shownKeys.every(_folded.contains);
+    // A single file has no order.
+    final int? seed = all.length > 1 ? _shuffle : null;
+    final List<(OfflineThread, Post)> shuffled = seed == null
+        ? const []
+        : _shuffled(sections, filter, seed);
 
     return DashScaffold(
       title: 'Offline gallery',
@@ -177,7 +212,8 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
           ? null
           : describeMedia(images: images, videos: videos),
       actions: [
-        if (shownKeys.length > 1)
+        // Shuffled, there are no threads to fold.
+        if (seed == null && shownKeys.length > 1)
           DashIconButton(
             label: allFolded ? 'Unfold all' : 'Fold all',
             icon: Icon(
@@ -194,6 +230,19 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
               }
             }),
           ),
+        // At the end, so it's in the same place to go back.
+        if (all.length > 1)
+          DashIconButton(
+            label: seed == null ? 'Shuffle' : 'Show by thread',
+            icon: Icon(
+              CupertinoIcons.shuffle,
+              size: 20,
+              color: seed == null ? null : context.accent,
+            ),
+            onPressed: () => setState(
+              () => _shuffle = seed == null ? Random().nextInt(1 << 32) : null,
+            ),
+          ),
       ],
       slivers: [
         if (both)
@@ -207,11 +256,18 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
                   setState(() => _filter = filter),
             ),
           ),
-        for (final (OfflineThread thread, List<Post> media) in sections)
-          ..._section(thread, [
-            for (final Post post in media)
-              if (filter.shows(isVideo: post.isVideo)) post,
-          ], grid),
+        if (seed != null)
+          SliverPadding(
+            key: const ValueKey<String>('shuffled'),
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+            sliver: _grid(shuffled, grid),
+          )
+        else
+          for (final (OfflineThread thread, List<Post> media) in sections)
+            ..._section(thread, [
+              for (final Post post in media)
+                if (filter.shows(isVideo: post.isVideo)) (thread, post),
+            ], grid),
         if (reading)
           const SliverToBoxAdapter(
             child: Padding(
@@ -236,7 +292,7 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
 
   List<Widget> _section(
     OfflineThread thread,
-    List<Post> shown,
+    List<(OfflineThread, Post)> shown,
     GalleryGrid grid,
   ) => [
     if (shown.isNotEmpty) ...[
@@ -253,19 +309,22 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
         SliverPadding(
           key: ValueKey<String>('media ${thread.key}'),
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-          sliver: SliverGrid.builder(
-            itemCount: shown.length,
-            gridDelegate: grid.delegate,
-            itemBuilder: (context, index) => GalleryTile(
-              key: ValueKey<int>(shown[index].no),
-              post: shown[index],
-              decodeWidth: grid.decodeWidth,
-              onTap: () => _open(thread, shown, index),
-            ),
-          ),
+          sliver: _grid(shown, grid),
         ),
     ],
   ];
+
+  Widget _grid(List<(OfflineThread, Post)> files, GalleryGrid grid) =>
+      SliverGrid.builder(
+        itemCount: files.length,
+        gridDelegate: grid.delegate,
+        itemBuilder: (context, index) => GalleryTile(
+          key: ValueKey<int>(files[index].$2.no),
+          post: files[index].$2,
+          decodeWidth: grid.decodeWidth,
+          onTap: () => _open(files, index),
+        ),
+      );
 }
 
 /// A thread's title over its images and videos: tapping it folds them away

@@ -38,7 +38,10 @@ class _ThreadGalleryPageState extends State<ThreadGalleryPage> {
       ThreadMediaViewerRoute(
         mediaPosts: shown,
         initialIndex: index,
-        threadFolder: widget.threadFolder,
+        threadFolder: switch (widget.threadFolder) {
+          final String folder => (_) => folder,
+          null => null,
+        },
         onShowInThread: widget.onShowPost == null
             ? null
             : (Post post) {

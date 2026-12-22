@@ -48,7 +48,7 @@ class ThreadMediaViewerRoute extends MaterialPageRoute<int>
     required List<Post> mediaPosts,
     required int initialIndex,
     MediaZoomOrigin? origin,
-    String? threadFolder,
+    String Function(Post post)? threadFolder,
     ValueChanged<Post>? onShowInThread,
   }) : this._(
          mediaPosts: mediaPosts,
@@ -63,7 +63,7 @@ class ThreadMediaViewerRoute extends MaterialPageRoute<int>
     required List<Post> mediaPosts,
     required int initialIndex,
     required this.origin,
-    required String? threadFolder,
+    required String Function(Post post)? threadFolder,
     required ValueNotifier<int?> currentPost,
     ValueChanged<Post>? onShowInThread,
   }) : _currentPost = currentPost,

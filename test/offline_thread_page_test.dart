@@ -272,6 +272,57 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('the gallery shuffles the files of every thread, and back', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await offline.save(<Post>[
+        Post(board: 'g', no: 1, sub: 'Cats', tim: 100, ext: '.jpg'),
+        Post(board: 'g', no: 2, tim: 101, ext: '.webm'),
+      ]);
+      await offline.save(<Post>[
+        Post(board: 'g', no: 10, sub: 'Dogs', tim: 110, ext: '.png'),
+        Post(board: 'g', no: 11, tim: 111, ext: '.png'),
+      ]);
+    });
+
+    await tester.pumpWidget(app(const OfflineGalleryPage()));
+    await waitUntil(
+      tester,
+      () => find.byType(GalleryTile).evaluate().length == 4,
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.bySemanticsLabel('Shuffle'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cats'), findsNothing);
+    expect(find.text('Dogs'), findsNothing);
+    expect(find.bySemanticsLabel('Fold all'), findsNothing);
+    List<int> order() => [
+      for (final GalleryTile tile in tester.widgetList<GalleryTile>(
+        find.byType(GalleryTile),
+      ))
+        tile.post.no,
+    ];
+    final List<int> shuffled = order();
+    expect(shuffled, unorderedEquals(<int>[1, 2, 10, 11]));
+
+    // Only what's chosen, in the same order.
+    await tester.tap(find.text('Images'));
+    await tester.pumpAndSettle();
+    expect(order(), [
+      for (final int no in shuffled)
+        if (no != 2) no,
+    ]);
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.bySemanticsLabel('Show by thread'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cats'), findsOneWidget);
+    expect(find.text('Dogs'), findsOneWidget);
+    await finish(tester);
+  });
+
   testWidgets('saved threads are listed, to open or remove', (tester) async {
     await tester.runAsync(
       () => offline.save(<Post>[
