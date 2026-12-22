@@ -207,6 +207,17 @@ void main() {
     video.muted = true;
     expect(player.state.volume, 0);
 
+    // Muted in the viewer, it isn't heard even if it is in its post.
+    video
+      ..muted = false
+      ..want('viewer', silent: true);
+    expect(player.state.volume, 0);
+    video.want('viewer', audible: true);
+    expect(player.state.volume, 100);
+    video
+      ..unwant('viewer')
+      ..muted = true;
+
     // Opened for someone who wants sound, it starts with it.
     final MediaVideo loud = videos.obtain('loud');
     loud.want('viewer', audible: true);

@@ -412,6 +412,10 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     false,
   );
 
+  /// Fullscreen videos play without sound, until it's turned on again there.
+  /// This device's own: not synced.
+  late final Setting<bool> fullscreenMuted = _bool('fullscreenMuted', false);
+
   /// The fullscreen viewer shows a row of the others' thumbnails at the
   /// bottom, to jump to one.
   late final Setting<bool> viewerThumbnails = _bool('viewerThumbnails', true);

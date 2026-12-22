@@ -55,7 +55,7 @@
 ### 🎬 Watch and save
 
 - Videos (WebM and MP4) start quickly, even on a slow connection, and play as you scroll
-- A fullscreen gallery to swipe through a thread's images and videos, with thumbnails to jump to any of them, zoom, scrub, change the speed and hold a video to fast-forward
+- A fullscreen gallery to swipe through a thread's images and videos, with thumbnails to jump to any of them, zoom, scrub, mute, change the speed and hold a video to fast-forward
 - A grid of a thread's media that you can narrow to only images or only videos
 - Save to the Saved tab, pinch it to see more or fewer at once, and sort it into lists like Wallpapers or Cats; or save to Photos, or share, several at once, with a ring showing how far along each is; on Android, into a folder you choose, with a folder per thread; the gallery shows what you've already saved to Photos; hold a post or a picture to save it with one hand
 - Save a whole thread for offline, with all its images and videos, to read later without a connection or once it's deleted; saved threads get their new posts by themselves, on Wi-Fi or always, and a gallery shows all their images and videos in one place

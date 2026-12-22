@@ -398,6 +398,7 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                             isActive: _currentIndex == index,
                             onTap: _toggleChrome,
                             rate: _rate,
+                            muted: settings.fullscreenMuted.value,
                             autoAdvance: settings.fullscreenAutoAdvance.value,
                             onCompleted: () => _advanceAfter(index),
                             onActive: (video) {
@@ -481,6 +482,10 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                         video: video,
                         rate: _rate,
                         onCycleRate: _cycleRate,
+                        muted: settings.fullscreenMuted.value,
+                        onToggleMuted: () => settings.fullscreenMuted.set(
+                          !settings.fullscreenMuted.value,
+                        ),
                         autoAdvance: settings.fullscreenAutoAdvance.value,
                         onToggleAutoAdvance: () => settings
                             .fullscreenAutoAdvance
@@ -829,6 +834,7 @@ class _SharedMediaVideoPage extends StatefulWidget {
     required this.onTap,
     required this.onScrubStateChanged,
     required this.rate,
+    required this.muted,
     required this.autoAdvance,
     required this.onCompleted,
     required this.onActive,
@@ -836,6 +842,7 @@ class _SharedMediaVideoPage extends StatefulWidget {
   });
 
   final double rate;
+  final bool muted;
   final bool autoAdvance;
 
   /// It's the page shown, with this video for the controls.
@@ -856,7 +863,7 @@ class _SharedMediaVideoPage extends StatefulWidget {
 }
 
 /// Shows the same [MediaVideo] as the inline post, so a video opened from a
-/// thread just continues here (with sound). Only the page being shown wants
+/// thread just continues here (with sound, unless it's off in the viewer). Only the page being shown wants
 /// it playing; its neighbours just download theirs.
 class _SharedMediaVideoPageState extends State<_SharedMediaVideoPage> {
   late final MediaVideo _video = MediaVideo.obtain(
@@ -892,6 +899,9 @@ class _SharedMediaVideoPageState extends State<_SharedMediaVideoPage> {
       if (oldWidget.rate != widget.rate) {
         _video.setRate(widget.rate);
       }
+      if (oldWidget.muted != widget.muted) {
+        _want();
+      }
       if (oldWidget.autoAdvance != widget.autoAdvance) {
         _video.setLoop(!widget.autoAdvance);
       }
@@ -908,9 +918,12 @@ class _SharedMediaVideoPageState extends State<_SharedMediaVideoPage> {
     _video
       ..setRate(widget.rate)
       ..setLoop(!widget.autoAdvance)
-      ..restartIfFinished()
-      ..want(this, audible: true);
+      ..restartIfFinished();
+    _want();
   }
+
+  void _want() =>
+      _video.want(this, audible: !widget.muted, silent: widget.muted);
 
   /// Back to how inline posts play it.
   void _deactivate() {
@@ -992,6 +1005,8 @@ class _VideoControls extends StatelessWidget {
     required this.video,
     required this.rate,
     required this.onCycleRate,
+    required this.muted,
+    required this.onToggleMuted,
     required this.autoAdvance,
     required this.onToggleAutoAdvance,
   });
@@ -999,6 +1014,8 @@ class _VideoControls extends StatelessWidget {
   final MediaVideo video;
   final double rate;
   final VoidCallback onCycleRate;
+  final bool muted;
+  final VoidCallback onToggleMuted;
   final bool autoAdvance;
   final VoidCallback onToggleAutoAdvance;
 
@@ -1128,7 +1145,25 @@ class _VideoControls extends StatelessWidget {
                 },
               ),
             ),
-            const SizedBox(width: 8),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: onToggleMuted,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 6, 6, 6),
+                // As wide either way, so the bar beside it stays put.
+                child: SizedBox(
+                  width: 24,
+                  child: Icon(
+                    muted
+                        ? CupertinoIcons.speaker_slash_fill
+                        : CupertinoIcons.speaker_2_fill,
+                    size: 19,
+                    semanticLabel: muted ? 'Unmute' : 'Mute',
+                    color: muted ? context.accent : Colors.white,
+                  ),
+                ),
+              ),
+            ),
             GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: onCycleRate,

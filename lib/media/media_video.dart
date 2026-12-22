@@ -73,10 +73,10 @@ class MediaVideo extends ChangeNotifier {
   int? _height;
   int _refs = 0;
 
-  // Who wants it playing, whether they want sound, and how much of it each
-  // of them shows.
-  final Map<Object, ({bool audible, double shown})> _demands =
-      <Object, ({bool audible, double shown})>{};
+  // Who wants it playing, whether they want sound or none at all, and how
+  // much of it each of them shows.
+  final Map<Object, ({bool audible, bool silent, double shown})> _demands =
+      <Object, ({bool audible, bool silent, double shown})>{};
   bool _userPaused = false;
   // Without sound unless someone wants it audible (fullscreen) or the user
   // unmutes the inline video.
@@ -199,16 +199,22 @@ class MediaVideo extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// [owner] shows the video and wants it playing, with sound if [audible].
+  /// [owner] shows the video and wants it playing, with sound if [audible];
+  /// fullscreen but [silent], it's not heard, even unmuted in its post.
   /// [shown] is how much of it is on screen, from 0 to 1: with more videos
   /// on screen than players, the ones shown most play.
-  void want(Object owner, {bool audible = false, double shown = 1}) {
-    final bool? wasAudible = _demands[owner]?.audible;
-    _demands[owner] = (audible: audible, shown: shown);
-    if (wasAudible == null) {
+  void want(
+    Object owner, {
+    bool audible = false,
+    bool silent = false,
+    double shown = 1,
+  }) {
+    final ({bool audible, bool silent, double shown})? before = _demands[owner];
+    _demands[owner] = (audible: audible, silent: silent, shown: shown);
+    if (before == null) {
       _userPaused = false;
     }
-    if (wasAudible != audible) {
+    if (before?.audible != audible || before?.silent != silent) {
       _applyVolume();
     }
     _sync();
@@ -225,8 +231,11 @@ class MediaVideo extends ChangeNotifier {
   /// For [VideoPlayers]: fullscreen first, then the more of it is shown.
   double get _priority {
     double priority = 0;
-    for (final ({bool audible, double shown}) demand in _demands.values) {
-      priority = max(priority, demand.audible ? 2 : demand.shown);
+    for (final demand in _demands.values) {
+      priority = max(
+        priority,
+        demand.audible || demand.silent ? 2 : demand.shown,
+      );
     }
     return priority;
   }
@@ -434,8 +443,11 @@ class MediaVideo extends ChangeNotifier {
     return value;
   }
 
-  double get _volume =>
-      _demands.values.any((demand) => demand.audible) || !_muted ? 100 : 0;
+  double get _volume => _demands.values.any((demand) => demand.silent)
+      ? 0
+      : _demands.values.any((demand) => demand.audible) || !_muted
+      ? 100
+      : 0;
 
   void _applyVolume() {
     _lease?.player.setVolume(_volume).catchError((_) {});
