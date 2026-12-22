@@ -451,7 +451,10 @@ class _ThreadPageState extends State<ThreadPage>
     Set<int> unreadable = const <int>{};
     if (tree == null) {
       if (posts.isNotEmpty) {
-        final Set<int> hidden = hiding.reasonsIn(posts).keys.toSet();
+        final Set<int> hidden = hiding
+            .reasonsIn(posts, quotes: thread.quotes)
+            .keys
+            .toSet();
         unreadable = <int>{
           ...hidden,
           ...postsOnlyBelow(hidden, posts, children: thread.replies),

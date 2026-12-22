@@ -112,6 +112,38 @@ void main() {
     });
   });
 
+  test('a conversation hides every reply below it, whatever else they '
+      'answer', () {
+    final List<Post> posts = [
+      _reply(1, quotes: const <int>[]),
+      _reply(2, quotes: const <int>[1]),
+      _reply(3),
+      _reply(4, quotes: const <int>[3]),
+      _reply(5, quotes: const <int>[1]),
+      // Answers one in the conversation and one outside it.
+      _reply(6, quotes: const <int>[5, 4]),
+      _reply(7, quotes: const <int>[5]),
+    ];
+    const PostHiding hiding = PostHiding(conversations: <int>{3});
+    const String within = 'Hidden · In a hidden conversation';
+    expect(hiding.reasonsIn(posts), <int, String>{
+      3: 'Conversation hidden by you',
+      4: within,
+      6: within,
+    });
+    // Its first post deleted, the replies stay hidden.
+    expect(hiding.reasonsIn(<Post>[...posts]..removeAt(2)).keys, [4, 6]);
+
+    final Map<int, List<int>> quotes = ThreadPosts(
+      board: 'g',
+      number: 1,
+      posts: posts,
+    ).quotes;
+    expect(hiding.conversationsOf(6, quotes), {3});
+    expect(hiding.conversationsOf(3, quotes), {3});
+    expect(hiding.conversationsOf(7, quotes), isEmpty);
+  });
+
   group('kept on the phone', () {
     late SharedPreferences prefs;
 
@@ -146,9 +178,12 @@ void main() {
       watched.setPostHidden(1, 3, hidden: true);
       watched.setIdHidden(1, 'Abc', hidden: true);
       expect(watched.hidingChanges, 2);
+      watched.hideConversation(2, 5);
+      expect(watched.hidingChanges, 3);
       // Hiding what's hidden changes nothing.
       watched.setPostHidden(1, 3, hidden: true);
-      expect(watched.hidingChanges, 2);
+      watched.hideConversation(2, 5);
+      expect(watched.hidingChanges, 3);
       // Saves what's waiting to be.
       watched.dispose();
 
@@ -156,6 +191,7 @@ void main() {
       addTearDown(reloaded.dispose);
       expect(reloaded.threadMemory(1)!.hiddenPosts, {3});
       expect(reloaded.threadMemory(1)!.hiddenIds, {'Abc'});
+      expect(reloaded.threadMemory(2)!.hiddenConversations, {5});
 
       reloaded.setPostHidden(1, 3, hidden: false);
       expect(reloaded.threadMemory(1)!.hiddenPosts, isEmpty);
@@ -196,6 +232,20 @@ void main() {
       ]);
       expect(watched.threadMemory(1)!.hiddenPosts, {3});
       expect(watched.hidingChanges, before + 1);
+
+      // And a conversation.
+      await watched.applySync([
+        from({
+          'unseen': <int>[],
+          'hidden': [3],
+          'hiddenConversations': [2],
+          'changedAt': DateTime.now()
+              .add(const Duration(minutes: 2))
+              .toIso8601String(),
+        }),
+      ]);
+      expect(watched.threadMemory(1)!.hiddenConversations, {2});
+      expect(watched.hidingChanges, before + 2);
     });
   });
 
@@ -418,6 +468,38 @@ void main() {
       await tester.tap(find.text('Hide this post'));
       await tester.pumpAndSettle();
       expect(find.text('Words of 4'), findsNothing);
+      await waitOutToast(tester);
+    });
+
+    testWidgets('a conversation is hidden from its first post, and shown '
+        'again from any in it', (tester) async {
+      await pumpThread(tester);
+      // Nothing answers 4.
+      await hold(tester, 'Poster4');
+      expect(find.text('Hide conversation'), findsNothing);
+      await tester.tapAt(const Offset(390, 1590));
+      await tester.pumpAndSettle();
+
+      await hold(tester, 'Bob');
+      await tester.tap(find.text('Hide conversation'));
+      await tester.pumpAndSettle();
+      expect(watched.threadMemory(1)!.hiddenConversations, {5});
+      expect(find.text('Conversation hidden by you'), findsOneWidget);
+      expect(find.text('Words of 5'), findsNothing);
+      expect(find.text('Words of 6'), findsNothing);
+      expect(find.text('Words of 4'), findsOneWidget);
+      await waitOutToast(tester);
+
+      // The first shown, its reply still says it's hidden.
+      await tester.tap(find.text('Show'));
+      await tester.pump();
+      expect(find.text('Words of 5'), findsOneWidget);
+      await tester.longPress(find.text('Hidden · In a hidden conversation'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stop hiding conversation'));
+      await tester.pumpAndSettle();
+      expect(watched.threadMemory(1)!.hiddenConversations, isEmpty);
+      expect(find.text('Words of 6'), findsOneWidget);
       await waitOutToast(tester);
     });
 

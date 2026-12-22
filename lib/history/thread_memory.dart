@@ -12,6 +12,7 @@ class ThreadMemory {
     Map<int, int>? primaryParents,
     Set<int>? hiddenPosts,
     Set<String>? hiddenIds,
+    Set<int>? hiddenConversations,
     this.topPost,
     this.topPath,
     this.topAlignment,
@@ -22,6 +23,7 @@ class ThreadMemory {
        primaryParents = primaryParents ?? <int, int>{},
        hiddenPosts = hiddenPosts ?? <int>{},
        hiddenIds = hiddenIds ?? <String>{},
+       hiddenConversations = hiddenConversations ?? <int>{},
        lastRead = lastRead ?? DateTime.now(),
        changedAt = changedAt ?? lastRead ?? DateTime.now();
 
@@ -39,6 +41,9 @@ class ThreadMemory {
       ),
       hiddenPosts: (json['hidden'] as List<dynamic>?)?.cast<int>().toSet(),
       hiddenIds: (json['hiddenIds'] as List<dynamic>?)?.cast<String>().toSet(),
+      hiddenConversations: (json['hiddenConversations'] as List<dynamic>?)
+          ?.cast<int>()
+          .toSet(),
       topPost: json['topPost'] as int?,
       topPath: json['topPath'] as String?,
       topAlignment: (json['topAlignment'] as num?)?.toDouble(),
@@ -79,6 +84,9 @@ class ThreadMemory {
   final Set<int> hiddenPosts;
   final Set<String> hiddenIds;
 
+  /// Posts hidden along with every reply below them, those to come as well.
+  final Set<int> hiddenConversations;
+
   /// The row at the top of the screen, and how far down the screen it starts.
   int? topPost;
   String? topPath;
@@ -105,6 +113,8 @@ class ThreadMemory {
       },
       if (hiddenPosts.isNotEmpty) 'hidden': hiddenPosts.toList(),
       if (hiddenIds.isNotEmpty) 'hiddenIds': hiddenIds.toList(),
+      if (hiddenConversations.isNotEmpty)
+        'hiddenConversations': hiddenConversations.toList(),
       if (topPost != null) 'topPost': topPost,
       if (topPath != null) 'topPath': topPath,
       if (topAlignment != null) 'topAlignment': topAlignment,
@@ -161,6 +171,7 @@ class ThreadMemory {
       primaryParents: Map<int, int>.of(newer.primaryParents),
       hiddenPosts: Set<int>.of(newer.hiddenPosts),
       hiddenIds: Set<String>.of(newer.hiddenIds),
+      hiddenConversations: Set<int>.of(newer.hiddenConversations),
       topPost: newer.topPost,
       topPath: newer.topPath,
       topAlignment: newer.topAlignment,

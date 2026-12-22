@@ -49,6 +49,11 @@ now download its own updates.
 - **Hold a post, then tap Reply.** 4chan's own page opens over the thread, with
   the post already quoted
 
+### 🙈 Hide a whole conversation
+
+- **Hold a post, then tap Hide conversation.** The post and every reply below it
+  are hidden, and so are replies still to come. Hold any of them to stop
+
 ### ✅ See what's already in Photos
 
 - **A check on the button.** In the gallery, Save to Photos shows a check for
@@ -96,5 +101,6 @@ now download its own updates.
 
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
 ideas, to @potat0-te for reporting the back gesture (#106) and the ideas for
-updates inside the app (#107), a more discreet NSFW switch (#109) and replying
-(#110), and to everyone who answered the polls on the Boards tab.
+updates inside the app (#107), a more discreet NSFW switch (#109), replying
+(#110) and hiding conversations (#112), and to everyone who answered the polls
+on the Boards tab.

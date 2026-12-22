@@ -178,16 +178,12 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     }
   }
 
-  /// What's hidden in [thread]: the posts and IDs hidden there, and the
-  /// filters from Settings.
-  PostHiding get hiding {
-    final memory = _watched.threadMemory(thread.number);
-    return PostHiding(
-      filters: _settings.postFilters,
-      posts: memory?.hiddenPosts ?? const <int>{},
-      ids: memory?.hiddenIds ?? const <String>{},
-    );
-  }
+  /// What's hidden in [thread]: the posts, IDs and conversations hidden
+  /// there, and the filters from Settings.
+  PostHiding get hiding => PostHiding.of(
+    _watched.threadMemory(thread.number),
+    filters: _settings.postFilters,
+  );
 
   // A post or ID hidden here or on a page above, or a filter changed.
   void _onHidingMaybeChanged() {
@@ -265,7 +261,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
         !identical(_settings.postFilters, _listedFilters) ||
         _watched.hidingChanges != _listedHidingChanges) {
       _filteredPosts = thread.posts;
-      hiddenReasons = hiding.reasonsIn(thread.posts);
+      hiddenReasons = hiding.reasonsIn(thread.posts, quotes: thread.quotes);
     }
     _listedFilters = _settings.postFilters;
     _listedHidingChanges = _watched.hidingChanges;

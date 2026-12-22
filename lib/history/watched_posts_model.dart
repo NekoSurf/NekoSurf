@@ -353,6 +353,18 @@ class WatchedPostsProvider
     _changeHiding(hidden ? ids.add(id) : ids.remove(id));
   }
 
+  /// Hides [post] in [thread] with every reply below it.
+  void hideConversation(int thread, int post) =>
+      _changeHiding(_memoryOf(thread).hiddenConversations.add(post));
+
+  /// Stops hiding the conversations in [thread] that start at [posts].
+  void showConversations(int thread, Set<int> posts) {
+    final Set<int> hidden = _memoryOf(thread).hiddenConversations;
+    final int before = hidden.length;
+    hidden.removeAll(posts);
+    _changeHiding(hidden.length != before);
+  }
+
   void _changeHiding(bool changed) {
     if (changed) {
       _hidingChanges++;
@@ -467,7 +479,9 @@ class WatchedPostsProvider
     bool hidingChanged = false;
     bool hidesAny(ThreadMemory? memory) =>
         memory != null &&
-        (memory.hiddenPosts.isNotEmpty || memory.hiddenIds.isNotEmpty);
+        (memory.hiddenPosts.isNotEmpty ||
+            memory.hiddenIds.isNotEmpty ||
+            memory.hiddenConversations.isNotEmpty);
     for (final SyncChange change in changes) {
       final int? thread = int.tryParse(change.key ?? '');
       if (thread == null) {
@@ -510,7 +524,11 @@ class WatchedPostsProvider
       hidingChanged |= here == null
           ? hidesAny(merged)
           : !setEquals(here.hiddenPosts, merged.hiddenPosts) ||
-                !setEquals(here.hiddenIds, merged.hiddenIds);
+                !setEquals(here.hiddenIds, merged.hiddenIds) ||
+                !setEquals(
+                  here.hiddenConversations,
+                  merged.hiddenConversations,
+                );
       _threadMemory[thread] = merged;
       changed = true;
     }

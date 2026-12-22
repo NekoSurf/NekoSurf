@@ -132,11 +132,9 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
     if (found != null && identical(found.$1, posts)) {
       return found.$2;
     }
-    final memory = watched.threadMemory(thread.no);
-    final Map<int, String> hidden = PostHiding(
+    final Map<int, String> hidden = PostHiding.of(
+      watched.threadMemory(thread.no),
       filters: settings.postFilters,
-      posts: memory?.hiddenPosts ?? const <int>{},
-      ids: memory?.hiddenIds ?? const <String>{},
     ).reasonsIn(posts);
     final List<Post> media = <Post>[
       for (final Post post in posts)

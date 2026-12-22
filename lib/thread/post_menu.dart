@@ -20,7 +20,7 @@ const int _textFilterLength = 80;
 
 /// What holding [post] offers: saving or sharing its file, replying to it on
 /// 4chan's page, the other posts by its ID, and hiding it or posts like
-/// it, or no longer hiding them. [anchor] is the post, which lifts off the
+/// it, or its whole conversation, or no longer hiding them. [anchor] is the post, which lifts off the
 /// page as [preview] builds it, with the menu under it.
 ///
 /// Completes once the menu has gone.
@@ -66,6 +66,12 @@ Future<void> showPostMenu(
   }
 
   final bool isPostHidden = memory?.hiddenPosts.contains(post.no) ?? false;
+  // Hidden with the conversation it's in, it stops with that.
+  final Set<int> hiddenConversations = PostHiding.of(
+    memory,
+    filters: const <PostFilter>[],
+  ).conversationsOf(post.no, thread.quotes);
+  final bool hasReplies = (thread.replyCounts[post.no] ?? 0) > 0;
   final bool isIdHidden =
       id != null && (memory?.hiddenIds.contains(id) ?? false);
   final int idPosts = id == null ? 0 : thread.postsById[id]?.length ?? 0;
@@ -155,6 +161,22 @@ Future<void> showPostMenu(
               post.no,
               hidden: !isPostHidden,
             );
+          },
+        ),
+      if (hiddenConversations.isNotEmpty)
+        DashMenuEntry(
+          title: 'Stop hiding conversation',
+          icon: CupertinoIcons.eye,
+          onPressed: () =>
+              watched.showConversations(thread.number, hiddenConversations),
+        )
+      else if (post.no != thread.number && hasReplies)
+        DashMenuEntry(
+          title: 'Hide conversation',
+          icon: CupertinoIcons.bubble_left_bubble_right,
+          onPressed: () {
+            showToast(anchor, 'Hidden with every reply to it');
+            watched.hideConversation(thread.number, post.no);
           },
         ),
       if (id != null)
