@@ -35,10 +35,9 @@ String thumbnail(String board, int? tim) => _boardFile(board, '${tim}s.jpg');
 /// The thread on 4chan's website, to share or open in a browser.
 String threadPage(String board, int thread) => '$_site/$board/thread/$thread';
 
-/// The thread on 4chan's website with its reply form started, quoting [post]:
-/// 4chan's own page fills in the quote for a link ending in `#q` and the post.
-String replyPage(String board, int thread, int post) =>
-    '${threadPage(board, thread)}#q$post';
+/// The thread on 4chan's website, at [post].
+String postPage(String board, int thread, int post) =>
+    '${threadPage(board, thread)}#p$post';
 
 /// 4chan's search page.
 Uri find({String query = '', int offset = 0}) {

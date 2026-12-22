@@ -1,6 +1,5 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/chan/post.dart';
-import 'package:flutter_chan/chan/urls.dart' as urls;
 import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/saved/photos_record.dart';
 import 'package:flutter_chan/saved/post_media_actions.dart';
@@ -8,10 +7,10 @@ import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
 import 'package:flutter_chan/thread/posts_by_id_page.dart';
+import 'package:flutter_chan/thread/reply_sheet.dart';
 import 'package:flutter_chan/thread/thread_posts.dart';
 import 'package:flutter_chan/ui/back_swipe_route.dart';
 import 'package:flutter_chan/ui/dash_menu.dart';
-import 'package:flutter_chan/ui/open_url.dart';
 import 'package:flutter_chan/ui/toast.dart';
 import 'package:provider/provider.dart';
 
@@ -20,7 +19,7 @@ import 'package:provider/provider.dart';
 const int _textFilterLength = 80;
 
 /// What holding [post] offers: saving or sharing its file, replying to it on
-/// 4chan's website, the other posts by its ID, and hiding it or posts like
+/// 4chan's page, the other posts by its ID, and hiding it or posts like
 /// it, or no longer hiding them. [anchor] is the post, which lifts off the
 /// page as [preview] builds it, with the menu under it.
 ///
@@ -121,11 +120,13 @@ Future<void> showPostMenu(
         const DashMenuDivider(),
       ],
       DashMenuEntry(
-        title: 'Reply in browser',
+        title: 'Reply',
         icon: CupertinoIcons.arrowshape_turn_up_left,
-        onPressed: () => openUrl(
-          urls.replyPage(thread.board, thread.number, post.no),
-          inBrowserApp: true,
+        onPressed: () => showReplySheet(
+          anchor,
+          board: thread.board,
+          thread: thread.number,
+          post: post.no,
         ),
       ),
       if (id != null)

@@ -36,7 +36,9 @@
 	<key>NSAppleMusicUsageDescription</key>
 	<string>$(PRODUCT_NAME) requires to play music.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>$(PRODUCT_NAME) requires access to your phone’s camera.</string>
+	<string>$(PRODUCT_NAME) uses the camera when you take a photo or video to post on 4chan.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>$(PRODUCT_NAME) records sound when you take a video to post on 4chan.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>$(PRODUCT_NAME) needs permission to save media to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

@@ -18,6 +18,7 @@ import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/saved/give_media.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
+import 'package:flutter_chan/thread/reply_sheet.dart';
 import 'package:flutter_chan/thread/resume_place.dart';
 import 'package:flutter_chan/thread/thread_digest.dart';
 import 'package:flutter_chan/thread/thread_digest_sheet.dart';
@@ -823,222 +824,232 @@ class _ThreadPageState extends State<ThreadPage>
     );
     // With a keyboard: the arrows, or J and K, go post by post; ⌘ with
     // them, to the ends; ⌘R refreshes.
-    return CheckedBrowserLayer(
-      browser: _archiveBrowser,
-      title: 'Complete the check to look in archived.moe',
-      child: PageKeys(
-        bindings: keyBindings({
-          [
-            const SingleActivator(LogicalKeyboardKey.arrowDown),
-            const SingleActivator(LogicalKeyboardKey.keyJ),
-          ]: () =>
-              stepRows(1),
-          [
-            const SingleActivator(LogicalKeyboardKey.arrowUp),
-            const SingleActivator(LogicalKeyboardKey.keyK),
-          ]: () =>
-              stepRows(-1),
-          withCommand(LogicalKeyboardKey.arrowUp): () =>
-              scrollToRow(0, alignment: 0),
-          withCommand(LogicalKeyboardKey.arrowDown): scrollToEnd,
-          withCommand(LogicalKeyboardKey.keyR): _refresh,
-          [const SingleActivator(LogicalKeyboardKey.keyN)]: goToNextUnread,
-          withCommand(LogicalKeyboardKey.keyF): _openSearch,
-        }),
-        child: DashBarScaffold(
-          title: _title,
-          onScrollToTop: () => scrollToRow(0, alignment: 0),
-          subtitle: _threadStatus,
-          actions: [
-            if (thread.media.isNotEmpty)
-              DashIconButton(
-                label: 'Gallery',
-                icon: const Icon(CupertinoIcons.square_grid_2x2),
-                onPressed: _openGallery,
-              ),
-            BookmarkButton(bookmark: Bookmark.fromPost(_opening)),
-            Builder(
-              builder: (BuildContext menuButton) => DashMenuButton(
-                menuChildren: [
-                  if (thread.posts.isNotEmpty)
+    return NotificationListener<ReplyPosted>(
+      onNotification: (_) {
+        unawaited(_refresh());
+        return true;
+      },
+      child: CheckedBrowserLayer(
+        browser: _archiveBrowser,
+        title: 'Complete the check to look in archived.moe',
+        child: PageKeys(
+          bindings: keyBindings({
+            [
+              const SingleActivator(LogicalKeyboardKey.arrowDown),
+              const SingleActivator(LogicalKeyboardKey.keyJ),
+            ]: () =>
+                stepRows(1),
+            [
+              const SingleActivator(LogicalKeyboardKey.arrowUp),
+              const SingleActivator(LogicalKeyboardKey.keyK),
+            ]: () =>
+                stepRows(-1),
+            withCommand(LogicalKeyboardKey.arrowUp): () =>
+                scrollToRow(0, alignment: 0),
+            withCommand(LogicalKeyboardKey.arrowDown): scrollToEnd,
+            withCommand(LogicalKeyboardKey.keyR): _refresh,
+            [const SingleActivator(LogicalKeyboardKey.keyN)]: goToNextUnread,
+            withCommand(LogicalKeyboardKey.keyF): _openSearch,
+          }),
+          child: DashBarScaffold(
+            title: _title,
+            onScrollToTop: () => scrollToRow(0, alignment: 0),
+            subtitle: _threadStatus,
+            actions: [
+              if (thread.media.isNotEmpty)
+                DashIconButton(
+                  label: 'Gallery',
+                  icon: const Icon(CupertinoIcons.square_grid_2x2),
+                  onPressed: _openGallery,
+                ),
+              BookmarkButton(bookmark: Bookmark.fromPost(_opening)),
+              Builder(
+                builder: (BuildContext menuButton) => DashMenuButton(
+                  menuChildren: [
+                    if (thread.posts.isNotEmpty)
+                      DashMenuEntry(
+                        title: 'Search',
+                        icon: CupertinoIcons.search,
+                        onPressed: _openSearch,
+                      ),
+                    if (_digestAvailability != DigestAvailability.unsupported &&
+                        thread.posts.length > 1)
+                      DashMenuEntry(
+                        title: 'Summarize',
+                        icon: CupertinoIcons.sparkles,
+                        onPressed: _summarize,
+                      ),
                     DashMenuEntry(
-                      title: 'Search',
-                      icon: CupertinoIcons.search,
-                      onPressed: _openSearch,
-                    ),
-                  if (_digestAvailability != DigestAvailability.unsupported &&
-                      thread.posts.length > 1)
-                    DashMenuEntry(
-                      title: 'Summarize',
-                      icon: CupertinoIcons.sparkles,
-                      onPressed: _summarize,
-                    ),
-                  DashMenuEntry(
-                    title: 'Share',
-                    icon: CupertinoIcons.share,
-                    onPressed: () => shareLink(
-                      Uri.parse(urls.threadPage(widget.board, widget.thread)),
-                      from: ShareAnchor(menuButton),
-                    ),
-                  ),
-                  DashMenuEntry(
-                    title: 'Open in browser',
-                    icon: CupertinoIcons.globe,
-                    onPressed: () {
-                      openUrl(urls.threadPage(widget.board, widget.thread));
-                    },
-                  ),
-                  DashMenuEntry(
-                    title: 'Refresh',
-                    icon: CupertinoIcons.arrow_clockwise,
-                    onPressed: _refresh,
-                  ),
-                  if (_isGone && _canLookInArchives)
-                    DashMenuEntry(
-                      title: _lookInArchivesTitle,
-                      icon: CupertinoIcons.archivebox,
-                      onPressed: _lookInArchives,
-                    ),
-                  if (_offline.saving == null && thread.posts.isNotEmpty)
-                    DashMenuEntry(
-                      title: _offline.saved
-                          ? 'Update offline copy'
-                          : 'Save for Offline',
-                      icon: CupertinoIcons.arrow_down_circle,
-                      onPressed: _saveOffline,
-                    ),
-                  if (_offline.saved && _offline.saving == null)
-                    DashMenuEntry(
-                      title: 'Remove offline copy',
-                      icon: CupertinoIcons.trash,
-                      isDestructive: true,
-                      onPressed: () => OfflineThreads.instance.remove(
-                        widget.board,
-                        widget.thread,
+                      title: 'Share',
+                      icon: CupertinoIcons.share,
+                      onPressed: () => shareLink(
+                        Uri.parse(urls.threadPage(widget.board, widget.thread)),
+                        from: ShareAnchor(menuButton),
                       ),
                     ),
-                  if (hasUnseen)
                     DashMenuEntry(
-                      title: 'Mark all as read',
-                      icon: CupertinoIcons.checkmark_alt,
-                      onPressed: () => _watched.markThreadSeen(widget.thread),
+                      title: 'Open in browser',
+                      icon: CupertinoIcons.globe,
+                      onPressed: () {
+                        openUrl(urls.threadPage(widget.board, widget.thread));
+                      },
                     ),
-                  DashMenuEntry(
-                    title: 'Scroll to top',
-                    icon: CupertinoIcons.arrow_up,
-                    onPressed: () {
-                      scrollToRow(0, alignment: 0);
-                    },
-                  ),
-                  DashMenuEntry(
-                    title: 'Scroll to bottom',
-                    icon: CupertinoIcons.arrow_down,
-                    onPressed: scrollToEnd,
-                  ),
-                ],
-              ),
-            ),
-          ],
-          body: ListenableBuilder(
-            listenable: _loader,
-            builder: (BuildContext context, _) {
-              final Object? error = _loader.openError;
-              if (_loader.isOpening) {
-                return const Center(child: CupertinoActivityIndicator());
-              }
-              if (error is ThreadNotFound) {
-                return ReloadWidget(
-                  onReload: loadThread,
-                  icon: CupertinoIcons.trash,
-                  title: 'Thread not found',
-                  message: _canLookInArchives
-                      ? "It's gone from 4chan, but an archive might still "
-                            'have it.'
-                      : 'It was deleted or has dropped out of the archive.',
-                  secondaryLabel: !_canLookInArchives
-                      ? 'Open on 4chan'
-                      : _lookingInArchives
-                      ? 'Looking in archives…'
-                      : 'Look in archives',
-                  onSecondary: !_canLookInArchives
-                      ? () => openUrl(
-                          urls.threadPage(widget.board, widget.thread),
-                        )
-                      : _lookInArchives,
-                );
-              }
-              if (error != null) {
-                return ReloadWidget.forError(error, onReload: loadThread);
-              }
-              if (!_didRestorePlace) {
-                _didRestorePlace = true;
-                // Once the list is there to be told.
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) {
-                    _restorePlace();
-                  }
-                });
-              }
-
-              // Hidden until it's back in place, so it doesn't show the top of
-              // the thread on its way. Always there, as adding it later would
-              // start the list over.
-              return Stack(
-                fit: StackFit.expand,
-                children: [
-                  IgnorePointer(
-                    ignoring: !_isListShown,
-                    child: Opacity(
-                      opacity: _isListShown ? 1 : 0,
-                      child: buildRowList(showsBack: !_searchOpen),
+                    DashMenuEntry(
+                      title: 'Refresh',
+                      icon: CupertinoIcons.arrow_clockwise,
+                      onPressed: _refresh,
                     ),
-                  ),
-                  if (!_isListShown)
-                    const Center(child: CupertinoActivityIndicator()),
-                  if (_isListShown && _searchOpen)
-                    Positioned(
-                      left:
-                          readableInset(MediaQuery.sizeOf(context).width) + 10,
-                      right:
-                          readableInset(MediaQuery.sizeOf(context).width) + 10,
-                      // Above the keyboard while it's up.
-                      bottom:
-                          max(
-                            MediaQuery.viewInsetsOf(context).bottom,
-                            MediaQuery.paddingOf(context).bottom,
-                          ) +
-                          10,
-                      child: ThreadSearchBar(
-                        key: _searchBar,
-                        search: _currentSearch,
-                        canAsk:
-                            _digestAvailability == DigestAvailability.available,
-                        onResults: showSearchResults,
-                        onGoTo: (int post) => goToPost(post),
-                        onAsk: _ask,
-                        onClose: _closeSearch,
+                    if (_isGone && _canLookInArchives)
+                      DashMenuEntry(
+                        title: _lookInArchivesTitle,
+                        icon: CupertinoIcons.archivebox,
+                        onPressed: _lookInArchives,
                       ),
-                    ),
-                  if (_isListShown && unread > 0 && !_searchOpen)
-                    Positioned(
-                      // In the column the posts keep to, in a wide window.
-                      right:
-                          readableInset(MediaQuery.sizeOf(context).width) + 16,
-                      bottom: MediaQuery.paddingOf(context).bottom + 16,
-                      // The arrow says which way it goes, from what's on
-                      // screen.
-                      child: ValueListenableBuilder<int>(
-                        valueListenable: rowAtLine,
-                        builder: (context, _, _) => _NextUnreadButton(
-                          count: unread,
-                          up: nextUnreadIsAbove,
-                          onPressed: goToNextUnread,
+                    if (_offline.saving == null && thread.posts.isNotEmpty)
+                      DashMenuEntry(
+                        title: _offline.saved
+                            ? 'Update offline copy'
+                            : 'Save for Offline',
+                        icon: CupertinoIcons.arrow_down_circle,
+                        onPressed: _saveOffline,
+                      ),
+                    if (_offline.saved && _offline.saving == null)
+                      DashMenuEntry(
+                        title: 'Remove offline copy',
+                        icon: CupertinoIcons.trash,
+                        isDestructive: true,
+                        onPressed: () => OfflineThreads.instance.remove(
+                          widget.board,
+                          widget.thread,
                         ),
                       ),
+                    if (hasUnseen)
+                      DashMenuEntry(
+                        title: 'Mark all as read',
+                        icon: CupertinoIcons.checkmark_alt,
+                        onPressed: () => _watched.markThreadSeen(widget.thread),
+                      ),
+                    DashMenuEntry(
+                      title: 'Scroll to top',
+                      icon: CupertinoIcons.arrow_up,
+                      onPressed: () {
+                        scrollToRow(0, alignment: 0);
+                      },
                     ),
-                ],
-              );
-            },
+                    DashMenuEntry(
+                      title: 'Scroll to bottom',
+                      icon: CupertinoIcons.arrow_down,
+                      onPressed: scrollToEnd,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            body: ListenableBuilder(
+              listenable: _loader,
+              builder: (BuildContext context, _) {
+                final Object? error = _loader.openError;
+                if (_loader.isOpening) {
+                  return const Center(child: CupertinoActivityIndicator());
+                }
+                if (error is ThreadNotFound) {
+                  return ReloadWidget(
+                    onReload: loadThread,
+                    icon: CupertinoIcons.trash,
+                    title: 'Thread not found',
+                    message: _canLookInArchives
+                        ? "It's gone from 4chan, but an archive might still "
+                              'have it.'
+                        : 'It was deleted or has dropped out of the archive.',
+                    secondaryLabel: !_canLookInArchives
+                        ? 'Open on 4chan'
+                        : _lookingInArchives
+                        ? 'Looking in archives…'
+                        : 'Look in archives',
+                    onSecondary: !_canLookInArchives
+                        ? () => openUrl(
+                            urls.threadPage(widget.board, widget.thread),
+                          )
+                        : _lookInArchives,
+                  );
+                }
+                if (error != null) {
+                  return ReloadWidget.forError(error, onReload: loadThread);
+                }
+                if (!_didRestorePlace) {
+                  _didRestorePlace = true;
+                  // Once the list is there to be told.
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      _restorePlace();
+                    }
+                  });
+                }
+
+                // Hidden until it's back in place, so it doesn't show the top of
+                // the thread on its way. Always there, as adding it later would
+                // start the list over.
+                return Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    IgnorePointer(
+                      ignoring: !_isListShown,
+                      child: Opacity(
+                        opacity: _isListShown ? 1 : 0,
+                        child: buildRowList(showsBack: !_searchOpen),
+                      ),
+                    ),
+                    if (!_isListShown)
+                      const Center(child: CupertinoActivityIndicator()),
+                    if (_isListShown && _searchOpen)
+                      Positioned(
+                        left:
+                            readableInset(MediaQuery.sizeOf(context).width) +
+                            10,
+                        right:
+                            readableInset(MediaQuery.sizeOf(context).width) +
+                            10,
+                        // Above the keyboard while it's up.
+                        bottom:
+                            max(
+                              MediaQuery.viewInsetsOf(context).bottom,
+                              MediaQuery.paddingOf(context).bottom,
+                            ) +
+                            10,
+                        child: ThreadSearchBar(
+                          key: _searchBar,
+                          search: _currentSearch,
+                          canAsk:
+                              _digestAvailability ==
+                              DigestAvailability.available,
+                          onResults: showSearchResults,
+                          onGoTo: (int post) => goToPost(post),
+                          onAsk: _ask,
+                          onClose: _closeSearch,
+                        ),
+                      ),
+                    if (_isListShown && unread > 0 && !_searchOpen)
+                      Positioned(
+                        // In the column the posts keep to, in a wide window.
+                        right:
+                            readableInset(MediaQuery.sizeOf(context).width) +
+                            16,
+                        bottom: MediaQuery.paddingOf(context).bottom + 16,
+                        // The arrow says which way it goes, from what's on
+                        // screen.
+                        child: ValueListenableBuilder<int>(
+                          valueListenable: rowAtLine,
+                          builder: (context, _, _) => _NextUnreadButton(
+                            count: unread,
+                            up: nextUnreadIsAbove,
+                            onPressed: goToNextUnread,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),

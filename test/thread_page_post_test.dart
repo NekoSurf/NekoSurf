@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hide this post'), findsOneWidget);
-    expect(find.text('Reply in browser'), findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
     // Without a file, nothing to save.
     expect(find.text('Save'), findsNothing);
     expect(find.text('Save to Photos'), findsNothing);
@@ -159,7 +159,7 @@ void main() {
     expect(find.text('Save'), findsOneWidget);
     expect(find.text('Save to Photos'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
-    expect(find.text('Reply in browser'), findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
   });
 
   group('folded', () {

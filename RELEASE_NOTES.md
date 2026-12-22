@@ -43,10 +43,10 @@ now download its own updates.
   and in the feed
 - **Or hold a thread.** Highlight its title from the menu
 
-### ↩️ Reply in your browser
+### ↩️ Reply from the app
 
-- **Hold a post, then tap Reply in browser.** The thread opens in your browser
-  with 4chan's reply form started and the post already quoted
+- **Hold a post, then tap Reply.** 4chan's own page opens over the thread,
+  with its reply form started and the post already quoted
 
 ### ✅ See what's already in Photos
 
