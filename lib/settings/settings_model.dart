@@ -416,6 +416,11 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
   /// This device's own: not synced.
   late final Setting<bool> fullscreenMuted = _bool('fullscreenMuted', false);
 
+  /// In a window wide enough, threads open beside the list they're opened
+  /// from; off, over it, as wide as the window. This device's own, as it
+  /// depends on its screen: not synced.
+  late final Setting<bool> threadsBesideList = _bool('threadsBesideList', true);
+
   /// The fullscreen viewer shows a row of the others' thumbnails at the
   /// bottom, to jump to one.
   late final Setting<bool> viewerThumbnails = _bool('viewerThumbnails', true);

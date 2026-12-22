@@ -12,7 +12,8 @@ import 'package:flutter_chan/ui/window_size.dart';
 /// to a column on the left, and the thread slides in beside it, where
 /// threads opened from the list take each other's place. Going back from the
 /// thread gives the list the page again, and the thread slides out over it.
-/// Narrower, threads open over the list as on a phone.
+/// Narrower, or with [DestinationPages.besideList] off, threads open over
+/// the list as on a phone.
 ///
 /// Beside the tabs' sidebar, the sidebar folds away while a thread is open
 /// if the two only fit without it (see [SideBarFold]).
@@ -260,7 +261,8 @@ class _MasterDetailState extends State<MasterDetail> {
     final Widget master = KeyedSubtree(key: _masterKey, child: widget.master);
     // Without the app's pages (as in a test of just this page), there's
     // nothing to show in a pane.
-    if (DestinationPages.maybeOf(context) == null) {
+    final DestinationPages? pages = DestinationPages.maybeOf(context);
+    if (pages == null) {
       return master;
     }
 
@@ -307,6 +309,12 @@ class _MasterDetailState extends State<MasterDetail> {
           }
           _movedOut = null;
           final bool open = _paneCanPop;
+          // Turned off in Settings: threads open over the list. One in the
+          // pane already stays there till it's closed.
+          if (!pages.besideList && !open) {
+            _foldSideBar(sideBar, false);
+            return master;
+          }
           // A thread fits beside the list only without the sidebar: it folds
           // away while one's open, and comes back with the list alone.
           final bool withoutSideBar = besideSideBar < MasterDetail.minWidth;

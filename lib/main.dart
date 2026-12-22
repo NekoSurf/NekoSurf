@@ -424,6 +424,9 @@ class _AppWithThemeState extends State<AppWithTheme>
       // Beyond this, fixed-size cards and rows cut their text off.
       builder: (context, child) => DestinationPages(
         pageFor: destinationPage,
+        besideList: context.select<SettingsProvider, bool>(
+          (s) => s.threadsBesideList.value,
+        ),
         child: MediaQuery.withClampedTextScaling(
           maxScaleFactor: 1.3,
           child: Theme(

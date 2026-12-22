@@ -36,17 +36,22 @@ class DestinationPages extends InheritedWidget {
   const DestinationPages({
     super.key,
     required this.pageFor,
+    this.besideList = true,
     required super.child,
   });
 
   final Widget Function(Destination destination) pageFor;
+
+  /// Whether a list gets that pane where there's room for it; without, a
+  /// thread opens over the list, as wide as the window.
+  final bool besideList;
 
   static DestinationPages? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<DestinationPages>();
 
   @override
   bool updateShouldNotify(DestinationPages oldWidget) =>
-      pageFor != oldWidget.pageFor;
+      pageFor != oldWidget.pageFor || besideList != oldWidget.besideList;
 }
 
 /// Around a list with a pane beside it (see MasterDetail in

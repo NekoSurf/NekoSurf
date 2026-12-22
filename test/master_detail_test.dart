@@ -56,9 +56,10 @@ class _ThreadPageState extends State<_ThreadPage> {
 
 /// A list of two threads, with the app's way of opening them; with
 /// [besideSideBar], beside a sidebar as the app's tabs have it.
-Widget _app({bool besideSideBar = false}) {
+Widget _app({bool besideSideBar = false, bool besideList = true}) {
   return DestinationPages(
     pageFor: _pageFor,
+    besideList: besideList,
     child: CupertinoApp(
       onGenerateRoute: (RouteSettings settings) {
         final Object? destination = settings.arguments;
@@ -214,6 +215,28 @@ void main() {
       tester.getTopLeft(find.text('Thread 2')).dx,
       greaterThan(MasterDetail.masterWidth),
     );
+  });
+
+  testWidgets('turned off, a thread opens over the list even in a wide '
+      'window, and one already beside it stays till closed', (tester) async {
+    windowOf(tester, const Size(1376, 1032));
+    await tester.pumpWidget(_app());
+    await tester.tap(find.text('Open 1'));
+    await tester.pumpAndSettle();
+
+    await tester.pumpWidget(_app(besideList: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Thread 1'), findsOneWidget);
+    expect(find.text('Open 1'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Thread 1'), findsNothing);
+
+    await tester.tap(find.text('Open 2'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open 2'), findsNothing);
+    expect(tester.getSize(_pageOf('Thread 2')).width, 1376);
   });
 
   testWidgets('on an iPhone Duo open, a thread opens beside the list in '

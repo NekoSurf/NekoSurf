@@ -40,7 +40,7 @@ void main() {
     addTearDown(watched.dispose);
 
     // Tall enough for the whole page, so every row can be tapped.
-    await tester.binding.setSurfaceSize(const Size(400, 6800));
+    await tester.binding.setSurfaceSize(const Size(400, 7600));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       MultiProvider(

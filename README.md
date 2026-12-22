@@ -64,7 +64,7 @@
 
 ### 🖥️ On iPad, iPhone Duo, tablets and phones on their side
 
-- In a wide window, the tabs move down the side, and threads open beside the board, bookmarks, history or search they're picked from, so you can read one and pick the next; on a phone on its side, the tabs fold away while a thread is open beside your bookmarks
+- In a wide window, the tabs move down the side, and threads open beside the board, bookmarks, history or search they're picked from, so you can read one and pick the next (or, set in Settings, full screen); on a phone on its side, the tabs fold away while a thread is open beside your bookmarks
 - Lists and threads keep to a column you can read, and a tall image fits on the screen
 - With a trackpad or mouse, right-click for the menu that holding opens; with a keyboard, the arrows or J and K go post by post, N jumps to the next unread post, Cmd+R refreshes, Cmd+F searches a board or thread, Cmd+1 to Cmd+4 switch tabs, and Esc goes back
 

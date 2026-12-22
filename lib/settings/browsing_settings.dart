@@ -239,6 +239,18 @@ class BrowsingSettings extends StatelessWidget {
               ),
             ),
             SettingsRow(
+              icon: CupertinoIcons.sidebar_left,
+              color: const Color(0xFF38BDF8),
+              title: 'Open beside the list',
+              subtitle:
+                  'When the window is wide enough, like on an iPad; off, '
+                  'threads open full screen',
+              trailing: SettingsSwitch(
+                value: settings.threadsBesideList.value,
+                onChanged: settings.threadsBesideList.set,
+              ),
+            ),
+            SettingsRow(
               icon: CupertinoIcons.list_bullet_indent,
               color: const Color(0xFFA78BFA),
               title: 'Layout',

@@ -54,6 +54,11 @@ now download its own updates.
 - **Hold a post, then tap Hide conversation.** The post and every reply below it
   are hidden, and so are replies still to come. Hold any of them to stop
 
+### 🖥️ Threads full screen on iPad
+
+- **Not beside the list.** Turn off Settings → Threads → Open beside the list,
+  and threads take the whole window
+
 ### ✅ See what's already in Photos
 
 - **A check on the button.** In the gallery, Save to Photos shows a check for
