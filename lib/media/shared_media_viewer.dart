@@ -497,8 +497,11 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                 curve: Curves.easeOutCubic,
                 left: 0,
                 right: 0,
-                // Above a video's controls, which keep the bottom inset.
-                bottom: _controlsUnder ? _controlsHeight : 0,
+                // Right above a video's bar, over the fade on top of it; the
+                // controls keep the bottom inset.
+                bottom: _controlsUnder
+                    ? max(0, _controlsHeight - _VideoControls.fade)
+                    : 0,
                 child: _Chrome(
                   visible: _chromeVisible && !_isImageZoomed,
                   hiddenOffset: 0.3,
@@ -999,6 +1002,9 @@ class _VideoControls extends StatelessWidget {
   final bool autoAdvance;
   final VoidCallback onToggleAutoAdvance;
 
+  /// How far the darkening reaches above the bar.
+  static const double fade = 44;
+
   @override
   Widget build(BuildContext context) {
     final EdgeInsets safe = MediaQuery.paddingOf(context);
@@ -1009,7 +1015,7 @@ class _VideoControls extends StatelessWidget {
     return Container(
       padding: EdgeInsets.fromLTRB(
         safe.left + 12,
-        44,
+        fade,
         safe.right + 12,
         safe.bottom + 12,
       ),
