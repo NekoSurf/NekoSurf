@@ -8,7 +8,13 @@ OverlayEntry? _current;
 /// above the page without taking taps, so the screen stays usable under it.
 void showToast(BuildContext context, String message) {
   _current?.remove();
-  final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+  final OverlayState overlay = switch (context) {
+    // The app's navigator, for what outlives the page that began it: its
+    // overlay is below it.
+    StatefulElement(state: NavigatorState(overlay: final OverlayState own)) =>
+      own,
+    _ => Overlay.of(context, rootOverlay: true),
+  };
   late final OverlayEntry entry;
   entry = OverlayEntry(
     builder: (context) => _Toast(

@@ -201,19 +201,29 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
     }
   }
 
-  /// Saves [post]'s upload in a file called [fileName].
-  Future<void> save(Post post, {required String fileName}) async {
+  /// Saves [post]'s upload in a file called [fileName]; [patient] as in
+  /// [downloadInto]. [onProgress] hears what [saves] shows.
+  Future<void> save(
+    Post post, {
+    required String fileName,
+    SaveProgress? onProgress,
+    bool patient = false,
+  }) async {
     final String id = post.uploadId;
     if (contains(id)) {
       return;
     }
-    await saves.run(id, (SaveProgress onProgress) async {
+    await saves.run(id, (SaveProgress shown) async {
       final SavedFolders folders = await openSavedFolders();
       final SavedAttachment attachment = (await downloadToSaved(
         folders,
         post,
         diskName: fileName,
-        onProgress: onProgress,
+        onProgress: (double? progress) {
+          shown(progress);
+          onProgress?.call(progress);
+        },
+        patient: patient,
       )).addedAtTime(DateTime.now());
       _insert(attachment);
       _sync.put(savedSyncItem(attachment, folders));

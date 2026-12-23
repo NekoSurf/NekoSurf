@@ -155,13 +155,15 @@ Future<(int?, int?)> _probe(File file) async {
 }
 
 /// What saving or sharing [url] gives out: downloaded into [folder] under a
-/// safe name and, for a webm on iPhone, converted to an mp4.
+/// safe name and, for a webm on iPhone, converted to an mp4. [patient] as in
+/// [downloadInto].
 Future<File> downloadToGive(
   Directory folder,
   String url,
   String fileName,
-  SaveProgress? onProgress,
-) async {
+  SaveProgress? onProgress, {
+  bool patient = false,
+}) async {
   final bool converts = _converts(fileName);
   final SaveSteps steps = SaveSteps(onProgress, converts: converts);
   final File downloaded = await downloadInto(
@@ -169,6 +171,7 @@ Future<File> downloadToGive(
     url,
     localFileName(fileName),
     onProgress: steps.download,
+    patient: patient,
   );
   if (!converts) {
     return downloaded;
@@ -186,6 +189,7 @@ Future<SavedAttachment> downloadToSaved(
   Post post, {
   required String diskName,
   SaveProgress? onProgress,
+  bool patient = false,
 }) async {
   final String uploadName = post.uploadName;
   final bool converts = _converts(uploadName);
@@ -202,6 +206,7 @@ Future<SavedAttachment> downloadToSaved(
       post.fileUrl,
       uploadName,
       onProgress: steps.download,
+      patient: patient,
     );
 
     savedName =
@@ -355,17 +360,20 @@ Future<void> deleteSaveLeftoversIn(Directory temp) async {
 /// otherwise downloaded. [onProgress] hears how far along either download
 /// is, in whole percent. Fails at once ([FileServerLimitedException]) while
 /// 4chan refuses full-size files and it isn't here yet: the save would only
-/// sit at 0% until 4chan lets up.
+/// sit at 0% until 4chan lets up. One of many is [patient], and waits for
+/// that.
 @visibleForTesting
 Future<File> downloadInto(
   Directory folder,
   String url,
   String fileName, {
   SaveProgress? onProgress,
+  bool patient = false,
 }) async {
   void report(double? progress) => onProgress?.call(_wholePercent(progress));
   final File file = File('${folder.path}/$fileName');
-  if (FileServerLimit.instance.limited &&
+  if (!patient &&
+      FileServerLimit.instance.limited &&
       await VideoServer.instance.cachedFile(url) == null) {
     throw FileServerLimitedException(Uri.parse(url));
   }
@@ -380,7 +388,7 @@ Future<File> downloadInto(
       // Pruned meanwhile: download it after all.
     }
   }
-  await _download(url, file, onProgress: report);
+  await _download(url, file, onProgress: report, patient: patient);
   return file;
 }
 
@@ -398,13 +406,14 @@ Future<void> _download(
   String url,
   File file, {
   SaveProgress? onProgress,
+  bool patient = false,
 }) async {
-  // A save only waits so long: while 4chan refuses full-size files, its
-  // tries are used up, and it says so.
+  // A save only waits so long, unless it's [patient]: while 4chan refuses
+  // full-size files, its tries are used up, and it says so.
   final FileServerRetries retries = FileServerRetries(
     attempts: _downloadAttempts,
     delay: downloadRetryDelay,
-    waitWhileLimited: false,
+    waitWhileLimited: patient,
   );
   while (true) {
     try {

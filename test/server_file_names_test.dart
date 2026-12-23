@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_chan/chan/http_client.dart';
 import 'package:flutter_chan/chan/post.dart';
+import 'package:flutter_chan/saved/downloads.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
 import 'package:flutter_chan/saved/saved_lists_model.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
@@ -19,7 +20,12 @@ class _FakeSaved extends SavedAttachmentsProvider {
   String? fileName;
 
   @override
-  Future<void> save(Post post, {required String fileName}) async {
+  Future<void> save(
+    Post post, {
+    required String fileName,
+    SaveProgress? onProgress,
+    bool patient = false,
+  }) async {
     this.post = post;
     this.fileName = fileName;
   }

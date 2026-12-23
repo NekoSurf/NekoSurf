@@ -382,11 +382,10 @@ void main() {
                     onPressed: () => saveToList(
                       button,
                       button,
-                      id: '42',
                       ask: ask,
                       save: () async {
                         saves.add('42');
-                        return works;
+                        return <String>{if (works) '42'};
                       },
                     ),
                   ),

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter_chan/chan/file_server_limit.dart';
 import 'package:flutter_chan/saved/downloads.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -111,6 +112,23 @@ void main() {
       downloadFile(url, File('${dir.path}/1.jpg')),
       throwsA(isA<HttpException>()),
     );
+    await server.close(force: true);
+  });
+
+  // Last, as 4chan stays limited for the tests after it.
+  test('while 4chan limits downloads, only one of many still asks', () async {
+    final FileServerLimit limit = FileServerLimit.instance;
+    limit.answered(await limit.ready(), 429);
+    expect(limit.limited, isTrue);
+    final HttpServer server = await _serve([], [1]);
+    final String url = 'http://127.0.0.1:${server.port}/b/2.jpg';
+
+    await expectLater(
+      downloadInto(dir, url, '2.jpg'),
+      throwsA(isA<FileServerLimitedException>()),
+    );
+    final File file = await downloadInto(dir, url, '2.jpg', patient: true);
+    expect(file.readAsBytesSync(), [1]);
     await server.close(force: true);
   });
 }

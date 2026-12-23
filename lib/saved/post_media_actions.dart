@@ -40,7 +40,6 @@ Future<void> savePostMedia(
   await saveToList(
     context,
     button,
-    id: post.uploadId,
     ask: context.read<SettingsProvider>().askListOnSave.value,
     save: () async {
       keepFeedback();
@@ -52,7 +51,7 @@ Future<void> savePostMedia(
       if (done && toast && context.mounted) {
         showToast(context, 'Saved');
       }
-      return done;
+      return <String>{if (done) post.uploadId};
     },
   );
 }

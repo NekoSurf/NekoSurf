@@ -8,6 +8,7 @@ import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/saved/download_folder.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
+import 'package:flutter_chan/thread/gallery_selection.dart';
 import 'package:flutter_chan/thread/media_viewer_route.dart';
 import 'package:flutter_chan/thread/post_hiding.dart';
 import 'package:flutter_chan/thread/thread_gallery_page.dart';
@@ -31,6 +32,13 @@ class OfflineGalleryPage extends StatefulWidget {
 
 class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
   MediaFilter _filter = MediaFilter.all;
+  final GallerySelection _selection = GallerySelection();
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
 
   /// The threads folded away, by key: kept while the app runs, so the
   /// gallery opens again as it was left.
@@ -147,23 +155,33 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
     return media;
   }
 
+  /// The folder of the thread each post in [files] is from.
+  static String Function(Post post) _folderIn(
+    Iterable<(OfflineThread, Post)> files,
+  ) {
+    final Map<Post, OfflineThread> threadOf = _threadsOf(files);
+    return (Post post) =>
+        threadFolderName(threadOf[post]!.no, threadOf[post]!.toPost().title);
+  }
+
+  static Map<Post, OfflineThread> _threadsOf(
+    Iterable<(OfflineThread, Post)> files,
+  ) => Map<Post, OfflineThread>.identity()
+    ..addEntries([
+      for (final (OfflineThread thread, Post post) in files)
+        MapEntry(post, thread),
+    ]);
+
   /// Swiping in the viewer stays within [files]: what's shown of a thread
   /// here, or of all of them when shuffled.
   void _open(List<(OfflineThread, Post)> files, int index) {
-    final Map<Post, OfflineThread> threadOf =
-        Map<Post, OfflineThread>.identity()..addEntries([
-          for (final (OfflineThread thread, Post post) in files)
-            MapEntry(post, thread),
-        ]);
+    final Map<Post, OfflineThread> threadOf = _threadsOf(files);
     // Over the whole window, even from a pane beside another.
     Navigator.of(context, rootNavigator: true).push<int>(
       ThreadMediaViewerRoute(
         mediaPosts: [for (final (_, Post post) in files) post],
         initialIndex: index,
-        threadFolder: (Post post) => threadFolderName(
-          threadOf[post]!.no,
-          threadOf[post]!.toPost().title,
-        ),
+        threadFolder: _folderIn(files),
         onShowInThread: (Post post) =>
             openThread(context, threadOf[post]!.toPost(), atPost: post.no),
       ),
@@ -171,7 +189,10 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: _selection, builder: _page);
+
+  Widget _page(BuildContext context, Widget? _) {
     final OfflineThreads offline = context.watch<OfflineThreads>();
     final SettingsProvider settings = context.watch<SettingsProvider>();
     final WatchedPostsProvider watched = context.watch<WatchedPostsProvider>();
@@ -205,43 +226,50 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
         : _shuffled(sections, filter, seed);
 
     return DashScaffold(
-      title: 'Offline gallery',
-      subtitle: images + videos == 0
+      title: _selection.selecting ? _selection.title : 'Offline gallery',
+      subtitle: _selection.selecting
+          ? _selection.subtitle
+          : images + videos == 0
           ? null
           : describeMedia(images: images, videos: videos),
-      actions: [
-        // Shuffled, there are no threads to fold.
-        if (seed == null && shownKeys.length > 1)
-          DashIconButton(
-            label: allFolded ? 'Unfold all' : 'Fold all',
-            icon: Icon(
-              allFolded
-                  ? CupertinoIcons.rectangle_expand_vertical
-                  : CupertinoIcons.rectangle_compress_vertical,
-              size: 20,
-            ),
-            onPressed: () => setState(() {
-              if (allFolded) {
-                _folded.removeAll(shownKeys);
-              } else {
-                _folded.addAll(shownKeys);
-              }
-            }),
-          ),
-        // At the end, so it's in the same place to go back.
-        if (all.length > 1)
-          DashIconButton(
-            label: seed == null ? 'Shuffle' : 'Show by thread',
-            icon: Icon(
-              CupertinoIcons.shuffle,
-              size: 20,
-              color: seed == null ? null : context.accent,
-            ),
-            onPressed: () => setState(
-              () => _shuffle = seed == null ? Random().nextInt(1 << 32) : null,
-            ),
-          ),
-      ],
+      actions: _selection.selecting
+          ? _selectingActions(context, sections, filter, shuffled)
+          : [
+              if (all.isNotEmpty) SelectButton(selection: _selection),
+              // Shuffled, there are no threads to fold.
+              if (seed == null && shownKeys.length > 1)
+                DashIconButton(
+                  label: allFolded ? 'Unfold all' : 'Fold all',
+                  icon: Icon(
+                    allFolded
+                        ? CupertinoIcons.rectangle_expand_vertical
+                        : CupertinoIcons.rectangle_compress_vertical,
+                    size: 20,
+                  ),
+                  onPressed: () => setState(() {
+                    if (allFolded) {
+                      _folded.removeAll(shownKeys);
+                    } else {
+                      _folded.addAll(shownKeys);
+                    }
+                  }),
+                ),
+              // At the end, so it's in the same place to go back.
+              if (all.length > 1)
+                DashIconButton(
+                  label: seed == null ? 'Shuffle' : 'Show by thread',
+                  icon: Icon(
+                    CupertinoIcons.shuffle,
+                    size: 20,
+                    color: seed == null ? null : context.accent,
+                  ),
+                  onPressed: () => setState(
+                    () => _shuffle = seed == null
+                        ? Random().nextInt(1 << 32)
+                        : null,
+                  ),
+                ),
+            ],
       slivers: [
         if (both)
           SliverToBoxAdapter(
@@ -288,6 +316,38 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
     );
   }
 
+  /// Select all picks what's shown: not the files of threads folded away.
+  List<Widget> _selectingActions(
+    BuildContext context,
+    List<(OfflineThread, List<Post>)> sections,
+    MediaFilter filter,
+    List<(OfflineThread, Post)> shuffled,
+  ) {
+    final List<(OfflineThread, Post)> files = shuffled.isNotEmpty
+        ? [
+            ...shuffled,
+            // Picked before only images or only videos were shown.
+            for (final (OfflineThread thread, List<Post> media) in sections)
+              for (final Post post in media)
+                if (!filter.shows(isVideo: post.isVideo)) (thread, post),
+          ]
+        : [
+            for (final (OfflineThread thread, List<Post> media) in sections)
+              for (final Post post in media) (thread, post),
+          ];
+    return _selection.actions(
+      context,
+      files: [for (final (_, Post post) in files) post],
+      shown: [
+        for (final (OfflineThread thread, Post post) in files)
+          if (filter.shows(isVideo: post.isVideo) &&
+              (shuffled.isNotEmpty || !_folded.contains(thread.key)))
+            post,
+      ],
+      threadFolder: _folderIn(files),
+    );
+  }
+
   List<Widget> _section(
     OfflineThread thread,
     List<(OfflineThread, Post)> shown,
@@ -320,7 +380,8 @@ class _OfflineGalleryPageState extends State<OfflineGalleryPage> {
           key: ValueKey<int>(files[index].$2.no),
           post: files[index].$2,
           decodeWidth: grid.decodeWidth,
-          onTap: () => _open(files, index),
+          selection: _selection,
+          onOpen: () => _open(files, index),
         ),
       );
 }

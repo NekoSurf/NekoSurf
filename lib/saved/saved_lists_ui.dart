@@ -106,15 +106,15 @@ Future<SavedList?> createSavedList(BuildContext context) async {
   return context.read<SavedListsProvider>().create(name);
 }
 
-/// Saves the file [id] with [save], which says whether it worked, from a
-/// menu at [button]: to Saved only, or into a list too, or a new one (the
+/// Saves [count] files with [save], which gives the ids of those that are
+/// saved now, from a menu at [button]: to Saved only, or into a list too, or a new one (the
 /// way to make the first), saying so over [context]. Without [ask] (the
 /// setting is off), it saves at once.
 Future<void> saveToList(
   BuildContext context,
   BuildContext button, {
-  required String id,
-  required Future<bool> Function() save,
+  required Future<Set<String>> Function() save,
+  int count = 1,
   bool ask = true,
 }) async {
   if (!ask) {
@@ -123,14 +123,19 @@ Future<void> saveToList(
   }
   final SavedListsProvider lists = context.read<SavedListsProvider>();
 
-  // Into the list once it's saved: a failed save leaves no trace in it.
+  // Into the list once they're saved: a failed save leaves no trace in it.
   Future<void> saveInto(Future<SavedList?> Function() list) async {
     final SavedList? into = await list();
-    if (into == null || !await save()) {
+    if (into == null) {
       return;
     }
-    await lists.add(into.id, <String>[id]);
-    if (context.mounted) {
+    final Set<String> saved = await save();
+    if (saved.isEmpty) {
+      return;
+    }
+    await lists.add(into.id, saved);
+    // With some missing, [save] has said so.
+    if (saved.length == count && context.mounted) {
       showToast(context, 'Saved to ${into.name}');
     }
   }

@@ -17,9 +17,9 @@ class PhotosDenied implements Exception {
   const PhotosDenied();
 }
 
-/// Asks to add to Photos or the gallery, unless saves go to a picked
+/// Asks to add to Photos or the gallery, throwing [PhotosDenied], unless saves go to a picked
 /// folder; it never needs to read them.
-Future<void> _askForPhotos(PhotosPlace place) async {
+Future<void> askForPhotos(PhotosPlace place) async {
   if (_toPickedFolder(place)) {
     return;
   }
@@ -78,19 +78,31 @@ Future<bool> _addToPhotos(String path, String name, PhotosPlace place) async {
 }
 
 /// Downloads an upload to Photos/gallery, on Android to [place]; throws
-/// [PhotosDenied], [DownloadFolderGone], or if it doesn't get there.
+/// [PhotosDenied], [DownloadFolderGone], or if it doesn't get there. One of
+/// many doesn't [ask] for access each time (see [askForPhotos]), and is
+/// [patient], as in [downloadInto].
 Future<void> downloadToPhotos(
   String url,
   String fileName, {
   PhotosPlace place = const PhotosPlace(),
   SaveProgress? onProgress,
+  bool ask = true,
+  bool patient = false,
 }) async {
-  await _askForPhotos(place);
+  if (ask) {
+    await askForPhotos(place);
+  }
 
   Directory? work;
   try {
     work = await newWorkFolder();
-    final File file = await downloadToGive(work, url, fileName, onProgress);
+    final File file = await downloadToGive(
+      work,
+      url,
+      fileName,
+      onProgress,
+      patient: patient,
+    );
     if (!await _addToPhotos(file.path, file.path.split('/').last, place)) {
       throw Exception('gallery save failed');
     }
@@ -109,7 +121,7 @@ Future<int> copySavedToPhotos(
   PhotosPlace place = const PhotosPlace(),
   ValueChanged<String>? onSaved,
 }) async {
-  await _askForPhotos(place);
+  await askForPhotos(place);
   final SavedFolders folders = await openSavedFolders();
 
   int failed = 0;
@@ -155,21 +167,33 @@ Future<void> shareDownload(
   String fileName, {
   required ShareAnchor from,
   SaveProgress? onProgress,
+}) => shareDownloads(
+  (Directory folder) async => <File>[
+    await downloadToGive(folder, url, fileName, onProgress),
+  ],
+  from: from,
+);
+
+/// Opens one share sheet for the files [download] puts in the folder it's
+/// given, pointing [from] the button that asked; none if there are none.
+Future<void> shareDownloads(
+  Future<List<File>> Function(Directory folder) download, {
+  required ShareAnchor from,
 }) async {
   Directory? shareFolder;
   bool shared = false;
   try {
     shareFolder = await _newShareFolder();
-    final File file = await downloadToGive(
-      shareFolder,
-      url,
-      fileName,
-      onProgress,
-    );
+    final List<File> files = await download(shareFolder);
+    if (files.isEmpty) {
+      return;
+    }
     await shareInTurn(
       from,
-      (Rect origin) =>
-          ShareParams(files: [XFile(file.path)], sharePositionOrigin: origin),
+      (Rect origin) => ShareParams(
+        files: [for (final File file in files) XFile(file.path)],
+        sharePositionOrigin: origin,
+      ),
     );
     shared = true;
   } finally {

@@ -42,6 +42,50 @@ Future<bool> confirmSavingToPhotos(
   return confirmed ?? false;
 }
 
+/// Which of several files to save to Photos, some saved there before.
+enum SavingAgain { onlyNew, all }
+
+/// Asks what to do about the [savedBefore] of [count] files that were saved to
+/// Photos before; null to save none.
+Future<SavingAgain?> askSavingAgain(
+  BuildContext context, {
+  required int count,
+  required int savedBefore,
+}) {
+  final int fresh = count - savedBefore;
+  return showDashDialog<SavingAgain>(
+    context: context,
+    builder: (dialogContext) => DashDialog(
+      title: Text(
+        fresh == 0
+            ? 'Already in Photos'
+            : '$savedBefore of $count already in Photos',
+      ),
+      content: const Text(
+        'Saving a file again adds another copy, unless you deleted it there.',
+      ),
+      actions: [
+        DashDialogAction(
+          child: const Text('Cancel'),
+          onPressed: () => Navigator.of(dialogContext).pop(),
+        ),
+        DashDialogAction(
+          isDefaultAction: fresh == 0,
+          child: Text(fresh == 0 ? 'Save again' : 'Save all'),
+          onPressed: () => Navigator.of(dialogContext).pop(SavingAgain.all),
+        ),
+        if (fresh > 0)
+          DashDialogAction(
+            isDefaultAction: true,
+            child: Text('Save $fresh new'),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(SavingAgain.onlyNew),
+          ),
+      ],
+    ),
+  );
+}
+
 Future<bool> _confirmSavingAgain(BuildContext context) async {
   final bool? confirmed = await showDashDialog<bool>(
     context: context,

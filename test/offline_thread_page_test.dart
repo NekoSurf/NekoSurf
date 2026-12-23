@@ -272,6 +272,48 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('Select all leaves out the files of threads folded away', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await offline.save(<Post>[
+        Post(board: 'g', no: 1, sub: 'Birds', tim: 100, ext: '.jpg'),
+      ]);
+      await offline.save(<Post>[
+        Post(board: 'g', no: 10, sub: 'Fish', tim: 110, ext: '.png'),
+        Post(board: 'g', no: 11, tim: 111, ext: '.png'),
+      ]);
+    });
+    await tester.pumpWidget(app(const OfflineGalleryPage()));
+    await waitUntil(
+      tester,
+      () => find.byType(GalleryTile).evaluate().length == 3,
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    await tester.tap(find.text('Birds'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Select'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select all'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Birds'));
+    await tester.pumpAndSettle();
+
+    expect(
+      {
+        for (final GalleryTile tile in tester.widgetList<GalleryTile>(
+          find.byType(GalleryTile),
+        ))
+          tile.post.no: tile.selection.contains(tile.post),
+      },
+      {1: false, 10: true, 11: true},
+    );
+    await finish(tester);
+  });
+
   testWidgets('the gallery shuffles the files of every thread, and back', (
     tester,
   ) async {

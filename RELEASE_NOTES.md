@@ -24,8 +24,9 @@ now download its own updates.
 
 ### 🧭 A thread's gallery, closer to its posts
 
-- **One tap away.** The gallery button is back at the top of a thread, next to
-  the bookmark
+- **One tap away.** The gallery button is back at the top of a thread
+- **Save several at once.** Hold a picture in a gallery, tap more, then save or
+  share them
 - **Show in thread.** In a picture opened from a gallery, tap it to go to its
   post
 
@@ -34,8 +35,8 @@ now download its own updates.
 - **Jump to any picture.** Opened full screen, a picture or video has the
   others' thumbnails under it. Turn it off in Settings →
   Threads
-- **Mute videos.** The speaker button in a video's bar turns the sound off
-  until you turn it on again
+- **Mute videos.** The speaker button in a video's bar turns the sound off,
+  or on again
 
 ### ⭐ Highlight the threads you care about
 
@@ -79,8 +80,7 @@ now download its own updates.
   page
 - **Shuffle them.** The shuffle button mixes the files of all your threads
 - **Only images, or only videos.** Choose at the top what to show
-- **Fold threads away.** Tap a thread's title, or the button at the top for all
-  of them
+- **Fold threads away.** Tap a thread's title
 
 ### 📲 Updates inside the app, on Android
 
