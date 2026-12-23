@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B351/Runner.ipa",
+          "size": 177651044,
+          "version": "0.13.1",
+          "buildVersion": "351",
+          "date": "2026-12-24T00:09:18+01:00",
+          "localizedDescription": "Tapping a quote shows its post over the thread without losing your place, holding a post or picture saves it with one hand, the viewer has thumbnails and a way to the post, threads can be highlighted by keyword, posts can be replied to from the app and whole conversations hidden, the offline gallery shows all your offline threads' media, shuffled if you like, galleries save several files at once, and NekoSurf downloads its own updates on Android.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B342/Runner.ipa",
           "size": 177583723,
           "version": "0.13.1",
