@@ -102,6 +102,8 @@ now download its own updates.
   you had open
 - **Zooming into a picture** stays on the picture, not the empty space around it
 - **Videos** no longer repeat only their first part when loading breaks off
+- **Scrolling fast past videos** no longer loads them all, which made 4chan block
+  downloads for a while
 
 Thanks to @billybobherpaderp-glitch for the gallery (#104) and zoom (#105)
 ideas, to @potat0-te for reporting the back gesture (#106) and the ideas for

@@ -71,5 +71,6 @@ WHAT'S FIXED
 • Going back on Android no longer closes the thread along with the picture you had open
 • Zooming into a picture stays on the picture, not the empty space around it
 • Videos no longer repeat only their first part when loading breaks off
+• Scrolling fast past videos no longer loads them all, which made 4chan block downloads for a while
 
 Thanks to billybobherpaderp-glitch for the gallery (#104) and zoom (#105) ideas, to potat0-te for reporting the back gesture (#106) and the ideas for updates inside the app (#107), a more discreet NSFW switch (#109), replying (#110) and hiding conversations (#112), and to everyone who answered the polls on the Boards tab.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -14,6 +15,8 @@ import 'package:visibility_detector/visibility_detector.dart';
 /// What counts is the part below the top padding, which in a thread
 /// includes the floating header the list runs behind. With more videos on
 /// screen than players, the ones shown most play (see [MediaVideo.want]).
+/// One flung past doesn't start, only once the list slows down: 4chan
+/// refuses files for minutes after too many requests.
 ///
 /// It shows the same [MediaVideo] as the fullscreen viewer, so tapping it
 /// continues the very same playback fullscreen, zooming from [boxKey].
@@ -153,7 +156,7 @@ class _InlineVideoState extends State<InlineVideo> {
 
     final bool visible = _visible
         ? shown > _pauseVisibilityThreshold
-        : shown >= _playVisibilityThreshold;
+        : shown >= _playVisibilityThreshold && !(_measures?.isFast ?? false);
     if (visible == _visible && (shown - _shown).abs() < _shownStep) {
       return;
     }
@@ -344,9 +347,21 @@ class _ScrollMeasures {
   final Set<_InlineVideoState> _videos = <_InlineVideoState>{};
   bool _scheduled = false;
 
+  // In heights of the list, a second. Low enough for the end of a swipe:
+  // six in a row still started 22 videos at 1.5, 30 without it.
+  static const double _fastSpeed = 0.6;
+  // Between two swipes the list stands still for a moment.
+  static const Duration _settleTime = Duration(milliseconds: 250);
+
+  bool _fast = false;
+  late double _lastPixels = position.pixels;
+  Duration _lastFrame = Duration.zero;
+  Timer? _settle;
+
   void leave(_InlineVideoState video) {
     _videos.remove(video);
     if (_videos.isEmpty) {
+      _settle?.cancel();
       position.removeListener(_scrolled);
       _lists.remove(position);
     }
@@ -359,9 +374,45 @@ class _ScrollMeasures {
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _scheduled = false;
-      for (final _InlineVideoState video in _videos.toList()) {
-        video._measureScrolled();
+      if (_videos.isEmpty) {
+        return;
       }
+      _measureVideos();
     });
+  }
+
+  void _measureVideos() {
+    for (final _InlineVideoState video in _videos.toList()) {
+      video._measureScrolled();
+    }
+  }
+
+  /// Whether the list scrolls too fast to start the videos in it, as of
+  /// this frame.
+  bool get isFast {
+    // The first video asking in a frame finds out for all of them.
+    if (!position.hasPixels ||
+        !position.hasViewportDimension ||
+        position.pixels == _lastPixels) {
+      return _fast;
+    }
+    final Duration frame = WidgetsBinding.instance.currentSystemFrameTimeStamp;
+    // Not the time it stood still before.
+    final int elapsed = (frame - _lastFrame).inMicroseconds.clamp(1000, 50000);
+    final double moved = (position.pixels - _lastPixels).abs();
+    _lastFrame = frame;
+    _lastPixels = position.pixels;
+    _fast =
+        moved * Duration.microsecondsPerSecond / elapsed >
+        position.viewportDimension * _fastSpeed;
+    _settle?.cancel();
+    if (_fast) {
+      // Stopped short, no frame says it's slow now.
+      _settle = Timer(_settleTime, () {
+        _fast = false;
+        _measureVideos();
+      });
+    }
+    return _fast;
   }
 }

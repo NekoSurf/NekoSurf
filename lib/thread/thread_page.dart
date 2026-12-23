@@ -695,7 +695,8 @@ class _ThreadPageState extends State<ThreadPage>
     }
 
     _preloadDebounce?.cancel();
-    _preloadDebounce = Timer(const Duration(milliseconds: 140), () {
+    // Longer than between two swipes, so it's not for where they pass.
+    _preloadDebounce = Timer(const Duration(milliseconds: 500), () {
       _refreshPreloadWindow();
     });
   }
