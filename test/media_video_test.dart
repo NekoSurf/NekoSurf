@@ -314,6 +314,90 @@ void main() {
     await videos.end(tester);
   });
 
+  group('a stream that broke off', () {
+    /// A 4chan video playing from a stream, [_s10] long, [_s3] in.
+    Future<(MediaVideo, FakeOutput)> playing(
+      WidgetTester tester,
+      _Videos videos,
+    ) async {
+      final Future<String> Function(String) served = MediaVideo.served;
+      addTearDown(() => MediaVideo.served = served);
+      MediaVideo.served = (_) async => 'http://127.0.0.1/a.webm';
+      final MediaVideo a = videos.again(
+        'https://i.4cdn.org/g/${_sources++}.webm',
+      )..want('post');
+      await _settle(tester);
+      final FakeOutput output = videos.outputs.created.single;
+      output.showFirstFrame();
+      output.player.emitDuration(_s10);
+      await _settle(tester);
+      output.player.emitPosition(_s3);
+      await _settle(tester);
+      return (a, output);
+    }
+
+    testWidgets('is opened again where it did, not looped', (tester) async {
+      final _Videos videos = _Videos();
+      final (MediaVideo a, FakeOutput output) = await playing(tester, videos);
+      output.player.emitPosition(Duration.zero);
+      await _settle(tester);
+      expect(output.player.opened, hasLength(2));
+      expect(output.player.opened.last.start, _s3);
+
+      // From where it goes on, nothing is wrong: it isn't opened again.
+      output.showFirstFrame();
+      await _settle(tester);
+      output.player.emitPosition(_s3);
+      await _settle(tester);
+      expect(output.player.opened, hasLength(2));
+      expect(a.isPlaying, isTrue);
+      await videos.end(tester);
+    });
+
+    testWidgets("isn't said to have ended", (tester) async {
+      final _Videos videos = _Videos();
+      final (MediaVideo a, FakeOutput output) = await playing(tester, videos);
+      int ended = 0;
+      a.completed.listen((_) => ended++);
+      a.setLoop(false);
+      output.player.emitCompleted(true);
+      await _settle(tester);
+      expect(ended, 0);
+      expect(output.player.opened.last.start, _s3);
+      await videos.end(tester);
+    });
+
+    testWidgets('one that played to its end loops as ever', (tester) async {
+      final _Videos videos = _Videos();
+      final (_, FakeOutput output) = await playing(tester, videos);
+      output.player.emitPosition(const Duration(milliseconds: 9900));
+      output.player.emitPosition(Duration.zero);
+      await _settle(tester);
+      expect(output.player.opened, hasLength(1));
+      await videos.end(tester);
+    });
+
+    testWidgets('scrubbing back to the start is no break', (tester) async {
+      final _Videos videos = _Videos();
+      final (MediaVideo a, FakeOutput output) = await playing(tester, videos);
+      output.player.holdSeeks = true;
+      a.scrubStart();
+      a.scrubTo(Duration.zero);
+      final Future<void> scrubbed = a.scrubEnd();
+      // Where it was, reported as the seek starts.
+      output.player.emitPosition(_s3);
+      output.player.finishSeek();
+      await _settle(tester);
+      if (output.player.pendingSeeks > 0) {
+        output.player.finishSeek();
+      }
+      await scrubbed;
+      await _settle(tester);
+      expect(output.player.opened, hasLength(1));
+      await videos.end(tester);
+    });
+  });
+
   testWidgets('after the background it goes on where it was, unless the '
       'user paused it', (tester) async {
     final _Videos videos = _Videos();

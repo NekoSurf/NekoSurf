@@ -132,6 +132,15 @@ class MediaVideo extends ChangeNotifier {
   Duration? _seekTarget;
   bool _seeking = false;
 
+  // Playing the stream of its download, rather than a file on the phone.
+  bool _streamed = false;
+  // How far it has played, to tell a stream that broke off (_brokeOff);
+  // null until it shows, and from a seek until it got there (_seekedTo).
+  Duration? _playedTo;
+  Duration? _seekedTo;
+  // mpv ends and loops this close to a video's ends.
+  static const Duration _nearEnds = Duration(seconds: 2);
+
   VideoController? get controller => _lease?.controller;
   bool get hasFirstFrame => _hasFirstFrame;
 
@@ -343,6 +352,7 @@ class MediaVideo extends ChangeNotifier {
     }
     if (_ended || player.state.completed) {
       _ended = false;
+      _sought(Duration.zero);
       player.seek(Duration.zero).catchError((_) {});
     }
   }
@@ -383,6 +393,7 @@ class MediaVideo extends ChangeNotifier {
       _ended = false;
       _userPaused = true;
     }
+    _playedTo = null;
     scrubPosition.value = position.value;
     player.pause().catchError((_) {});
   }
@@ -406,6 +417,7 @@ class MediaVideo extends ChangeNotifier {
     _scrubbing = false;
     if (target != null) {
       position.value = target;
+      _sought(target);
     }
     scrubPosition.value = null;
     if (_playingBeforeScrub && !_userPaused && _demands.isNotEmpty) {
@@ -431,6 +443,66 @@ class MediaVideo extends ChangeNotifier {
     } finally {
       _seeking = false;
     }
+  }
+
+  void _sought(Duration target) {
+    _playedTo = null;
+    _seekedTo = target;
+  }
+
+  /// Whether it stopped at [_playedTo] because its stream broke off, not at
+  /// its end. mpv gives up on a stream that ends or stalls (the download
+  /// failed, or 4chan refuses it for minutes), takes what it has for all of
+  /// the video, and would loop that until it's sought past it.
+  bool get _brokeOff {
+    final Duration? playedTo = _playedTo;
+    return _streamed &&
+        playedTo != null &&
+        _duration > Duration.zero &&
+        _duration - playedTo > _nearEnds;
+  }
+
+  /// Keeps [_playedTo] at [value]; whether it's instead back at the start
+  /// from where its stream broke off.
+  bool _loopedEarly(Duration value) {
+    if (!_hasFirstFrame) {
+      return false;
+    }
+    if (_seekedTo case final Duration target) {
+      // mpv may still report where it was.
+      if ((value - target).abs() > const Duration(seconds: 1)) {
+        return false;
+      }
+      _seekedTo = null;
+    }
+    final Duration? playedTo = _playedTo;
+    if (playedTo != null &&
+        value < playedTo &&
+        value < _nearEnds &&
+        playedTo - value > const Duration(milliseconds: 500) &&
+        _brokeOff) {
+      return true;
+    }
+    _playedTo = value;
+    return false;
+  }
+
+  /// Opens it again where its stream broke off: from the finished file, or
+  /// a new stream that waits for the rest.
+  void _reopen() {
+    final VideoLease? lease = _lease;
+    final Duration? playedTo = _playedTo;
+    if (lease == null || playedTo == null) {
+      return;
+    }
+    debugPrint('Stream broke off at $playedTo of $_duration [$source]');
+    _resumeAt = playedTo;
+    _resumePlaying = !_userPaused;
+    position.value = playedTo;
+    _dropPlayer();
+    lease.release();
+    notifyListeners();
+    _sync();
   }
 
   Duration _clamp(Duration value) {
@@ -524,8 +596,12 @@ class MediaVideo extends ChangeNotifier {
     }
   }
 
-  Future<String> _mediaSource() async =>
-      _served ? VideoServer.instance.source(source) : source;
+  /// What a 4chan video is played from; tests set their own.
+  @visibleForTesting
+  static Future<String> Function(String url) served =
+      VideoServer.instance.source;
+
+  Future<String> _mediaSource() async => _served ? served(source) : source;
 
   void _limitChanged() {
     if (!FileServerLimit.instance.limited) {
@@ -589,6 +665,7 @@ class MediaVideo extends ChangeNotifier {
         return;
       }
       _lease = lease;
+      _streamed = media.startsWith('http');
       _updateHeard();
       _attach(lease, token);
       notifyListeners();
@@ -669,6 +746,10 @@ class MediaVideo extends ChangeNotifier {
           if (!current() || _scrubbing) {
             return;
           }
+          if (_loopedEarly(value)) {
+            _reopen();
+            return;
+          }
           if ((value - lastPosition).abs() >= _positionStep ||
               value < lastPosition) {
             lastPosition = value;
@@ -679,6 +760,10 @@ class MediaVideo extends ChangeNotifier {
       ..add(
         player.stream.completed.listen((bool completed) {
           if (current() && completed && !_loop && !_ended) {
+            if (_brokeOff) {
+              _reopen();
+              return;
+            }
             _ended = true;
             _completed.add(null);
           }
@@ -753,6 +838,8 @@ class MediaVideo extends ChangeNotifier {
     _detach();
     _lease = null;
     _hasFirstFrame = false;
+    _playedTo = null;
+    _seekedTo = null;
     _playing = false;
     _buffering = false;
     _updateHeard();
