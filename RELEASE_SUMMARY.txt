@@ -1,0 +1,1 @@
+Tapping the preview above a new reply shows the post it answers over the thread, without losing your place.

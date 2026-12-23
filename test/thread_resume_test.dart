@@ -15,7 +15,9 @@ import 'package:flutter_chan/history/watched_posts_model.dart';
 import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
+import 'package:flutter_chan/thread/quoted_post_card.dart';
 import 'package:flutter_chan/thread/thread_page.dart';
+import 'package:flutter_chan/thread/thread_page_post.dart';
 import 'package:flutter_chan/ui/row_list.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -208,6 +210,58 @@ void main() {
     }
     await open(tester);
     expect(place(), 'context:34');
+    await leave(tester);
+  });
+
+  testWidgets('the post a new reply answers shows in a card, or is gone to', (
+    tester,
+  ) async {
+    for (int no = 1; no <= 20; no++) {
+      post(no, answers: no == 1 ? null : 1);
+    }
+    await open(tester);
+    await readToTheEnd(tester);
+    await leave(tester);
+    post(21, answers: 2);
+    await open(tester);
+
+    final Finder preview = find.byWidgetPredicate(
+      (Widget w) => w is ThreadPagePost && w.isPreview && w.post.no == 2,
+    );
+    for (int i = 0; i < 10 && preview.hitTestable().evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(RowList), const Offset(0, -200));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    final String? here = place();
+
+    await tester.tap(preview);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    final Finder card = find.byType(QuotedPostCard);
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.textContaining('Post 2', findRichText: true),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Show in thread'), findsOneWidget);
+    // The thread stays where it was.
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(card, findsNothing);
+    expect(place(), here);
+
+    // Set to jump, it goes there instead, with a way back.
+    await settings.quotesJumpToPost.set(true);
+    await tester.tap(preview);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(card, findsNothing);
+    expect(preview.hitTestable(), findsNothing);
+    expect(find.textContaining('Back to'), findsOneWidget);
     await leave(tester);
   });
 

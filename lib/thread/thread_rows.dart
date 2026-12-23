@@ -51,7 +51,7 @@ class ThreadRow {
 
   /// A preview of the post a reply answers, above the reply at the bottom,
   /// where a reply that came while the reader was away is listed: tapping it
-  /// goes to that post in the thread, rather than bringing it here.
+  /// does what a quote of that post does, rather than bringing it here.
   final bool isContext;
 
   /// The part of the thread it's listed in: 0 for the thread, and each

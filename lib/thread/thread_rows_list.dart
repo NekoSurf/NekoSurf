@@ -693,7 +693,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     return nearest;
   }
 
-  /// A tap on a quote: the post shows in a card over the list, or, as chosen
+  /// A tap on a quote, or on the preview of the post a new reply answers
+  /// ([ThreadRow.isContext]): the post shows in a card over the list, or, as chosen
   /// in Settings, the list goes to it, with a button back.
   bool _onTapQuote(int post) {
     if (_settings.quotesJumpToPost.value) {
@@ -1088,7 +1089,7 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
                     // The opening post's replies are the rest of the thread, not
                     // a branch to fold: its count still opens them on their own.
                     onToggleFold: row.isContext
-                        ? () => _showQuotedPost(post.no)
+                        ? () => _onTapQuote(post.no)
                         : row.postIndex == 0
                         ? null
                         : row.isPreview
