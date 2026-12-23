@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 22 December 2026_
+_Last updated: 23 December 2026_
 
 NekoSurf is a free, open-source app for reading 4chan, made by wrngwrld. This policy explains what the app does with your data. In short:
 
@@ -37,7 +37,7 @@ To work, the app connects to these services. Like any website you visit, they re
 
 Only when you choose them:
 
-- **Reply**, in a post's menu, opens 4chan's own page of the thread in a browser view inside the app. What you write, and a file you pick, go from that page to 4chan; the app doesn't read or keep them, and only learns that a reply was posted, to load it in the thread. As in a browser, the page loads 4chan's ads, and its captcha uses Cloudflare and can use hCaptcha; they receive your IP address and can set cookies, which the browser view keeps, as it does 4chan's. Their own policies apply. A link there to another site opens in your browser.
+- **Reply**, in a post's menu or at the top of a thread, opens 4chan's own page of the thread in a browser view inside the app. What you write, and a file you pick, go from that page to 4chan; the app doesn't read or keep them, and only learns that a reply was posted, to load it in the thread. As in a browser, the page loads 4chan's ads, and its captcha uses Cloudflare and can use hCaptcha; they receive your IP address and can set cookies, which the browser view keeps, as it does 4chan's. Their own policies apply. A link there to another site opens in your browser.
 - **Reverse image search** opens Google, Google Lens, Yandex, Bing, SauceNAO, IQDB, TinEye or trace.moe in your browser with the address of the image you picked (for a video, its thumbnail). Searching an archive for the same file opens that archive in your browser with the file's fingerprint (its MD5, which 4chan publishes). Searching the frame a video is showing uploads that frame, a picture, to the service you pick (Google Lens, Yandex, SauceNAO, IQDB or trace.moe); so does searching a file in the Saved tab, which uploads the picture itself (made smaller first if it's large), or for a video the frame it's showing. For Google Lens the app tells Google you declined its optional cookies. That service's privacy policy applies, and a result you tap there opens in your browser.
 - **Links** you open go to your browser.
 - **Look in archives**, on a thread 4chan has deleted, asks the archives that keep its board whether they have it, all at once: Desuarchive (desuarchive.org), b4k (arch.b4k.dev), Palanq (archive.palanq.win), Archive of Sins (archiveofsins.com), TheBArchive (thebarchive.com), 4plebs (archive.4plebs.org), warosu (warosu.org) and, last, archived.moe. They're run by others, not by 4chan or the developer. They receive the board and the thread's number, and the thread's images and videos then load from the archive's image server. archived.moe is protected by Cloudflare, so it's asked in a browser view inside the app, which completes Cloudflare's check and keeps its cookie for later, as for find.4chan.org. While looking, at most once a week, the app also asks them which boards they keep. Each can be turned off in Settings → Archives, and one that's off is never contacted. Their own policies apply.

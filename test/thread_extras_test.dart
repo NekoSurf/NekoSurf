@@ -954,6 +954,33 @@ void main() {
       });
     });
 
+    for (final (String state, String more, Matcher shown) in [
+      ('open', '', findsOneWidget),
+      ('closed', ',"closed":1', findsNothing),
+      ('archived', ',"archived":1,"closed":1', findsNothing),
+    ]) {
+      testWidgets('the reply button shows on a thread that is $state: '
+          '${shown == findsOneWidget}', (tester) async {
+        final SemanticsHandle handle = tester.ensureSemantics();
+        answer = (_) => http.Response(
+          '{"posts":[{"no":1,"sub":"Title","com":"Words"$more}]}',
+          200,
+        );
+        await tester.pumpWidget(app(ThreadPage(post: Post(board: 'g', no: 1))));
+        final Finder words = find.text('Words').hitTestable();
+        for (int i = 0; i < 40 && words.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)),
+          );
+          await tester.pump();
+        }
+        expect(words, findsOneWidget);
+        expect(find.bySemanticsLabel('Reply to thread'), shown);
+        handle.dispose();
+        await finish(tester);
+      });
+    }
+
     testWidgets('an icon button says what it does to VoiceOver', (
       tester,
     ) async {

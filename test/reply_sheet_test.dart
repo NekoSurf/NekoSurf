@@ -22,8 +22,14 @@ void main() {
   });
 
   test('the post is quoted in its own thread only', () {
-    final String script = quoteScript(123, 456);
+    final String script = replyScript(123, 456);
     expect(script, contains('QR.quotePost(123, 456)'));
     expect(script, contains("location.pathname.includes('/thread/123')"));
+  });
+
+  test('replying to the thread opens the form without a quote', () {
+    final String script = replyScript(123, null);
+    expect(script, contains('QR.show(123);'));
+    expect(script, isNot(contains('QR.quotePost(123')));
   });
 }

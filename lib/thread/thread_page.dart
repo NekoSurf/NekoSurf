@@ -622,6 +622,12 @@ class _ThreadPageState extends State<ThreadPage>
     return status == null ? 'Saved for offline' : '$status · saved for offline';
   }
 
+  /// Whether 4chan still takes replies to it.
+  bool get _takesReplies {
+    final Post? op = thread.posts.firstOrNull;
+    return op != null && !_isGone && !op.isArchived && !op.isClosed;
+  }
+
   /// The next few videos above and below what's on screen, to download ahead
   /// of time.
   List<Post> _collectPreloadWindow() {
@@ -865,6 +871,19 @@ class _ThreadPageState extends State<ThreadPage>
                   label: 'Gallery',
                   icon: const Icon(CupertinoIcons.square_grid_2x2),
                   onPressed: _openGallery,
+                ),
+              if (_takesReplies)
+                Builder(
+                  // Below the listener for [ReplyPosted].
+                  builder: (BuildContext button) => DashIconButton(
+                    label: 'Reply to thread',
+                    icon: const Icon(CupertinoIcons.arrowshape_turn_up_left),
+                    onPressed: () => showReplySheet(
+                      button,
+                      board: widget.board,
+                      thread: widget.thread,
+                    ),
+                  ),
                 ),
               BookmarkButton(bookmark: Bookmark.fromPost(_opening)),
               Builder(

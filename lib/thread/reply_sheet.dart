@@ -19,16 +19,17 @@ class ReplyPosted extends Notification {
   const ReplyPosted();
 }
 
-/// Replies to [post] on 4chan's own page of the thread, in a sheet over
-/// [anchor]: 4chan does the captcha, the upload and the posting, and the app
-/// only has the page start its reply form with the post quoted.
+/// Replies to [post], or to the thread without quoting one, on 4chan's own
+/// page of it, in a sheet over [anchor]: 4chan does the captcha, the upload
+/// and the posting, and the app only has the page start its reply form with
+/// the post quoted. Once the reply is posted, the sheet closes by itself.
 ///
 /// Completes once the sheet has gone.
 Future<void> showReplySheet(
   BuildContext anchor, {
   required String board,
   required int thread,
-  required int post,
+  int? post,
 }) async {
   bool posted = false;
   await showCupertinoModalBottomSheet<void>(
@@ -44,6 +45,7 @@ Future<void> showReplySheet(
     ),
   );
   if (posted && anchor.mounted) {
+    showToast(anchor, 'Reply posted');
     const ReplyPosted().dispatch(anchor);
   }
 }
@@ -51,21 +53,21 @@ Future<void> showReplySheet(
 /// What the page calls when 4chan took the reply.
 const String _postedChannel = 'NekoSurfPosted';
 
-/// Has 4chan's page start its reply form with [post] quoted, as tapping the
-/// post's number does, and say when a reply was posted. Only once a page
+/// Has 4chan's page start its reply form, with [post] quoted if there is one,
+/// as tapping the post's number does, and say when a reply was posted. Only once a page
 /// load, and only when its scripts are ready, so it's run as the page loads.
 /// If 4chan changes its scripts, the page stays as it is, without the form.
 @visibleForTesting
-String quoteScript(int thread, int post) =>
+String replyScript(int thread, int? post) =>
     '''
 (function () {
-  if (window.nekoSurfQuoted || !window.QR || !QR.enabled || !QR.quotePost ||
+  if (window.nekoSurfQuoted || !window.QR || !QR.enabled || !QR.quotePost || !QR.show ||
       !location.pathname.includes('/thread/$thread')) return;
   window.nekoSurfQuoted = true;
   document.addEventListener('4chanQRPostSuccess', function () {
     $_postedChannel.postMessage('');
   });
-  QR.quotePost($thread, $post);
+  ${post == null ? 'QR.show($thread)' : 'QR.quotePost($thread, $post)'};
 })();''';
 
 /// Whether [page] belongs in the reply sheet: 4chan's own pages. Anything
@@ -83,13 +85,13 @@ class ReplySheet extends StatefulWidget {
     super.key,
     required this.board,
     required this.thread,
-    required this.post,
+    this.post,
     required this.onPosted,
   });
 
   final String board;
   final int thread;
-  final int post;
+  final int? post;
   final VoidCallback onPosted;
 
   @override
@@ -99,10 +101,7 @@ class ReplySheet extends StatefulWidget {
 class _ReplySheetState extends State<ReplySheet> {
   late final WebViewController _controller = WebViewController()
     ..setJavaScriptMode(JavaScriptMode.unrestricted)
-    ..addJavaScriptChannel(
-      _postedChannel,
-      onMessageReceived: (_) => widget.onPosted(),
-    )
+    ..addJavaScriptChannel(_postedChannel, onMessageReceived: (_) => _posted())
     ..setOnJavaScriptAlertDialog((request) async {
       if (mounted) {
         showToast(context, request.message);
@@ -130,6 +129,14 @@ class _ReplySheetState extends State<ReplySheet> {
   bool _loading = true;
   bool _failed = false;
 
+  // Long enough to see 4chan say it was posted.
+  static const Duration _closeDelay = Duration(seconds: 1);
+  Timer? _close;
+
+  String get _page => widget.post == null
+      ? urls.threadPage(widget.board, widget.thread)
+      : urls.postPage(widget.board, widget.thread, widget.post!);
+
   @override
   void initState() {
     super.initState();
@@ -140,12 +147,27 @@ class _ReplySheetState extends State<ReplySheet> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _close?.cancel();
+    super.dispose();
+  }
+
+  void _posted() {
+    if (!mounted) {
+      return;
+    }
+    widget.onPosted();
+    _close ??= Timer(_closeDelay, () {
+      // Not while something of it is on top, like a file being picked.
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        Navigator.of(context).pop();
+      }
+    });
+  }
+
   void _load() {
-    unawaited(
-      _controller.loadRequest(
-        Uri.parse(urls.postPage(widget.board, widget.thread, widget.post)),
-      ),
-    );
+    unawaited(_controller.loadRequest(Uri.parse(_page)));
   }
 
   void _retry() {
@@ -165,7 +187,7 @@ class _ReplySheetState extends State<ReplySheet> {
   void _quote() {
     unawaited(
       _controller
-          .runJavaScript(quoteScript(widget.thread, widget.post))
+          .runJavaScript(replyScript(widget.thread, widget.post))
           .catchError((Object _) {}),
     );
   }
@@ -208,7 +230,9 @@ class _ReplySheetState extends State<ReplySheet> {
                   ),
                   Expanded(
                     child: Text(
-                      'Reply to ${widget.post}',
+                      widget.post == null
+                          ? 'Reply to thread'
+                          : 'Reply to ${widget.post}',
                       textAlign: TextAlign.center,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -222,10 +246,7 @@ class _ReplySheetState extends State<ReplySheet> {
                   DashIconButton(
                     label: 'Open in browser',
                     icon: const Icon(CupertinoIcons.compass),
-                    onPressed: () => openUrl(
-                      urls.postPage(widget.board, widget.thread, widget.post),
-                      inBrowserApp: true,
-                    ),
+                    onPressed: () => openUrl(_page, inBrowserApp: true),
                   ),
                 ],
               ),

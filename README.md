@@ -42,7 +42,8 @@
 
 - Threads read like comments: replies nested under the post they answer, and folded away with a tap; or a flat list in the order they were posted, if you prefer
 - Tap a quote to see the post it names in a card over the thread, without losing your place, and follow quotes from card to card; or, set in Settings, jump to the post, with a button back to where you were
-- Hold a post to reply to it on 4chan's own page, which opens over the thread with the post already quoted, or to hide it, its whole conversation, or a poster's posts by their ID, name, tripcode or country, and filter replies by keyword or regex
+- Reply on 4chan's own page, which opens over the thread: to the thread from the button at its top, or hold a post to reply with it already quoted
+- Hold a post to hide it, its whole conversation, or a poster's posts by their ID, name, tripcode or country, and filter replies by keyword or regex
 - Tap a poster's ID to see all their posts in the thread
 - Bookmarks that show when a thread is archived or deleted
 - Look for a deleted thread in the archives that keep its board, like Desuarchive, 4plebs, warosu or archived.moe, to read it after it's gone from 4chan, and turn off any archive you'd rather not have asked

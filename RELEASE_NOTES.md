@@ -45,8 +45,10 @@ now download its own updates.
 
 ### ↩️ Reply from the app
 
-- **Hold a post, then tap Reply.** 4chan's own page opens over the thread, with
-  the post already quoted
+- **To a post.** Hold it and tap Reply. 4chan's own page opens over the thread,
+  with the post already quoted
+- **To the thread.** Tap the arrow at its top
+- **Back by itself.** Once your reply is posted, the page closes
 
 ### 🙈 Hide a whole conversation
 
