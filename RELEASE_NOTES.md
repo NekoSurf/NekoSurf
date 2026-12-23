@@ -11,3 +11,7 @@ the thread, as it does when you tap a quote.
   stays where it was. Show in thread on the card goes to the post
 - **Or always jump.** With Settings → Threads → Jump to quoted posts on, the
   thread goes to the post, now with a button back to where you were
+
+## What's fixed
+
+- **The thumbnails under a video** slide away together with its controls

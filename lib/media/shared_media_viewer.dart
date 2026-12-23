@@ -467,7 +467,6 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                         !isSpoilerCovered(
                           widget.items[_currentIndex].spoilerUpload,
                         ),
-                    hiddenOffset: 0.3,
                     child: controls!,
                   ),
                   child: _ReportsHeight(
@@ -509,7 +508,6 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
                     : 0,
                 child: _Chrome(
                   visible: _chromeVisible && !_isImageZoomed,
-                  hiddenOffset: 0.3,
                   child: _ThumbnailStrip(
                     items: widget.items,
                     index: _currentIndex,
@@ -529,7 +527,7 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
               right: 0,
               child: _Chrome(
                 visible: _chromeVisible,
-                hiddenOffset: -0.3,
+                atTop: true,
                 child: Container(
                   padding: EdgeInsets.fromLTRB(
                     safe.left + 12,
@@ -720,27 +718,38 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
 final Color _buttonBacking = Colors.black.withValues(alpha: 0.55);
 final Color _buttonBorder = Colors.white.withValues(alpha: 0.12);
 
-/// The viewer's controls: they slide away by [hiddenOffset] of their height
-/// and fade when not [visible].
+/// The viewer's controls: they slide off towards their edge of the screen and
+/// fade when not [visible]. All by the same distance, whatever their height,
+/// so the thumbnails and the bar below them go as one.
 class _Chrome extends StatelessWidget {
   const _Chrome({
     required this.visible,
-    required this.hiddenOffset,
     required this.child,
+    this.atTop = false,
   });
 
   final bool visible;
-  final double hiddenOffset;
+  final bool atTop;
   final Widget child;
+
+  static const double _distance = 44;
 
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
       ignoring: !visible,
-      child: AnimatedSlide(
-        offset: Offset(0, visible ? 0 : hiddenOffset),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween<double>(
+          end: visible
+              ? 0
+              : atTop
+              ? -_distance
+              : _distance,
+        ),
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
+        builder: (context, double dy, child) =>
+            Transform.translate(offset: Offset(0, dy), child: child),
         child: AnimatedOpacity(
           opacity: visible ? 1 : 0,
           duration: const Duration(milliseconds: 200),
