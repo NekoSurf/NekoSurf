@@ -34,15 +34,15 @@
 		<true/>
 	</dict>
 	<key>NSAppleMusicUsageDescription</key>
-	<string>$(PRODUCT_NAME) requires to play music.</string>
+	<string>NekoSurf requires to play music.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>$(PRODUCT_NAME) uses the camera when you take a photo or video to post on 4chan.</string>
+	<string>NekoSurf uses the camera when you take a photo or video to post on 4chan.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>$(PRODUCT_NAME) records sound when you take a video to post on 4chan.</string>
+	<string>NekoSurf records sound when you take a video to post on 4chan.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>$(PRODUCT_NAME) needs permission to save media to your photo library.</string>
+	<string>NekoSurf needs permission to save media to your photo library.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>$(PRODUCT_NAME)photos description</string>
+	<string>NekoSurf uses your photos when you pick one to post on 4chan.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
