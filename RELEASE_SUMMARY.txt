@@ -1,1 +1,1 @@
-Flat colors turn the app's gradients off, and the preview above a new reply shows the post it answers over the thread.
+Flat colors turn the app's gradients off, tapping a picture or video in full screen hides the status bar too, and the preview above a new reply shows the post it answers over the thread.

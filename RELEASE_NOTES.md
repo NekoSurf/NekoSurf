@@ -20,6 +20,12 @@ does when you tap a quote.
 - **Or always jump.** With Settings → Threads → Jump to quoted posts on, the
   thread goes to the post, now with a button back to where you were
 
+### 🖼️ Nothing over your pictures and videos
+
+- **Tap to hide it all.** Tapping a picture or video in full screen hides the
+  clock and battery at the top too, along with the buttons. Tap again to bring
+  them back
+
 ## What's fixed
 
 - **The thumbnails under a video** slide away together with its controls

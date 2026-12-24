@@ -20,6 +20,7 @@ import 'package:flutter_chan/ui/dash_menu.dart';
 import 'package:flutter_chan/ui/frosted.dart';
 import 'package:flutter_chan/ui/keys.dart';
 import 'package:flutter_chan/ui/progress_ring.dart';
+import 'package:flutter_chan/ui/status_bar.dart';
 import 'package:preload_page_view/preload_page_view.dart';
 import 'package:provider/provider.dart';
 
@@ -166,6 +167,20 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
   /// Whether the video controls are at the bottom, under the thumbnails.
   bool get _controlsUnder =>
       _activeVideo != null && widget.items[_currentIndex].isVideo;
+
+  /// How far the status bar reaches down, also while it's hidden with the
+  /// controls: on phones without a camera in the screen, that takes its space
+  /// away too, and the top bar would jump as it fades.
+  double _topInset = 0;
+  Size? _topInsetFor;
+
+  double _keptTopInset(BuildContext context) {
+    final Size size = MediaQuery.sizeOf(context);
+    final double top = MediaQuery.paddingOf(context).top;
+    _topInset = size == _topInsetFor ? max(_topInset, top) : top;
+    _topInsetFor = size;
+    return _topInset;
+  }
 
   void _toggleChrome() => setState(() => _chromeVisible = !_chromeVisible);
 
@@ -341,274 +356,278 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () => step(-1),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => step(1),
       },
-      child: Scaffold(
-        // Black comes from the background layer, which may fade in.
-        backgroundColor: Colors.transparent,
-        body: Stack(
-          children: [
-            if (_heldAt case final Offset at)
-              Positioned(
-                left: at.dx,
-                top: at.dy,
-                child: SizedBox.square(key: _heldAnchor, dimension: 1),
-              ),
-            Positioned.fill(
-              child: _zoomed(
-                (zoom) => zoom.buildBackgroundFade,
-                ColoredBox(color: Colors.black, child: _buildPagedBackdrop()),
-              ),
-            ),
-            // Android's smaller platform touch slop lets page drags beat pinch-to-zoom.
-            _zoomed(
-              (zoom) => zoom.buildMediaZoom,
-              MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  gestureSettings: const DeviceGestureSettings(
-                    touchSlop: kTouchSlop,
-                  ),
+      child: HidesStatusBar(
+        hidden: !_chromeVisible,
+        child: Scaffold(
+          // Black comes from the background layer, which may fade in.
+          backgroundColor: Colors.transparent,
+          body: Stack(
+            children: [
+              if (_heldAt case final Offset at)
+                Positioned(
+                  left: at.dx,
+                  top: at.dy,
+                  child: SizedBox.square(key: _heldAnchor, dimension: 1),
                 ),
-                child: PreloadPageView.builder(
-                  controller: _pageController,
-                  scrollDirection: Axis.vertical,
-                  preloadPagesCount: widget.savesData ? 0 : 1,
-                  physics: _isVideoScrubbing || _isImageZoomed
-                      ? const NeverScrollableScrollPhysics()
-                      : const _SnappyPagePhysics(),
-                  itemCount: itemCount,
-                  onPageChanged: (index) {
-                    setState(() {
-                      _currentIndex = index;
-                      _isVideoScrubbing = false;
-                      _isImageZoomed = false;
-                    });
-                    _precacheAround(index);
-                    widget.onIndexChanged(index);
-                  },
-                  itemBuilder: (context, index) => SpoilerCover(
-                    upload: widget.items[index].spoilerUpload,
-                    label: widget.items[index].coverLabel,
-                    child: Builder(
-                      builder: (context) {
-                        final SharedMediaViewerItem item = widget.items[index];
+              Positioned.fill(
+                child: _zoomed(
+                  (zoom) => zoom.buildBackgroundFade,
+                  ColoredBox(color: Colors.black, child: _buildPagedBackdrop()),
+                ),
+              ),
+              // Android's smaller platform touch slop lets page drags beat pinch-to-zoom.
+              _zoomed(
+                (zoom) => zoom.buildMediaZoom,
+                MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    gestureSettings: const DeviceGestureSettings(
+                      touchSlop: kTouchSlop,
+                    ),
+                  ),
+                  child: PreloadPageView.builder(
+                    controller: _pageController,
+                    scrollDirection: Axis.vertical,
+                    preloadPagesCount: widget.savesData ? 0 : 1,
+                    physics: _isVideoScrubbing || _isImageZoomed
+                        ? const NeverScrollableScrollPhysics()
+                        : const _SnappyPagePhysics(),
+                    itemCount: itemCount,
+                    onPageChanged: (index) {
+                      setState(() {
+                        _currentIndex = index;
+                        _isVideoScrubbing = false;
+                        _isImageZoomed = false;
+                      });
+                      _precacheAround(index);
+                      widget.onIndexChanged(index);
+                    },
+                    itemBuilder: (context, index) => SpoilerCover(
+                      upload: widget.items[index].spoilerUpload,
+                      label: widget.items[index].coverLabel,
+                      child: Builder(
+                        builder: (context) {
+                          final SharedMediaViewerItem item =
+                              widget.items[index];
 
-                        if (item.isVideo) {
-                          return _SharedMediaVideoPage(
-                            key: ValueKey('shared-media-video-${item.id}'),
+                          if (item.isVideo) {
+                            return _SharedMediaVideoPage(
+                              key: ValueKey('shared-media-video-${item.id}'),
+                              item: item,
+                              isActive: _currentIndex == index,
+                              onTap: _toggleChrome,
+                              rate: _rate,
+                              muted: settings.fullscreenMuted.value,
+                              autoAdvance: settings.fullscreenAutoAdvance.value,
+                              onCompleted: () => _advanceAfter(index),
+                              onActive: (video) {
+                                if (_activeVideo != video) {
+                                  setState(() => _activeVideo = video);
+                                }
+                              },
+                              // Its page is gone, and the video may be too:
+                              // the controls kept listening to it after it
+                              // was disposed. Not setState, as pages go while
+                              // the viewer lays out; it isn't the page shown,
+                              // so its controls are hidden till the next build
+                              // drops them.
+                              onGone: (video) {
+                                if (_activeVideo == video) {
+                                  _activeVideo = null;
+                                }
+                              },
+                              onScrubStateChanged: (isScrubbing) {
+                                if (!mounted ||
+                                    _isVideoScrubbing == isScrubbing) {
+                                  return;
+                                }
+
+                                setState(() {
+                                  _isVideoScrubbing = isScrubbing;
+                                });
+                              },
+                            );
+                          }
+
+                          return _SharedMediaImagePage(
+                            key: ValueKey('shared-media-image-${item.id}'),
                             item: item,
-                            isActive: _currentIndex == index,
                             onTap: _toggleChrome,
-                            rate: _rate,
-                            muted: settings.fullscreenMuted.value,
-                            autoAdvance: settings.fullscreenAutoAdvance.value,
-                            onCompleted: () => _advanceAfter(index),
-                            onActive: (video) {
-                              if (_activeVideo != video) {
-                                setState(() => _activeVideo = video);
-                              }
-                            },
-                            // Its page is gone, and the video may be too:
-                            // the controls kept listening to it after it
-                            // was disposed. Not setState, as pages go while
-                            // the viewer lays out; it isn't the page shown,
-                            // so its controls are hidden till the next build
-                            // drops them.
-                            onGone: (video) {
-                              if (_activeVideo == video) {
-                                _activeVideo = null;
-                              }
-                            },
-                            onScrubStateChanged: (isScrubbing) {
-                              if (!mounted ||
-                                  _isVideoScrubbing == isScrubbing) {
+                            onHold: _showActionsAt,
+                            onZoomStateChanged: (isZoomed) {
+                              if (!mounted || _isImageZoomed == isZoomed) {
                                 return;
                               }
 
                               setState(() {
-                                _isVideoScrubbing = isScrubbing;
+                                _isImageZoomed = isZoomed;
                               });
                             },
                           );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (_activeVideo case final MediaVideo video)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  // Not over a covered video: there's nothing to control
+                  // till it's revealed, and the last video's would show.
+                  child: ValueListenableBuilder<Set<int>>(
+                    valueListenable: revealedSpoilers,
+                    builder: (context, _, controls) => _Chrome(
+                      visible:
+                          _chromeVisible &&
+                          widget.items[_currentIndex].isVideo &&
+                          !isSpoilerCovered(
+                            widget.items[_currentIndex].spoilerUpload,
+                          ),
+                      child: controls!,
+                    ),
+                    child: _ReportsHeight(
+                      onHeight: (double height) {
+                        if (mounted && height != _controlsHeight) {
+                          setState(() => _controlsHeight = height);
                         }
-
-                        return _SharedMediaImagePage(
-                          key: ValueKey('shared-media-image-${item.id}'),
-                          item: item,
-                          onTap: _toggleChrome,
-                          onHold: _showActionsAt,
-                          onZoomStateChanged: (isZoomed) {
-                            if (!mounted || _isImageZoomed == isZoomed) {
-                              return;
-                            }
-
-                            setState(() {
-                              _isImageZoomed = isZoomed;
-                            });
-                          },
-                        );
+                      },
+                      child: ListenableBuilder(
+                        listenable: video,
+                        builder: (context, _) => _VideoControls(
+                          video: video,
+                          rate: _rate,
+                          onCycleRate: _cycleRate,
+                          muted: settings.fullscreenMuted.value,
+                          onToggleMuted: () => settings.fullscreenMuted.set(
+                            !settings.fullscreenMuted.value,
+                          ),
+                          autoAdvance: settings.fullscreenAutoAdvance.value,
+                          onToggleAutoAdvance: () => settings
+                              .fullscreenAutoAdvance
+                              .set(!settings.fullscreenAutoAdvance.value),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (settings.viewerThumbnails.value && itemCount > 1)
+                AnimatedPositioned(
+                  key: const ValueKey<String>('thumbnail strip'),
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  left: 0,
+                  right: 0,
+                  // Right above a video's bar, over the fade on top of it; the
+                  // controls keep the bottom inset.
+                  bottom: _controlsUnder
+                      ? max(0, _controlsHeight - _VideoControls.fade)
+                      : 0,
+                  child: _Chrome(
+                    visible: _chromeVisible && !_isImageZoomed,
+                    child: _ThumbnailStrip(
+                      items: widget.items,
+                      index: _currentIndex,
+                      bottomInset: _controlsUnder ? 0 : safe.bottom,
+                      onTap: (int index) {
+                        if (index != _currentIndex &&
+                            _pageController.hasClients) {
+                          _pageController.jumpToPage(index);
+                        }
                       },
                     ),
                   ),
                 ),
-              ),
-            ),
-            if (_activeVideo case final MediaVideo video)
               Positioned(
+                top: 0,
                 left: 0,
                 right: 0,
-                bottom: 0,
-                // Not over a covered video: there's nothing to control
-                // till it's revealed, and the last video's would show.
-                child: ValueListenableBuilder<Set<int>>(
-                  valueListenable: revealedSpoilers,
-                  builder: (context, _, controls) => _Chrome(
-                    visible:
-                        _chromeVisible &&
-                        widget.items[_currentIndex].isVideo &&
-                        !isSpoilerCovered(
-                          widget.items[_currentIndex].spoilerUpload,
-                        ),
-                    child: controls!,
-                  ),
-                  child: _ReportsHeight(
-                    onHeight: (double height) {
-                      if (mounted && height != _controlsHeight) {
-                        setState(() => _controlsHeight = height);
-                      }
-                    },
-                    child: ListenableBuilder(
-                      listenable: video,
-                      builder: (context, _) => _VideoControls(
-                        video: video,
-                        rate: _rate,
-                        onCycleRate: _cycleRate,
-                        muted: settings.fullscreenMuted.value,
-                        onToggleMuted: () => settings.fullscreenMuted.set(
-                          !settings.fullscreenMuted.value,
-                        ),
-                        autoAdvance: settings.fullscreenAutoAdvance.value,
-                        onToggleAutoAdvance: () => settings
-                            .fullscreenAutoAdvance
-                            .set(!settings.fullscreenAutoAdvance.value),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (settings.viewerThumbnails.value && itemCount > 1)
-              AnimatedPositioned(
-                key: const ValueKey<String>('thumbnail strip'),
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutCubic,
-                left: 0,
-                right: 0,
-                // Right above a video's bar, over the fade on top of it; the
-                // controls keep the bottom inset.
-                bottom: _controlsUnder
-                    ? max(0, _controlsHeight - _VideoControls.fade)
-                    : 0,
                 child: _Chrome(
-                  visible: _chromeVisible && !_isImageZoomed,
-                  child: _ThumbnailStrip(
-                    items: widget.items,
-                    index: _currentIndex,
-                    bottomInset: _controlsUnder ? 0 : safe.bottom,
-                    onTap: (int index) {
-                      if (index != _currentIndex &&
-                          _pageController.hasClients) {
-                        _pageController.jumpToPage(index);
-                      }
-                    },
-                  ),
-                ),
-              ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _Chrome(
-                visible: _chromeVisible,
-                atTop: true,
-                child: Container(
-                  padding: EdgeInsets.fromLTRB(
-                    safe.left + 12,
-                    safe.top + 8,
-                    safe.right + 12,
-                    28,
-                  ),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.7),
-                        Colors.transparent,
-                      ],
+                  visible: _chromeVisible,
+                  atTop: true,
+                  child: Container(
+                    padding: EdgeInsets.fromLTRB(
+                      safe.left + 12,
+                      _keptTopInset(context) + 8,
+                      safe.right + 12,
+                      28,
                     ),
-                  ),
-                  child: Row(
-                    children: [
-                      _OverlayButton(
-                        onPressed: widget.onClose,
-                        child: const Icon(
-                          semanticLabel: 'Back',
-                          CupertinoIcons.chevron_left,
-                          color: Colors.white,
-                          size: 18,
-                        ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.7),
+                          Colors.transparent,
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: showFileInfo,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                    child: Row(
+                      children: [
+                        _OverlayButton(
+                          onPressed: widget.onClose,
+                          child: const Icon(
+                            semanticLabel: 'Back',
+                            CupertinoIcons.chevron_left,
+                            color: Colors.white,
+                            size: 18,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: showFileInfo,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  mediaTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${_currentIndex + 1} of $itemCount',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.65),
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Frosted(
+                          radius: 16,
+                          blur: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          color: _buttonBacking,
+                          borderColor: _buttonBorder,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                mediaTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${_currentIndex + 1} of $itemCount',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.65),
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                              for (final SharedMediaViewerAction action
+                                  in widget.actions)
+                                _buildActionButton(action),
                             ],
                           ),
                         ),
-                      ),
-                      Frosted(
-                        radius: 16,
-                        blur: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        color: _buttonBacking,
-                        borderColor: _buttonBorder,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final SharedMediaViewerAction action
-                                in widget.actions)
-                              _buildActionButton(action),
-                          ],
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

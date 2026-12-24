@@ -12,6 +12,10 @@ See what a new reply answers
 • Tap the preview above it. The whole post shows in a card, and the thread stays where it was. Show in thread on the card goes to the post
 • Or always jump. With Settings → Threads → Jump to quoted posts on, the thread goes to the post, now with a button back to where you were
 
+Nothing over your pictures and videos
+
+• Tap to hide it all. Tapping a picture or video in full screen hides the clock and battery at the top too, along with the buttons. Tap again to bring them back
+
 WHAT'S FIXED
 
 • The thumbnails under a video slide away together with its controls

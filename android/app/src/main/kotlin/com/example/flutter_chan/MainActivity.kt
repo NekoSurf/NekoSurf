@@ -12,6 +12,7 @@ class MainActivity: FlutterActivity() {
     private val downloadFolder = DownloadFolder(this)
     private val appIcons = AppIcons(this)
     private val appUpdates = AppUpdates(this)
+    private val statusBar = StatusBar(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -21,6 +22,8 @@ class MainActivity: FlutterActivity() {
             .setMethodCallHandler(appIcons)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AppUpdates.CHANNEL)
             .setMethodCallHandler(appUpdates)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, StatusBar.CHANNEL)
+            .setMethodCallHandler(statusBar)
     }
 
     @Deprecated("Android's folder picker answers here")
