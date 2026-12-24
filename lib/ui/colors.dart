@@ -14,6 +14,15 @@ extension ThemeColors on BuildContext {
 
   /// See [ThemeColor.accent2].
   Color get accent2 => themeColor.accent2;
+
+  /// See [DashTheme.flat].
+  bool get isFlat => DashTheme.flatOf(this);
+
+  /// The colors of a gradient that's only for looks: the first all the way,
+  /// when the app is flat. Not for those that darken a picture for the text
+  /// on it.
+  List<Color> blend(List<Color> colors) =>
+      isFlat ? List<Color>.filled(colors.length, colors.first) : colors;
 }
 
 /// A theme to choose in Settings: the colors the app highlights with, and the
@@ -435,9 +444,21 @@ const DashPalette _yotsubaBPalette = DashPalette(
 
 /// Hands the chosen [ThemeColor] down to everything below it.
 class DashTheme extends InheritedWidget {
-  const DashTheme({super.key, required this.color, required super.child});
+  const DashTheme({
+    super.key,
+    required this.color,
+    this.flat = false,
+    required super.child,
+  });
 
   final ThemeColor color;
+
+  /// Plain colors, as chosen in Settings: no glow at the top of a page, and
+  /// no color fading into another.
+  final bool flat;
+
+  static bool flatOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<DashTheme>()?.flat ?? false;
 
   /// Cyan, which goes by the brightness, for what's built without one, like
   /// in tests; the app's own is NekoSurf, which is dark either way.
@@ -446,7 +467,8 @@ class DashTheme extends InheritedWidget {
       ThemeColor.cyan;
 
   @override
-  bool updateShouldNotify(DashTheme oldWidget) => color != oldWidget.color;
+  bool updateShouldNotify(DashTheme oldWidget) =>
+      color != oldWidget.color || flat != oldWidget.flat;
 }
 
 /// The theme's colors where [context] is, light or dark as it is there.

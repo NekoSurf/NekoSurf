@@ -1,1 +1,1 @@
-Tapping the preview above a new reply shows the post it answers over the thread, without losing your place.
+Flat colors turn the app's gradients off, and the preview above a new reply shows the post it answers over the thread.

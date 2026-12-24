@@ -191,7 +191,10 @@ class _NoPicture extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [color.withValues(alpha: 0.18), color.withValues(alpha: 0.5)],
+          colors: context.blend([
+            color.withValues(alpha: 0.18),
+            color.withValues(alpha: 0.5),
+          ]),
         ),
       ),
       child: Center(

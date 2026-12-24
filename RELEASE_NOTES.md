@@ -1,9 +1,17 @@
-# New replies show what they answer without leaving your place
+# Flat colors, and new replies show what they answer
 
-Tap the small preview above a new reply, and the post it answers opens over
-the thread, as it does when you tap a quote.
+The app can now go without its gradients, for a plainer look. And tap the small
+preview above a new reply, and the post it answers opens over the thread, as it
+does when you tap a quote.
 
 ## What's new
+
+### 🎨 Flat colors
+
+- **Turn the gradients off.** Settings → Theme → Flat colors takes away the glow
+  at the top of pages and gives titles, buttons and cards one plain color
+- **Works with every color**, 4chan's own styles like Yotsuba and Tomorrow
+  included
 
 ### 💬 See what a new reply answers
 

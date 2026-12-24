@@ -90,10 +90,10 @@ class _AboutCard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
+          colors: context.blend([
             context.accent.withValues(alpha: isDark ? 0.22 : 0.35),
             context.accent2.withValues(alpha: isDark ? 0.18 : 0.28),
-          ],
+          ]),
         ),
         border: Border.all(color: context.accent.withValues(alpha: 0.2)),
       ),

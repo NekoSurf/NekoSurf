@@ -395,6 +395,7 @@ class _AppWithThemeState extends State<AppWithTheme>
 
     return DashTheme(
       color: themeColor,
+      flat: context.select<SettingsProvider, bool>((s) => s.flatColors.value),
       // The app can be dark on a light phone: the status bar goes by the app.
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(

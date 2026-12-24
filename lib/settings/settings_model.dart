@@ -180,6 +180,7 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'holiday',
     'holidayColors',
     'holidayFall',
+    'flatColors',
     'boardSort',
     'boardSortDirection',
     'boardViewMode',
@@ -300,6 +301,9 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
 
   /// A holiday's snow, leaves or confetti drift down every screen.
   late final Setting<bool> holidayFall = _bool('holidayFall', true);
+
+  /// Plain colors, without gradients (see DashTheme.flat).
+  late final Setting<bool> flatColors = _bool('flatColors', false);
 
   late final Setting<Sort> boardSort = _enum(
     'boardSort',

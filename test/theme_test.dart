@@ -251,6 +251,67 @@ void main() {
     expect(titleGradient(), findsNothing);
   });
 
+  testWidgets('flat, a page has no glow, fade or gradient title', (
+    tester,
+  ) async {
+    late List<Color> blended;
+    Future<void> pumpPage(ThemeColor theme, {required bool flat}) =>
+        tester.pumpWidget(
+          DashTheme(
+            color: theme,
+            flat: flat,
+            child: MaterialApp(
+              home: DashScaffold(
+                title: 'Boards',
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Builder(
+                      builder: (context) {
+                        blended = context.blend([
+                          context.accent,
+                          context.accent2,
+                        ]);
+                        return const SizedBox();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+    int gradients() => tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .where(
+          (DecoratedBox box) => switch (box.decoration) {
+            BoxDecoration(gradient: _?) => true,
+            _ => false,
+          },
+        )
+        .length;
+
+    for (final ThemeColor theme in [ThemeColor.cyan, ThemeColor.yotsuba]) {
+      await pumpPage(theme, flat: false);
+      expect(gradients(), 1, reason: theme.name);
+      await pumpPage(theme, flat: true);
+      expect(gradients(), 0, reason: theme.name);
+    }
+
+    await pumpPage(ThemeColor.nekosurf, flat: false);
+    expect(blended, [ThemeColor.nekosurf.accent, ThemeColor.nekosurf.accent2]);
+    await pumpPage(ThemeColor.nekosurf, flat: true);
+    expect(blended, [ThemeColor.nekosurf.accent, ThemeColor.nekosurf.accent]);
+    expect(find.byType(GridGlow), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(DashHeader),
+        matching: find.byType(ShaderMask),
+      ),
+      findsNothing,
+    );
+    expect(find.text('Boards'), findsOneWidget);
+  });
+
   testWidgets("a page in 4chan's colors has its board title's color", (
     tester,
   ) async {

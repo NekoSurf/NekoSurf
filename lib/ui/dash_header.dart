@@ -170,7 +170,8 @@ class DashHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _DashTitle(
-                      gradient: context.themeColor.isNekoSurf,
+                      gradient:
+                          context.themeColor.isNekoSurf && !context.isFlat,
                       child: Text(
                         title,
                         maxLines: 1,
@@ -475,10 +476,10 @@ class _TabButtonState extends State<_TabButton> {
               borderRadius: BorderRadius.circular(22),
               gradient: selected
                   ? LinearGradient(
-                      colors: [
+                      colors: context.blend([
                         context.accent.withValues(alpha: 0.24),
                         context.accent2.withValues(alpha: 0.2),
-                      ],
+                      ]),
                     )
                   : null,
             ),

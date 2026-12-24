@@ -120,6 +120,16 @@ class AppearanceSettings extends StatelessWidget {
             ),
           ],
         ),
+        SettingsRow(
+          icon: CupertinoIcons.square_fill,
+          color: const Color(0xFFA78BFA),
+          title: 'Flat colors',
+          subtitle: 'No gradients, and no glow on pages',
+          trailing: SettingsSwitch(
+            value: settings.flatColors.value,
+            onChanged: settings.flatColors.set,
+          ),
+        ),
         DashMenuAnchor(
           menuChildren: [
             for (final HolidayChoice option in HolidayChoice.values)

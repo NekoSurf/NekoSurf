@@ -138,10 +138,10 @@ class _EmptyArt extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
+          colors: context.blend([
             context.accent.withValues(alpha: 0.28),
             context.accent2.withValues(alpha: 0.22),
-          ],
+          ]),
         ),
         border: Border.all(color: context.accent.withValues(alpha: 0.3)),
       ),

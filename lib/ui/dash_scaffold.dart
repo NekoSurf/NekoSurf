@@ -100,33 +100,36 @@ class _DashScaffoldState extends State<DashScaffold> {
             // The top of the page, tinted with the theme's colours and fading
             // into it, scrolling away with the list. NekoSurf's is its
             // website's grid and glow, which reach a little further down, and
-            // 4chan's its fade, in the styles that have one.
-            Positioned(
-              top: 0,
-              left: -bleed.left,
-              right: -bleed.right,
-              height:
-                  top +
-                  kDashHeaderHeight +
-                  (context.themeColor.isNekoSurf ? GridGlow.height : 320),
-              child: IgnorePointer(
-                child: ValueListenableBuilder<double>(
-                  valueListenable: _scrolled,
-                  // Pulled down, it stays put rather than come off the top.
-                  builder: (context, scrolled, child) => Transform.translate(
-                    offset: Offset(0, scrolled > 0 ? -scrolled : 0),
-                    child: child,
+            // 4chan's its fade, in the styles that have one. None when flat.
+            if (!context.isFlat)
+              Positioned(
+                top: 0,
+                left: -bleed.left,
+                right: -bleed.right,
+                height:
+                    top +
+                    kDashHeaderHeight +
+                    (context.themeColor.isNekoSurf ? GridGlow.height : 320),
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<double>(
+                    valueListenable: _scrolled,
+                    // Pulled down, it stays put rather than come off the top.
+                    builder: (context, scrolled, child) => Transform.translate(
+                      offset: Offset(0, scrolled > 0 ? -scrolled : 0),
+                      child: child,
+                    ),
+                    child: switch (context.themeColor) {
+                      ThemeColor(isNekoSurf: true) => const GridGlow(),
+                      ThemeColor(
+                        chanStyle: ChanStyle(fade: final Color fade?),
+                      ) =>
+                        _Fade(color: fade),
+                      ThemeColor(chanStyle: _?) => const SizedBox.shrink(),
+                      _ => _Wash(isDark: context.isDark),
+                    },
                   ),
-                  child: switch (context.themeColor) {
-                    ThemeColor(isNekoSurf: true) => const GridGlow(),
-                    ThemeColor(chanStyle: ChanStyle(fade: final Color fade?)) =>
-                      _Fade(color: fade),
-                    ThemeColor(chanStyle: _?) => const SizedBox.shrink(),
-                    _ => _Wash(isDark: context.isDark),
-                  },
                 ),
               ),
-            ),
             _refreshable(
               top + kDashHeaderHeight,
               NotificationListener<ScrollNotification>(
