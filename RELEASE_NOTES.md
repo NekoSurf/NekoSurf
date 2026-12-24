@@ -29,3 +29,5 @@ does when you tap a quote.
 ## What's fixed
 
 - **The thumbnails under a video** slide away together with its controls
+- **Open beside the list**, in Settings → Threads, now says it's for every
+  tablet, not only iPad. Turn it off and threads open full screen

@@ -243,7 +243,7 @@ class BrowsingSettings extends StatelessWidget {
               color: const Color(0xFF38BDF8),
               title: 'Open beside the list',
               subtitle:
-                  'When the window is wide enough, like on an iPad; off, '
+                  'When the window is wide enough, like on a tablet; off, '
                   'threads open full screen',
               trailing: SettingsSwitch(
                 value: settings.threadsBesideList.value,
