@@ -2,9 +2,9 @@ name: Prepare Release
 
 # Bumps pubspec to <version>+<next Xcode Cloud build number> (left empty, the
 # version stays as it is and only the build goes up), tags it, starts Xcode
-# Cloud's build of the tag, creates the GitHub release, builds and uploads the
-# APK/IPA, adds the version to source.json, and starts TestFlight Status
-# watching for Apple to approve the build.
+# Cloud's build of the tag, creates the GitHub release, builds the APKs and the
+# IPA, uploading each as soon as it's built, adds the version to source.json,
+# and starts TestFlight Status watching for Apple to approve the build.
 #
 # Pushes to the protected main branch with the RELEASE_DEPLOY_KEY deploy key,
 # which is on the main ruleset's bypass list.
@@ -260,18 +260,50 @@ jobs:
           python .github/scripts/start_xcode_cloud.py "$BUNDLE_ID" "$WORKFLOW" "$TAG" "$COMMIT"
 
   # A release made with GITHUB_TOKEN doesn't trigger release_build.yml, so
-  # build here instead.
-  build:
+  # build here instead. Android and iOS go separately: GitHub's Mac runner can
+  # take long to come, and the APKs shouldn't wait for it.
+  build_android:
+    name: Android
     needs: prepare
     uses: ./.github/workflows/_build.yml
     with:
       ref: ${{ needs.prepare.outputs.tag }}
       release_tag: ${{ needs.prepare.outputs.tag }}
+      build_ios: false
     secrets: inherit
 
-  publish:
-    name: Upload artifacts and update source.json
-    needs: [prepare, build]
+  build_ios:
+    name: iOS
+    needs: prepare
+    uses: ./.github/workflows/_build.yml
+    with:
+      ref: ${{ needs.prepare.outputs.tag }}
+      release_tag: ${{ needs.prepare.outputs.tag }}
+      build_android: false
+    secrets: inherit
+
+  # --clobber, here and for the IPA: running a job again replaces its files.
+  publish_android:
+    name: Upload the APKs
+    needs: [prepare, build_android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nekosurf-apk
+          path: artifacts
+
+      - name: Upload to release
+        run: gh release upload "$TAG" artifacts/*.apk --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish_ios:
+    name: Upload the IPA and update source.json
+    needs: [prepare, build_ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -289,11 +321,11 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
+          name: nekosurf-ipa
           path: artifacts
-          merge-multiple: true
 
       - name: Upload to release
-        run: gh release upload "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" artifacts/*.ipa --clobber --repo "$GITHUB_REPOSITORY"
 
       # Not a beta: AltStore would offer it to everyone.
       - name: Add version to source.json

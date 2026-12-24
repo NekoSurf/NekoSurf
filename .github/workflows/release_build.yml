@@ -21,18 +21,22 @@ on:
         default: true
         type: boolean
 
+# Android and iOS are built and uploaded separately, so the APKs don't wait for
+# a Mac runner. --clobber: running a job again replaces its files.
 jobs:
-  build:
+  build_android:
+    name: Android
+    if: ${{ github.event_name == 'release' || inputs.build_android }}
     uses: ./.github/workflows/_build.yml
     with:
       release_tag: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
-      build_android: ${{ github.event_name == 'release' || inputs.build_android }}
-      build_ios: ${{ github.event_name == 'release' || inputs.build_ios }}
+      build_ios: false
     secrets: inherit
 
-  upload:
-    name: Upload to Release
-    needs: build
+  upload_android:
+    name: Upload the APKs
+    needs: build_android
+    if: ${{ github.event_name == 'release' || inputs.release_tag != '' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -40,17 +44,38 @@ jobs:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
     steps:
-      - name: Download artifacts
-        if: ${{ env.RELEASE_TAG != '' }}
-        uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@v8
         with:
+          name: nekosurf-apk
           path: artifacts
-          merge-multiple: true
 
       - name: Upload to release
-        run: |
-          if [ -z "$RELEASE_TAG" ]; then
-            echo "No release tag provided; skipping upload."
-            exit 0
-          fi
-          gh release upload "$RELEASE_TAG" artifacts/* --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$RELEASE_TAG" artifacts/*.apk --clobber --repo "$GITHUB_REPOSITORY"
+
+  build_ios:
+    name: iOS
+    if: ${{ github.event_name == 'release' || inputs.build_ios }}
+    uses: ./.github/workflows/_build.yml
+    with:
+      release_tag: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+      build_android: false
+    secrets: inherit
+
+  upload_ios:
+    name: Upload the IPA
+    needs: build_ios
+    if: ${{ github.event_name == 'release' || inputs.release_tag != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      RELEASE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nekosurf-ipa
+          path: artifacts
+
+      - name: Upload to release
+        run: gh release upload "$RELEASE_TAG" artifacts/*.ipa --clobber --repo "$GITHUB_REPOSITORY"
