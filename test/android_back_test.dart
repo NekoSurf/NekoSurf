@@ -89,6 +89,32 @@ void main() {
         expect(navigator.currentState!.userGestureInProgress, isFalse);
       });
 
+      testWidgets('the viewer keeps which posts it has shown', (tester) async {
+        await openThread(tester);
+        final ThreadMediaViewerRoute viewer = ThreadMediaViewerRoute(
+          mediaPosts: [
+            for (int no = 1; no <= 4; no++)
+              Post(board: 'g', no: no, tim: no, ext: '.jpg'),
+          ],
+          initialIndex: 1,
+        );
+        navigator.currentState!.push(viewer);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        expect(viewer.viewedPosts, {2});
+
+        await tester.flingFrom(
+          const Offset(400, 450),
+          const Offset(0, -350),
+          2000,
+        );
+        for (int i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(viewer.viewedPosts, {2, 3});
+        await _androidBack(tester);
+      });
+
       testWidgets('a page with sideways drags goes back from the edge only', (
         tester,
       ) async {

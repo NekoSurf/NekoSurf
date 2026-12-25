@@ -962,6 +962,25 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
     scrollToRow(target, alignment: belowHeader);
   }
 
+  /// Goes to the post [to], which the media viewer opened from [from] was left
+  /// on. What was [viewed] there counts as read and, further down the thread,
+  /// so does all that was skipped on the way, text too, as when scrubbing past
+  /// it: it would stay unread above otherwise.
+  void _onViewerClosed(ThreadRow from, int to, Set<int> viewed) {
+    _watched.markPostsSeen(thread.number, viewed);
+    final int? start = _rowByPath[from.path];
+    final int end = _nearestRow(to);
+    if (start != null && end > start) {
+      markRowsSeen(start, end);
+    }
+    setState(rebuildRows);
+    // Not when it's back where it was opened: scrolling now would also move
+    // the media zooming back into its post.
+    if (to != from.post.no) {
+      showPost(to);
+    }
+  }
+
   /// The rows for [posts] in the chosen layout, with what's folded. [parts]
   /// and [opReplyCount] are as in [buildNestedRows].
   List<ThreadRow> layOutRows(
@@ -1113,7 +1132,8 @@ mixin ThreadRowsList<T extends StatefulWidget> on State<T> {
                         : row.ancestors.isNotEmpty
                         ? row.ancestors.last
                         : rootPost ?? thread.posts.firstOrNull?.no,
-                    onViewerMovedTo: showPost,
+                    onViewerClosed: (int to, Set<int> viewed) =>
+                        _onViewerClosed(row, to, viewed),
                   ),
                 ),
               ),

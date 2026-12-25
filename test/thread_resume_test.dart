@@ -414,6 +414,67 @@ void main() {
     await leave(tester);
   });
 
+  testWidgets('what the viewer went past, down the thread, is read', (
+    tester,
+  ) async {
+    for (int no = 1; no <= 30; no++) {
+      post(no);
+    }
+    await open(tester);
+    void closeViewer(int from, int to, Set<int> viewed) => tester
+        .widget<ThreadPagePost>(
+          find.byWidgetPredicate(
+            (Widget widget) =>
+                widget is ThreadPagePost && widget.post.no == from,
+          ),
+        )
+        .onViewerClosed!(to, viewed);
+
+    // Opened from the first post, left on the 20th: the text between too.
+    expect(watched.unseenPosts(1), containsAll(<int>[10, 15, 20, 30]));
+    closeViewer(1, 20, <int>{1, 12, 20});
+    await settle(tester);
+    expect(watched.unseenPosts(1).where((int no) => no <= 20), isEmpty);
+    expect(watched.unseenPosts(1), contains(30));
+    expect(find.textContaining('Post 20'), findsOneWidget);
+
+    // Back where it was opened: only what it showed is read.
+    closeViewer(20, 20, <int>{20, 28});
+    await settle(tester);
+    expect(watched.unseenPosts(1), isNot(contains(28)));
+    expect(watched.unseenPosts(1), containsAll(<int>[27, 29]));
+    expect(find.textContaining('Post 20'), findsOneWidget);
+    await leave(tester);
+  });
+
+  testWidgets('what the viewer went past, back up the thread, stays unread', (
+    tester,
+  ) async {
+    for (int no = 1; no <= 30; no++) {
+      post(no);
+    }
+    await open(tester);
+    // Gone past by itself, what's above post 20 stays unread.
+    final dynamic page = tester.state(find.byType(ThreadPage));
+    // ignore: avoid_dynamic_calls
+    page.scrollToRow(19, alignment: 0.2);
+    await settle(tester);
+    expect(watched.unseenPosts(1), containsAll(<int>[9, 10, 11, 12]));
+
+    tester
+        .widget<ThreadPagePost>(
+          find.byWidgetPredicate(
+            (Widget widget) => widget is ThreadPagePost && widget.post.no == 20,
+          ),
+        )
+        .onViewerClosed!(8, <int>{20, 14, 8});
+    await settle(tester);
+    expect(find.textContaining('Post 8'), findsOneWidget);
+    expect(watched.unseenPosts(1), isNot(contains(14)));
+    expect(watched.unseenPosts(1), containsAll(<int>[13, 15, 16]));
+    await leave(tester);
+  });
+
   testWidgets('a conversation while it is open stays one branch', (
     tester,
   ) async {

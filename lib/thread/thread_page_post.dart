@@ -31,7 +31,7 @@ class ThreadPagePost extends StatefulWidget {
     super.key,
     required this.post,
     required this.thread,
-    this.onViewerMovedTo,
+    this.onViewerClosed,
     this.mediaOrder,
     this.replyCount = 0,
     this.onToggleFold,
@@ -50,8 +50,9 @@ class ThreadPagePost extends StatefulWidget {
   final ThreadPosts thread;
   final Post post;
 
-  /// The media viewer was left on another post.
-  final ValueChanged<int>? onViewerMovedTo;
+  /// The media viewer, opened from this post, was swiped through and then
+  /// left on [post], having shown the media of [viewed].
+  final void Function(int post, Set<int> viewed)? onViewerClosed;
 
   /// The order to swipe through media in, if not the thread's.
   final List<Post>? mediaOrder;
@@ -236,19 +237,18 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
     }
     // Over the whole window, where it zooms from, even from a pane beside
     // another.
-    final int? focusedPost = await Navigator.of(context, rootNavigator: true)
-        .push<int>(
-          ThreadMediaViewerRoute(
-            mediaPosts: mediaPosts,
-            initialIndex: index,
-            origin: _zoomOrigin(),
-            threadFolder: (_) => threadFolderOf(widget.thread),
-          ),
-        );
-    // Only scroll the thread to a post swiped to in the viewer: scrolling
-    // now would also move the video zooming back into this post.
-    if (mounted && focusedPost != null && focusedPost != widget.post.no) {
-      widget.onViewerMovedTo?.call(focusedPost);
+    final ThreadMediaViewerRoute viewer = ThreadMediaViewerRoute(
+      mediaPosts: mediaPosts,
+      initialIndex: index,
+      origin: _zoomOrigin(),
+      threadFolder: (_) => threadFolderOf(widget.thread),
+    );
+    final int? focusedPost = await Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push<int>(viewer);
+    if (mounted && focusedPost != null && viewer.viewedPosts.length > 1) {
+      widget.onViewerClosed?.call(focusedPost, viewer.viewedPosts);
     }
   }
 

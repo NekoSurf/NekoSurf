@@ -28,6 +28,8 @@ does when you tap a quote.
 
 ## What's fixed
 
+- **Swiping on in full screen** no longer leaves unread posts behind. Close it
+  further down the thread, and what you went past counts as read
 - **The thumbnails under a video** slide away together with its controls
 - **Open beside the list**, in Settings → Threads, now says it's for every
   tablet, not only iPad. Turn it off and threads open full screen

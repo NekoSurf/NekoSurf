@@ -78,9 +78,19 @@ class ThreadMediaViewerRoute extends MaterialPageRoute<int>
            threadFolder: threadFolder,
            onShowInThread: onShowInThread,
          ),
-       );
+       ) {
+    viewedPosts.add(mediaPosts[initialIndex].no);
+    currentPost.addListener(() {
+      if (currentPost.value case final int post) {
+        viewedPosts.add(post);
+      }
+    });
+  }
 
   final ValueNotifier<int?> _currentPost;
+
+  /// The posts whose media has been on screen, the first one included.
+  final Set<int> viewedPosts = <int>{};
   final MediaZoomOrigin? origin;
 
   @override
