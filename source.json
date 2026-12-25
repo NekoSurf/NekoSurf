@@ -24,6 +24,15 @@
       ],
       "versions": [
         {
+          "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B353/Runner.ipa",
+          "size": 177658840,
+          "version": "0.13.1",
+          "buildVersion": "353",
+          "date": "2026-12-25T17:04:04+00:00",
+          "localizedDescription": "Flat colors turn the app's gradients off, tapping a picture or video in full screen hides the status bar too, and the preview above a new reply shows the post it answers over the thread.",
+          "minOSVersion": "17.0"
+        },
+        {
           "downloadURL": "https://github.com/NekoSurf/NekoSurf/releases/download/v0.13.1%2B351/Runner.ipa",
           "size": 177651044,
           "version": "0.13.1",
