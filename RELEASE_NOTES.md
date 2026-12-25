@@ -31,5 +31,7 @@ does when you tap a quote.
 - **Swiping on in full screen** no longer leaves unread posts behind. Close it
   further down the thread, and what you went past counts as read
 - **The thumbnails under a video** slide away together with its controls
+- **Jump to quoted posts**, in Settings → Threads, now syncs between your iPhone
+  and iPad when iCloud sync is on
 - **Open beside the list**, in Settings → Threads, now says it's for every
   tablet, not only iPad. Turn it off and threads open full screen

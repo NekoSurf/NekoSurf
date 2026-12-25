@@ -316,6 +316,7 @@ void main() {
 
     await a.bookmarks.addBookmark(Bookmark(board: 'g', no: 1));
     await a.settings.themeColor.set(ThemeColor.violet);
+    await a.settings.quotesJumpToPost.set(true);
     await a.settings.dataSaver.set(true);
     await a.boards.toggle('wsg');
     await a.settings.addHiddenThreadPattern('spoilers');
@@ -323,6 +324,7 @@ void main() {
     expect(sentIds(), {
       syncId(SyncKind.bookmark, 'g/1'),
       syncId(SyncKind.setting, 'themeColor'),
+      syncId(SyncKind.setting, 'quotesJumpToPost'),
       syncId(SyncKind.board, 'wsg'),
       syncId(SyncKind.threadFilter, 'spoilers'),
     });
@@ -386,6 +388,7 @@ void main() {
         visit(5, 'there', DateTime(2026, 4)),
         visit(6, 'newer', DateTime(2026, 6)),
         change(SyncKind.setting, 'allowNSFW', {'value': true}),
+        change(SyncKind.setting, 'quotesJumpToPost', {'value': true}),
         change(SyncKind.threadHighlight, 'cats', {'pattern': 'cats'}),
         // Not one this device takes from others.
         change(SyncKind.setting, 'dataSaver', {'value': true}),
@@ -400,6 +403,7 @@ void main() {
     expect(File('${folders.media}/dog.png').existsSync(), isFalse);
     expect(a.history.threads.map((t) => t.title), ['newer', 'here']);
     expect(a.settings.allowNSFW.value, isTrue);
+    expect(a.settings.quotesJumpToPost.value, isTrue);
     expect(a.settings.highlightThreadPatterns, ['cats']);
     expect(a.settings.dataSaver.value, isFalse);
     expect(calls, isNot(contains('save')));

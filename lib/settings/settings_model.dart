@@ -186,6 +186,7 @@ class SettingsProvider with ChangeNotifier implements SyncTarget {
     'boardViewMode',
     'threadLayout',
     'autoScrollToLastSeen',
+    'quotesJumpToPost',
     'showStickyThreads',
     'hideFilteredThreads',
     'feedVideosStartMuted',
