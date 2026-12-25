@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 23 December 2026_
+_Last updated: 25 December 2026_
 
 NekoSurf is a free, open-source app for reading 4chan, made by wrngwrld. This policy explains what the app does with your data. In short:
 
@@ -45,7 +45,7 @@ Only when you choose them:
 ## Permissions
 
 - **On iPhone**, the app asks to add to your photo library when you first save something to Photos. It can only add; it can't see your photos.
-- **On Android**, the app asks for storage access to keep the Saved tab's files in Download/4Chan (not if you keep them out of Download), and on Android 9 and older also to save to your gallery. If you choose a download folder for Save to Photos (Settings → Media → Download folder), Android's folder picker lets the app into that folder only, to save there, until you choose another or go back to Pictures and Movies.
+- **On Android**, the app asks for storage access to keep the Saved tab's files in Download/4Chan (not if you keep them out of Download). On Android 11 and newer, that's Android's access to all files; the app uses it only for that folder. On Android 9 and older, it also asks for storage access to save to your gallery. If you choose a download folder for Save to Photos (Settings → Media → Download folder), Android's folder picker lets the app into that folder only, to save there, until you choose another or go back to Pictures and Movies.
 - To update saved threads only on Wi-Fi, the app checks whether the phone is on Wi-Fi or mobile data, without seeing which network. On Android that's the network state permission, which isn't asked for.
 - **On Android**, to install an update you downloaded in the app, Android asks you the first time to allow NekoSurf to install apps. It's used for NekoSurf's own updates only, and Android asks you to confirm each one.
 - **On iPhone**, if you choose to take a photo or video for a reply on 4chan's page, iOS asks to let the app use the camera, and the microphone for a video's sound. The app uses them for nothing else.
