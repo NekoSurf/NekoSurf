@@ -13,6 +13,8 @@ first.
   back, instead of staying a thumbnail or needing a tap
 - **The next videos in a thread** load first, before those already scrolled past
 - **Deleted videos** say so right away, instead of loading for 20 seconds
+- **Big pictures in the viewer** take far less memory until you zoom in, so the
+  ones next to them are ready when you swipe
 - **Deleting saved files in the Files app** no longer deletes them from iCloud
   and your other devices unasked, with iCloud sync on. The Saved tab asks
   whether to delete them there too or bring them back

@@ -102,6 +102,37 @@ class SharedMediaViewerItem {
 
   /// See [SpoilerCover.label].
   final String coverLabel;
+
+  /// The picture decoded no bigger than the screen shows it before it's
+  /// zoomed into: at full size, a single big one filled the memory kept for
+  /// pictures, and those around it were loaded again and again. A GIF stays
+  /// as it is, as it would start over when it changes size.
+  ImageProvider<Object> imageFor(BuildContext context) {
+    if (source.toLowerCase().endsWith('.gif')) {
+      return imageProvider;
+    }
+    final Size screen =
+        MediaQuery.sizeOf(context) * MediaQuery.devicePixelRatioOf(context);
+    final int? width = this.width;
+    final int? height = this.height;
+    if (screen.isEmpty ||
+        (width != null &&
+            height != null &&
+            width <= screen.width &&
+            height <= screen.height)) {
+      return imageProvider;
+    }
+    return ResizeImage(
+      imageProvider,
+      width: screen.width.round(),
+      height: screen.height.round(),
+      policy: ResizeImagePolicy.fit,
+    );
+  }
+
+  /// Something small to know it by.
+  ImageProvider<Object> get preview =>
+      thumbnail ?? ResizeImage(imageProvider, width: 200);
 }
 
 /// A scrollable ignores touches while its page settles, which blocks zoom;
@@ -265,7 +296,7 @@ class _SharedMediaViewerState extends State<SharedMediaViewer> {
       final SharedMediaViewerItem item = widget.items[i];
       final ImageProvider<Object>? image = item.isVideo || widget.savesData
           ? item.thumbnail
-          : item.imageProvider;
+          : item.imageFor(context);
       if (image != null) {
         unawaited(precacheImage(image, context, onError: (_, _) {}));
       }
@@ -1358,6 +1389,17 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
     );
   }
 
+  /// Zoomed into, so it's shown at its full size; till the page goes.
+  bool _full = false;
+  // It has shown: while it changes size, that stays.
+  bool _shown = false;
+
+  void _zoomed() {
+    if (!_full && _isZoomedIn) {
+      setState(() => _full = true);
+    }
+  }
+
   /// On the picture as it's laid out, to keep the zoom on it.
   final GlobalKey _picture = GlobalKey();
 
@@ -1382,6 +1424,7 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
   @override
   void initState() {
     super.initState();
+    _transformationController.addListener(_zoomed);
     _zoomController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 200),
@@ -1390,6 +1433,10 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
 
   @override
   void dispose() {
+    if (_full) {
+      // It may take up most of the memory kept for pictures.
+      unawaited(widget.item.imageProvider.evict());
+    }
     _zoomController.dispose();
     _transformationController.dispose();
     super.dispose();
@@ -1441,6 +1488,7 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
 
   @override
   Widget build(BuildContext context) {
+    final ImageProvider<Object> fitted = widget.item.imageFor(context);
     return Listener(
       onPointerDown: (_) {
         _pointerCount++;
@@ -1463,13 +1511,17 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
           child: Center(
             child: LoadAgainImage(
               key: _picture,
-              image: widget.item.imageProvider,
+              image: _full ? widget.item.imageProvider : fitted,
               fit: BoxFit.contain,
+              gaplessPlayback: true,
               // Its thumbnail until it's ready, so that there's something to
               // zoom out of the post while it decodes.
               frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
                 final Size? size = _thumbnailSize(context);
-                if (frame != null || wasSynchronouslyLoaded || size == null) {
+                if (frame != null || wasSynchronouslyLoaded) {
+                  _shown = true;
+                }
+                if (_shown || size == null) {
                   return child;
                 }
                 return SizedBox.fromSize(
@@ -1483,7 +1535,7 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
                 );
               },
               loadingBuilder: (context, child, loadingProgress) {
-                if (loadingProgress == null) {
+                if (loadingProgress == null || _shown) {
                   return child;
                 }
 
@@ -1499,6 +1551,9 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
                 );
               },
               errorBuilder: (context, error, stackTrace) {
+                if (_full && _shown) {
+                  return Image(image: fitted, fit: BoxFit.contain);
+                }
                 return const Text(
                   'Unable to load image',
                   style: TextStyle(color: Colors.white),
@@ -1725,9 +1780,7 @@ class _ThumbnailStripState extends State<_ThumbnailStrip> {
                                     fit: StackFit.expand,
                                     children: [
                                       Image(
-                                        image:
-                                            item.thumbnail ??
-                                            item.imageProvider,
+                                        image: item.preview,
                                         fit: BoxFit.cover,
                                         gaplessPlayback: true,
                                         errorBuilder: (_, _, _) =>
