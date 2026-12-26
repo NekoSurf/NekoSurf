@@ -58,7 +58,8 @@ class MediaVideo extends ChangeNotifier {
   // mpv reports bogus errors while it tries decoders, so
   // only a missing first frame counts. It may take longer while the video
   // is still arriving; that's checked before giving up.
-  static const Duration _firstFrameTimeout = Duration(seconds: 10);
+  @visibleForTesting
+  static Duration firstFrameTimeout = const Duration(seconds: 10);
   // Brief gaps in demand (the fullscreen viewer closing before the inline
   // post takes over) shouldn't stutter playback.
   static const Duration _pauseGrace = Duration(milliseconds: 250);
@@ -598,8 +599,8 @@ class MediaVideo extends ChangeNotifier {
 
   /// What a 4chan video is played from; tests set their own.
   @visibleForTesting
-  static Future<String> Function(String url) served =
-      VideoServer.instance.source;
+  static Future<String> Function(String url) served = (String url) =>
+      VideoServer.instance.source(url);
 
   Future<String> _mediaSource() async => _served ? served(source) : source;
 
@@ -770,7 +771,7 @@ class MediaVideo extends ChangeNotifier {
         }),
       )
       ..add(
-        // Only logged: some are bogus (see _firstFrameTimeout), but they
+        // Only logged: some are bogus (see firstFrameTimeout), but they
         // explain a video that then doesn't play.
         player.stream.error.listen((String error) {
           if (current()) {
@@ -783,7 +784,7 @@ class MediaVideo extends ChangeNotifier {
   void _armFirstFrameTimer(VideoLease lease) {
     _firstFrameTimer?.cancel();
     _progressMark = downloadProgress?.value;
-    _firstFrameTimer = Timer(_firstFrameTimeout, () {
+    _firstFrameTimer = Timer(firstFrameTimeout, () {
       if (_lease != lease || _hasFirstFrame || _demands.isEmpty) {
         return;
       }
@@ -800,7 +801,7 @@ class MediaVideo extends ChangeNotifier {
       }
       debugPrint(
         'Video showed no frame within '
-        '${_firstFrameTimeout.inSeconds}s [$source]',
+        '${firstFrameTimeout.inSeconds}s [$source]',
       );
       _fail();
     });
@@ -887,9 +888,10 @@ class MediaVideo extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Tries again, downloading the video again (the copy may be broken).
+  /// Tries again. What has arrived of it stays, to go on from, unless that's
+  /// all of it: then the copy may be broken, and it's downloaded again.
   Future<void> retry() async {
-    if (_served) {
+    if (_served && downloadProgress?.value == 1) {
       await VideoServer.instance.evict(source);
     }
     _failed = false;

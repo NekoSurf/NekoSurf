@@ -1,89 +1,12 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Stands in for 4chan's image server: serves [bytes] in slow chunks,
-/// honours ranges, and can drop the first connection halfway or stall.
-class _Upstream {
-  _Upstream(
-    this.bytes, {
-    this.dropFirstAfter,
-    this.stallAfter,
-    this.chunkDelay = const Duration(milliseconds: 5),
-  });
-
-  final Uint8List bytes;
-  final int? dropFirstAfter;
-  // Sends no more than this until [resume]; at 0, not even its headers.
-  final int? stallAfter;
-  final Duration chunkDelay;
-  late final HttpServer server;
-  int requests = 0;
-  final List<String?> ranges = <String?>[];
-  bool _dropped = false;
-  final Completer<void> _resumed = Completer<void>();
-
-  void resume() => _resumed.complete();
-
-  String get url => 'http://127.0.0.1:${server.port}/b/1700000000000.webm';
-
-  Future<void> start() async {
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    server.listen(_handle);
-  }
-
-  Future<void> _handle(HttpRequest request) async {
-    requests++;
-    final String? range = request.headers.value(HttpHeaders.rangeHeader);
-    ranges.add(range);
-    int start = 0;
-    int end = bytes.length - 1;
-    final Match? match = RegExp(r'bytes=(\d+)-(\d+)?').firstMatch(range ?? '');
-    if (match != null) {
-      start = int.parse(match.group(1)!);
-      end = int.tryParse(match.group(2) ?? '') ?? end;
-      request.response.statusCode = HttpStatus.partialContent;
-      request.response.headers.set(
-        HttpHeaders.contentRangeHeader,
-        'bytes $start-$end/${bytes.length}',
-      );
-    }
-    request.response.contentLength = end - start + 1;
-
-    const int chunk = 64 * 1024;
-    for (int at = start; at <= end; at += chunk) {
-      final int? drop = dropFirstAfter;
-      if (drop != null && !_dropped && at - start >= drop) {
-        _dropped = true;
-        // Ends short of the promised length: the client sees a cut-off.
-        try {
-          await request.response.close();
-        } catch (_) {}
-        return;
-      }
-      final int? stall = stallAfter;
-      if (stall != null && at - start >= stall) {
-        await _resumed.future;
-      }
-      request.response.add(bytes.sublist(at, min(at + chunk, end + 1)));
-      await request.response.flush();
-      await Future<void>.delayed(chunkDelay);
-    }
-    await request.response.close();
-  }
-}
-
-Uint8List _video(int length) {
-  final Random random = Random(1);
-  return Uint8List.fromList(
-    List<int>.generate(length, (_) => random.nextInt(256)),
-  );
-}
+import 'fake_upstream.dart';
 
 Future<(HttpClientResponse, Uint8List)> _get(
   String url, {
@@ -103,17 +26,6 @@ Future<(HttpClientResponse, Uint8List)> _get(
   return (response, body.takeBytes());
 }
 
-/// Waits for [condition], or fails after a few seconds.
-Future<void> _until(bool Function() condition) async {
-  final Stopwatch waited = Stopwatch()..start();
-  while (!condition()) {
-    if (waited.elapsed > const Duration(seconds: 5)) {
-      fail('Timed out');
-    }
-    await Future<void>.delayed(const Duration(milliseconds: 10));
-  }
-}
-
 void main() {
   late Directory dir;
   late VideoServer videos;
@@ -129,8 +41,8 @@ void main() {
   });
 
   test('streams the video while caching it, then plays it from disk', () async {
-    final Uint8List bytes = _video(2 * 1024 * 1024);
-    final _Upstream upstream = _Upstream(bytes);
+    final Uint8List bytes = fakeVideo(2 * 1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(bytes);
     await upstream.start();
 
     final String local = await videos.source(upstream.url);
@@ -161,9 +73,9 @@ void main() {
 
   test('serves nothing from outside the cache', () async {
     final File outside = File('${dir.path}_outside.webm')
-      ..writeAsBytesSync(_video(1024));
+      ..writeAsBytesSync(fakeVideo(1024));
     addTearDown(outside.deleteSync);
-    final _Upstream upstream = _Upstream(_video(1024));
+    final FakeUpstream upstream = FakeUpstream(fakeVideo(1024));
     await upstream.start();
     final Uri local = Uri.parse(await videos.source(upstream.url));
 
@@ -180,8 +92,8 @@ void main() {
   });
 
   test('lets go of a stream when the player hangs up mid-video', () async {
-    final Uint8List bytes = _video(1024 * 1024);
-    final _Upstream upstream = _Upstream(bytes, stallAfter: 256 * 1024);
+    final Uint8List bytes = fakeVideo(1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(bytes, stallAfter: 256 * 1024);
     await upstream.start();
     final String local = await videos.source(upstream.url);
 
@@ -195,13 +107,13 @@ void main() {
       (List<int> chunk) => received += chunk.length,
       onError: (Object _) {},
     );
-    await _until(() => received == 256 * 1024);
+    await until(() => received == 256 * 1024);
     expect(videos.openStreams, 1);
 
     // Then hangs up, as mpv does when it seeks or reconnects.
     await reading.cancel();
     client.close(force: true);
-    await _until(() => videos.openStreams == 0);
+    await until(() => videos.openStreams == 0);
     expect(videos.progressOf(upstream.url).value, 0.25);
 
     // The download carries on without it.
@@ -217,8 +129,8 @@ void main() {
   test(
     'lets go of a stream when the player hangs up before it starts',
     () async {
-      final Uint8List bytes = _video(512 * 1024);
-      final _Upstream upstream = _Upstream(bytes, stallAfter: 0);
+      final Uint8List bytes = fakeVideo(512 * 1024);
+      final FakeUpstream upstream = FakeUpstream(bytes, stallAfter: 0);
       await upstream.start();
       final String local = await videos.source(upstream.url);
 
@@ -226,10 +138,10 @@ void main() {
       final HttpClient client = HttpClient();
       final HttpClientRequest request = await client.getUrl(Uri.parse(local));
       unawaited(request.close().then((_) {}, onError: (Object _) {}));
-      await _until(() => videos.openStreams == 1);
+      await until(() => videos.openStreams == 1);
 
       client.close(force: true);
-      await _until(() => videos.openStreams == 0);
+      await until(() => videos.openStreams == 0);
       expect(videos.progressOf(upstream.url).value, isNull);
 
       upstream.resume();
@@ -242,8 +154,8 @@ void main() {
   );
 
   test('hands out the first bytes before the download is done', () async {
-    final Uint8List bytes = _video(2 * 1024 * 1024);
-    final _Upstream upstream = _Upstream(bytes);
+    final Uint8List bytes = fakeVideo(2 * 1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(bytes);
     await upstream.start();
 
     final String local = await videos.source(upstream.url);
@@ -260,8 +172,8 @@ void main() {
   });
 
   test('answers ranges, and moves the download to one far ahead', () async {
-    final Uint8List bytes = _video(4 * 1024 * 1024);
-    final _Upstream upstream = _Upstream(
+    final Uint8List bytes = fakeVideo(4 * 1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(
       bytes,
       chunkDelay: const Duration(milliseconds: 20),
     );
@@ -306,8 +218,8 @@ void main() {
   });
 
   test('goes where scrubbing settles, not everywhere on the way', () async {
-    final Uint8List bytes = _video(4 * 1024 * 1024);
-    final _Upstream upstream = _Upstream(
+    final Uint8List bytes = fakeVideo(4 * 1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(
       bytes,
       chunkDelay: const Duration(milliseconds: 20),
     );
@@ -345,8 +257,11 @@ void main() {
   });
 
   test('continues a dropped download where it stopped', () async {
-    final Uint8List bytes = _video(1024 * 1024);
-    final _Upstream upstream = _Upstream(bytes, dropFirstAfter: 300 * 1024);
+    final Uint8List bytes = fakeVideo(1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(
+      bytes,
+      dropFirstAfter: 300 * 1024,
+    );
     await upstream.start();
 
     final String local = await videos.source(upstream.url);
@@ -359,9 +274,111 @@ void main() {
     await upstream.server.close(force: true);
   });
 
+  group('on a connection that keeps dropping', () {
+    const int size = 1024 * 1024;
+    const int step = 128 * 1024;
+
+    setUp(() {
+      videos = VideoServer.forTesting(
+        dir,
+        retryDelay: const Duration(milliseconds: 10),
+      );
+    });
+
+    List<File> parts() => <File>[
+      for (final FileSystemEntity entity in dir.listSync())
+        if (entity is File && entity.path.endsWith('.part')) entity,
+    ];
+
+    /// Downloads [url] till the connection's gone, once [share] of it is
+    /// here, and the download gives up; then the connection's back.
+    Future<void> giveUpOn(
+      FakeUpstream upstream,
+      String url, {
+      double share = 0.1,
+    }) async {
+      final ValueListenable<double?> progress = videos.progressOf(url);
+      void cut() {
+        if ((progress.value ?? 0) > share) {
+          upstream.dropEachAfter = 0;
+        }
+      }
+
+      progress.addListener(cut);
+      await videos.source(url);
+      expect(await videos.downloadedFile(url), isNull);
+      expect(progress.value, isNull);
+      progress.removeListener(cut);
+      videos.unwatch(url);
+      upstream
+        ..dropEachAfter = null
+        ..ranges.clear();
+    }
+
+    test('a download that gets further each time gets there', () async {
+      final Uint8List bytes = fakeVideo(size);
+      final FakeUpstream upstream = FakeUpstream(bytes, dropEachAfter: step);
+      await upstream.start();
+
+      await videos.source(upstream.url);
+      final File? file = await videos.downloadedFile(upstream.url);
+      expect(file?.readAsBytesSync(), bytes);
+      // More drops in all than it takes in a row to give up.
+      expect(upstream.ranges, <String?>[
+        null,
+        for (int at = step; at < size; at += step) 'bytes=$at-${size - 1}',
+      ]);
+      await upstream.server.close(force: true);
+    });
+
+    test('one that gave up goes on later from what it got', () async {
+      final Uint8List bytes = fakeVideo(size);
+      final FakeUpstream upstream = FakeUpstream(bytes);
+      await upstream.start();
+      await giveUpOn(upstream, upstream.url, share: 0.5);
+      expect(parts(), hasLength(1));
+
+      final (_, Uint8List body) = await _get(await videos.source(upstream.url));
+      expect(body, bytes);
+      final Match? asked = RegExp(
+        r'^bytes=(\d+)-',
+      ).firstMatch(upstream.ranges.single ?? '');
+      expect(int.parse(asked!.group(1)!), greaterThan(size / 2));
+      await until(() => parts().isEmpty);
+      await upstream.server.close(force: true);
+    });
+
+    test('one whose beginning is gone starts over', () async {
+      final Uint8List bytes = fakeVideo(size);
+      final FakeUpstream upstream = FakeUpstream(bytes);
+      await upstream.start();
+      await giveUpOn(upstream, upstream.url);
+
+      // As when the system clears the caches.
+      parts().single.deleteSync();
+      final (_, Uint8List body) = await _get(await videos.source(upstream.url));
+      expect(body, bytes);
+      expect(upstream.ranges, <String?>[null]);
+      await upstream.server.close(force: true);
+    });
+
+    test('only the last few that gave up stay on disk', () async {
+      final FakeUpstream upstream = FakeUpstream(fakeVideo(size));
+      await upstream.start();
+      for (int i = 0; i < 10; i++) {
+        await giveUpOn(upstream, upstream.url.replaceFirst('.webm', '$i.webm'));
+      }
+      expect(parts(), hasLength(8));
+
+      await videos.clearCache();
+      expect(parts(), isEmpty);
+      await upstream.server.close(force: true);
+    });
+  });
+
   test('holds a preload while a watched video arrives', () async {
-    final Uint8List bytes = _video(1024 * 1024);
-    final _Upstream upstream = _Upstream(
+    final Uint8List bytes = fakeVideo(1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(
       bytes,
       chunkDelay: const Duration(milliseconds: 20),
     );
@@ -385,8 +402,8 @@ void main() {
   });
 
   test('continues a video nobody watches after the watched ones', () async {
-    final Uint8List bytes = _video(1024 * 1024);
-    final _Upstream upstream = _Upstream(
+    final Uint8List bytes = fakeVideo(1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(
       bytes,
       chunkDelay: const Duration(milliseconds: 20),
     );
@@ -411,8 +428,8 @@ void main() {
   test(
     'saving waits for the download that is arriving, not a second one',
     () async {
-      final Uint8List bytes = _video(1024 * 1024);
-      final _Upstream upstream = _Upstream(
+      final Uint8List bytes = fakeVideo(1024 * 1024);
+      final FakeUpstream upstream = FakeUpstream(
         bytes,
         chunkDelay: const Duration(milliseconds: 20),
       );
@@ -442,8 +459,8 @@ void main() {
   );
 
   test('saving hears how much of the download has arrived', () async {
-    final Uint8List bytes = _video(1024 * 1024);
-    final _Upstream upstream = _Upstream(
+    final Uint8List bytes = fakeVideo(1024 * 1024);
+    final FakeUpstream upstream = FakeUpstream(
       bytes,
       chunkDelay: const Duration(milliseconds: 10),
     );
@@ -469,8 +486,8 @@ void main() {
   });
 
   test('reports, trims and clears the cache', () async {
-    final Uint8List bytes = _video(512 * 1024);
-    final _Upstream upstream = _Upstream(bytes);
+    final Uint8List bytes = fakeVideo(512 * 1024);
+    final FakeUpstream upstream = FakeUpstream(bytes);
     await upstream.start();
     final List<String> urls = [
       for (int i = 0; i < 3; i++) upstream.url.replaceFirst('.webm', '$i.webm'),

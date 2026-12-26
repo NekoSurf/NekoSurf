@@ -1,10 +1,14 @@
-# Nothing deleted from iCloud unasked
+# Steadier videos, and nothing deleted from iCloud unasked
 
-Deleting saved files in the Files app used to delete them from iCloud and your
-other devices as well, without a word. NekoSurf now asks first.
+Videos now get through a bad connection: when it drops, what has loaded of one
+stays, and it goes on from there. And deleting saved files in the Files app,
+which used to delete them from iCloud and your other devices as well, now asks
+first.
 
 ## What's fixed
 
+- **Videos on a shaky connection** go on from what has loaded each time it
+  drops, instead of giving up and starting over
 - **Deleting saved files in the Files app** no longer deletes them from iCloud
   and your other devices unasked, with iCloud sync on. The Saved tab asks
   whether to delete them there too or bring them back

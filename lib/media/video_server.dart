@@ -29,20 +29,32 @@ import 'package:path_provider/path_provider.dart';
 /// video on screen gets all of it instead of a sixth.
 ///
 /// A dropped download continues from where it stopped (HTTP ranges), with
-/// a longer back-off when 4chan's image server rate-limits (429). While it
-/// refuses full-size files for a while ([FileServerLimit]), downloads wait
-/// for it to let up instead of giving up.
+/// a longer back-off when 4chan's image server rate-limits (429). It gives
+/// up after a few tries in a row that got nothing, and even then the next
+/// one for the same video goes on from what it got. While 4chan refuses
+/// full-size files for a while ([FileServerLimit]), downloads wait for it to
+/// let up instead of giving up.
 class VideoServer {
-  VideoServer._() {
+  VideoServer._() : _retryDelay = const Duration(seconds: 1) {
     // iOS may close listening sockets in the background, and no player
     // exists then anyway (VideoPlayers); open a fresh one on next use.
     AppLifecycleListener(onHide: _closeServer);
   }
 
   @visibleForTesting
-  VideoServer.forTesting(Directory dir) : _dir = Future<Directory>.value(dir);
+  VideoServer.forTesting(
+    Directory dir, {
+    Duration retryDelay = const Duration(seconds: 1),
+  }) : _dir = Future<Directory>.value(dir),
+       _retryDelay = retryDelay;
 
-  static final VideoServer instance = VideoServer._();
+  static VideoServer? _instance;
+
+  static VideoServer get instance => _instance ??= VideoServer._();
+
+  /// Lets tests use a server of their own.
+  @visibleForTesting
+  static set instance(VideoServer server) => _instance = server;
 
   /// Beyond this, the least recently watched videos are deleted; nothing is
   /// while it's unset. The app sets it to 300 MB on launch.
@@ -55,6 +67,10 @@ class VideoServer {
     _maxCacheBytes = bytes;
     await _pruneSoon();
   }
+
+  // How long a dropped download waits before its next try, longer each time
+  // it got nothing.
+  final Duration _retryDelay;
 
   // Downloads nobody watches, at once.
   static const int _maxBackground = 2;
@@ -72,6 +88,10 @@ class VideoServer {
   final Map<String, int> _awaited = <String, int>{};
   // Background downloads waiting their turn, next first.
   final List<_Download> _queued = <_Download>[];
+  // Downloads that gave up with some of the video here, by its url, oldest
+  // first: what they got stays on disk, for the next one to go on from.
+  final Map<String, _Download> _brokenOff = <String, _Download>{};
+  static const int _maxBrokenOff = 8;
 
   // Downloads being sent to mpv, by their sockets; each has its file open.
   final Set<Socket> _streams = <Socket>{};
@@ -224,6 +244,7 @@ class VideoServer {
   }
 
   Future<void> evict(String url) async {
+    _dropBrokenOff(url);
     final _Download? download = _downloads.remove(url);
     if (download != null) {
       _queued.remove(download);
@@ -254,6 +275,7 @@ class VideoServer {
   /// Deletes every finished video; ones downloading now carry on. A video
   /// playing from disk keeps playing (its open file outlives the delete).
   Future<void> clearCache() async {
+    _brokenOff.keys.toList().forEach(_dropBrokenOff);
     final Set<String> deleted = <String>{};
     try {
       final Directory dir = await (_dir ??= _openDir());
@@ -269,18 +291,23 @@ class VideoServer {
 
   _Download _downloadFor(String url, File file) {
     return _downloads.putIfAbsent(url, () {
-      return _Download(
+      final _Download download = _Download(
         name: _nameFor(url),
         url: url,
         file: file,
+        retryDelay: _retryDelay,
         progress: _progressOf(url),
         loaded: _loadedOf(url),
         onDone: (_Download download) {
-          if (_downloads[url] == download) {
+          final bool current = _downloads[url] == download;
+          if (current) {
             _downloads.remove(url);
           }
           _queued.remove(download);
           if (download.failed) {
+            if (current) {
+              _keepBrokenOff(download);
+            }
             _forget(url);
           } else {
             unawaited(_pruneSoon());
@@ -288,7 +315,31 @@ class VideoServer {
           _schedule();
         },
       );
+      final _Download? before = _brokenOff.remove(url);
+      if (before != null) {
+        download.goOnFrom(before);
+      }
+      return download;
     });
+  }
+
+  void _keepBrokenOff(_Download download) {
+    if (!download.gotSome) {
+      return;
+    }
+    _brokenOff[download.url] = download;
+    while (_brokenOff.length > _maxBrokenOff) {
+      _dropBrokenOff(_brokenOff.keys.first);
+    }
+  }
+
+  void _dropBrokenOff(String url) {
+    try {
+      // At once: the next download of it writes to a file of that name.
+      _brokenOff.remove(url)?.part.deleteSync();
+    } on FileSystemException {
+      // Gone already.
+    }
   }
 
   bool _isWatched(String url) =>
@@ -670,11 +721,13 @@ class _Download {
     required this.name,
     required this.url,
     required this.file,
+    required this.retryDelay,
     required this.progress,
     required this.loaded,
     required this.onDone,
   }) : part = File('${file.path}.part');
 
+  // Tries in a row that got nothing before it gives up.
   static const int _attempts = 5;
   // A reader starting this little ahead of the fetch waits for it.
   static const int _seekAhead = 256 * 1024;
@@ -690,6 +743,7 @@ class _Download {
   final String url;
   final File file;
   final File part;
+  final Duration retryDelay;
   final ValueNotifier<double?> progress;
   final ValueNotifier<List<(double, double)>> loaded;
   final void Function(_Download) onDone;
@@ -729,6 +783,30 @@ class _Download {
   }
 
   bool get active => _running && !_held;
+
+  /// Whether some of the video is here.
+  bool get gotSome => _spans.isNotEmpty;
+
+  int get _have =>
+      _spans.fold(0, (int sum, (int, int) span) => sum + span.$2 - span.$1);
+
+  /// Takes over what [before] got of the video until it gave up, if that's
+  /// still on disk.
+  void goOnFrom(_Download before) {
+    try {
+      if (part.lengthSync() < before._spans.last.$2) {
+        return;
+      }
+    } on FileSystemException {
+      return;
+    }
+    started = true;
+    _setSize(before._size);
+    _spans.addAll(before._spans);
+    _at = before._at;
+    _mediaEnd = before._mediaEnd;
+    _headChecked = before._headChecked;
+  }
 
   /// Where the bytes from [position] on stop being there; [position] if
   /// it hasn't arrived.
@@ -784,12 +862,14 @@ class _Download {
         // it.
         part.writeAsBytesSync(const <int>[]);
       } catch (_) {}
+    } else if (gotSome) {
+      _publish(always: true);
     }
 
-    final FileServerRetries retries = FileServerRetries(
-      attempts: _attempts,
-      delay: const Duration(seconds: 1),
-    );
+    FileServerRetries newRetries() =>
+        FileServerRetries(attempts: _attempts, delay: retryDelay);
+    FileServerRetries retries = newRetries();
+    int had = _have;
     while (!_cancelled && !_held) {
       try {
         final DateTime? lastMove = _lastMove;
@@ -812,6 +892,11 @@ class _Download {
         }
         await _fetch(from);
       } catch (error) {
+        if (_have > had) {
+          // Each try gets further: on a bad connection it can take many.
+          had = _have;
+          retries = newRetries();
+        }
         final Duration? wait = _cancelled ? null : retries.after(error);
         if (wait == null) {
           break;
@@ -1009,7 +1094,7 @@ class _Download {
     if (size <= 0) {
       return;
     }
-    final int have = _spans.fold(0, (sum, span) => sum + span.$2 - span.$1);
+    final int have = _have;
     final double? shown = progress.value;
     if (!always &&
         shown != null &&
