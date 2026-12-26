@@ -94,6 +94,8 @@ class _ThreadPageState extends State<ThreadPage>
   /// Told when the thread's left, as context can't be used in dispose.
   late final WatchedPostsProvider _watched;
   Timer? _preloadDebounce;
+  // The topmost row on screen at the last preload, to tell the way it goes.
+  int _preloadedFrom = 0;
   final Set<int> _preloadedThumbnailIds = <int>{};
 
   /// Loads the thread, and keeps it up to date while it's open.
@@ -628,8 +630,8 @@ class _ThreadPageState extends State<ThreadPage>
     return op != null && !_isGone && !op.isArchived && !op.isClosed;
   }
 
-  /// The next few videos above and below what's on screen, to download ahead
-  /// of time.
+  /// The next few videos below and above what's on screen, to download ahead
+  /// of time: first the ones the reader is scrolling to, the nearest first.
   List<Post> _collectPreloadWindow() {
     final Set<int> ids = <int>{};
     final List<Post> posts = <Post>[];
@@ -657,13 +659,18 @@ class _ThreadPageState extends State<ThreadPage>
     ];
     final int top = shown.isEmpty ? 0 : shown.reduce(min);
     final int bottom = shown.isEmpty ? 0 : shown.reduce(max);
-    collect(Iterable<int>.generate(top, (int i) => top - 1 - i));
-    collect(
-      Iterable<int>.generate(
-        rows.length - bottom - 1,
-        (int i) => bottom + 1 + i,
-      ),
+    final Iterable<int> above = Iterable<int>.generate(
+      top,
+      (int i) => top - 1 - i,
     );
+    final Iterable<int> below = Iterable<int>.generate(
+      rows.length - bottom - 1,
+      (int i) => bottom + 1 + i,
+    );
+    final bool goesUp = top < _preloadedFrom;
+    _preloadedFrom = top;
+    collect(goesUp ? above : below);
+    collect(goesUp ? below : above);
 
     return posts;
   }
@@ -689,9 +696,11 @@ class _ThreadPageState extends State<ThreadPage>
     }
 
     final List<Post> window = _collectPreloadWindow();
-    for (final Post post in window) {
-      unawaited(VideoServer.instance.prefetch(post.fileUrl));
-    }
+    unawaited(
+      VideoServer.instance.prefetchAll(<String>[
+        for (final Post post in window) post.fileUrl,
+      ]),
+    );
     unawaited(_preloadThumbnails(window));
   }
 

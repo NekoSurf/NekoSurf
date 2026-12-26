@@ -82,7 +82,8 @@ class VideoServer {
 
   // Downloads nobody watches, at once.
   static const int _maxBackground = 2;
-  // Scrolling on queues new prefetches; the oldest are dropped.
+  // Scrolling on queues new prefetches; the ones asked for longest ago are
+  // dropped.
   static const int _maxQueued = 6;
 
   final Map<String, _Download> _downloads = <String, _Download>{};
@@ -169,21 +170,40 @@ class VideoServer {
     }
   }
 
-  Future<void> prefetch(String url) async {
-    if (localMediaFile(url) != null) {
+  /// Downloads [url] ahead of time, before any other nobody watches.
+  Future<void> prefetch(String url) => prefetchAll(<String>[url]);
+
+  /// Downloads [urls] ahead of time, in that order, before any others nobody
+  /// watches.
+  Future<void> prefetchAll(List<String> urls) async {
+    if (urls.isEmpty) {
       return;
     }
-    final File file = await _fileFor(url);
-    if (file.existsSync() || _downloads.containsKey(url)) {
-      return;
+    final Directory dir = await (_dir ??= _openDir());
+    final List<_Download> next = <_Download>[];
+    for (final String url in urls) {
+      if (localMediaFile(url) != null) {
+        continue;
+      }
+      final _Download? waiting = _downloads[url];
+      if (waiting != null) {
+        if (_queued.remove(waiting)) {
+          next.add(waiting);
+        }
+        continue;
+      }
+      final File file = File('${dir.path}/${_nameFor(url)}');
+      if (!file.existsSync()) {
+        next.add(_downloadFor(url, file));
+      }
     }
-    _queued.add(_downloadFor(url, file));
+    _queued.insertAll(0, next);
+
     int waiting = _queued.where((download) => !download.started).length;
-    for (int i = 0; waiting > _maxQueued && i < _queued.length;) {
+    for (int i = _queued.length - 1; waiting > _maxQueued && i >= 0; i--) {
       final _Download dropped = _queued[i];
       // Held downloads have their bytes on disk already; they stay.
       if (dropped.started) {
-        i++;
         continue;
       }
       _queued.removeAt(i);

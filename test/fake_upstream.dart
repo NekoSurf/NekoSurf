@@ -29,6 +29,8 @@ class FakeUpstream {
   late final HttpServer server;
   int requests = 0;
   final List<String?> ranges = <String?>[];
+  // The files asked for, without their endings.
+  final List<String> names = <String>[];
   bool _dropped = false;
   final Completer<void> _resumed = Completer<void>();
 
@@ -45,6 +47,7 @@ class FakeUpstream {
     requests++;
     final String? range = request.headers.value(HttpHeaders.rangeHeader);
     ranges.add(range);
+    names.add(request.uri.pathSegments.last.split('.').first);
     if (dropEachAfter == 0) {
       (await request.response.detachSocket(writeHeaders: false)).destroy();
       return;

@@ -402,6 +402,50 @@ void main() {
     await upstream.server.close(force: true);
   });
 
+  /// Two download at once, and may arrive in either order.
+  void expectPairs(FakeUpstream upstream, String pairs) {
+    final List<String> names = upstream.names;
+    expect(
+      <Set<String>>[
+        for (int i = 0; i < names.length; i += 2)
+          names.sublist(i, i + 2).toSet(),
+      ],
+      <Set<String>>[
+        for (final String pair in pairs.split(', ')) pair.split(' ').toSet(),
+      ],
+    );
+  }
+
+  test('preloads in the order asked for last', () async {
+    final FakeUpstream upstream = FakeUpstream(fakeVideo(256 * 1024));
+    await upstream.start();
+    String url(String name) => upstream.url.replaceFirst('1700000000000', name);
+
+    // Two start at once; the rest wait, and make way for the next place.
+    await videos.prefetchAll(<String>[
+      for (final String name in <String>['a', 'b', 'c', 'd', 'e', 'f'])
+        url(name),
+    ]);
+    await videos.prefetchAll(<String>[url('g'), url('d'), url('h')]);
+    await until(() => upstream.names.length == 8);
+    expectPairs(upstream, 'a b, g d, h c, e f');
+    await until(() => videos.progressOf(url('f')).value == 1);
+    await upstream.server.close(force: true);
+  });
+
+  test('what was asked for longest ago is dropped', () async {
+    final FakeUpstream upstream = FakeUpstream(fakeVideo(128 * 1024));
+    await upstream.start();
+    String url(int i) => upstream.url.replaceFirst('1700000000000', '$i');
+    for (int i = 0; i < 12; i += 3) {
+      await videos.prefetchAll(<String>[url(i), url(i + 1), url(i + 2)]);
+    }
+    await until(() => upstream.names.length == 8);
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expectPairs(upstream, '0 1, 9 10, 11 6, 7 8');
+    await upstream.server.close(force: true);
+  });
+
   test('continues a video nobody watches after the watched ones', () async {
     final Uint8List bytes = fakeVideo(1024 * 1024);
     final FakeUpstream upstream = FakeUpstream(
