@@ -1,9 +1,9 @@
 # Steadier videos, and nothing deleted from iCloud unasked
 
 Videos now get through a bad connection: when it drops, what has loaded of one
-stays, and it goes on by itself once the connection is back. And deleting saved files in the Files app,
-which used to delete them from iCloud and your other devices as well, now asks
-first.
+stays, and it goes on by itself once the connection is back. And deleting saved
+files in the Files app, which used to delete them from iCloud and your other
+devices as well, now asks first.
 
 ## What's fixed
 
@@ -15,6 +15,7 @@ first.
 - **Deleted videos** say so right away, instead of loading for 20 seconds
 - **Big pictures in the viewer** take far less memory until you zoom in, so the
   ones next to them are ready when you swipe
+- **Thumbnails in threads from Archive of Sins and TheBArchive** show again
 - **Deleting saved files in the Files app** no longer deletes them from iCloud
   and your other devices unasked, with iCloud sync on. The Saved tab asks
   whether to delete them there too or bring them back

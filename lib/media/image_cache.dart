@@ -13,12 +13,18 @@ import 'package:path_provider/path_provider.dart';
 const String _thumbnailsKey = 'thumbnail_cache';
 const String _imagesKey = 'image_cache';
 
+/// Loads thumbnails. Some archives turn away the package's own client (see
+/// ArchiveAgentClient).
+@visibleForTesting
+final FileService thumbnailService = HttpFileService(httpClient: imageClient);
+
 /// 4chan's thumbnails are a few KB each: many, for two weeks.
 final CacheManager _thumbnails = CacheManager(
   Config(
     _thumbnailsKey,
     stalePeriod: const Duration(days: 14),
     maxNrOfCacheObjects: 4000,
+    fileService: thumbnailService,
   ),
 );
 
