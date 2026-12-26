@@ -88,7 +88,9 @@ class _SavedTabState extends State<SavedTab> {
   void _confirmDeleteSelected(SavedAttachmentsProvider saved) {
     _confirm(
       title: 'Delete ${browsing.selected.length} items?',
-      message: 'They will be removed from your saved attachments.',
+      message:
+          'They will be removed from your saved attachments'
+          '${saved.isSynced ? ', on your other devices too' : ''}.',
       action: 'Delete',
       onConfirmed: () async {
         final Set<String> names = browsing.selected.toSet();
@@ -287,7 +289,8 @@ class _SavedTabState extends State<SavedTab> {
             onPressed: () => _confirm(
               title: 'Clear all attachments?',
               message:
-                  'This permanently deletes all saved attachments from the app.',
+                  'This permanently deletes all saved attachments from the '
+                  'app${saved.isSynced ? ' and your other devices' : ''}.',
               action: 'Clear',
               onConfirmed: () async {
                 final Set<String> ids = <String>{

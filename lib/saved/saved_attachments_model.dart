@@ -278,11 +278,18 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
     }
   }
 
+  /// Whether what's saved, or deleted, here is on the other devices too.
+  bool get isSynced => _sync.isOn;
+
   /// Brings what older versions left up to date, once, and drops entries whose
   /// file was deleted outside the app: not in [folders], nor left in the
   /// folder they were moved out of ([SavedFolders.elsewhere]), from where
   /// it's brought back. Saves and removals can finish meanwhile.
-  Future<void> reconcileWithDisk(SavedFolders folders) async {
+  ///
+  /// With iCloud sync on ([isSynced]), dropping one would delete it from
+  /// iCloud and the other devices too: those are kept, and returned, to be
+  /// asked about, then deleted ([removeFiles]) or brought back ([bringBack]).
+  Future<List<SavedAttachment>> reconcileWithDisk(SavedFolders folders) async {
     if (!_migrated) {
       _migrated = true;
       final List<SavedAttachment> before = List.of(_attachments);
@@ -314,6 +321,19 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
         continue;
       }
       gone.add(attachment);
+    }
+
+    if (gone.isEmpty || isSynced) {
+      // Without any removed, or come from iCloud again, meanwhile.
+      return <SavedAttachment>[
+        for (final SavedAttachment a in gone)
+          if (_attachments.contains(a) && hasFile(a)) a,
+      ];
+    }
+    _attachments.removeWhere(gone.contains);
+    notifyListeners();
+    await _store();
+    for (final SavedAttachment attachment in gone) {
       if (attachment.hasOwnThumbnail) {
         final File thumbnail = File(folders.thumbnailPath(attachment));
         if (await thumbnail.exists()) {
@@ -321,13 +341,46 @@ class SavedAttachmentsProvider with ChangeNotifier implements SyncTarget {
         }
       }
     }
+    return const <SavedAttachment>[];
+  }
 
-    if (gone.isNotEmpty) {
-      _attachments.removeWhere(gone.contains);
-      _sync.removeAll(SyncKind.saved, [for (final a in gone) a.id]);
-      notifyListeners();
-      await _store();
+  /// Has the files of [gone], deleted here outside the app, come down from
+  /// iCloud again: placeholders till then, as what's saved on another
+  /// device. Returns how many of them iCloud doesn't have, as when one was
+  /// deleted before it had gone up; those stay placeholders, as another
+  /// device may have it still.
+  Future<int> bringBack(List<SavedAttachment> gone) async {
+    final SavedFolders folders = await _syncFolders();
+    final List<String> ids = <String>[
+      for (final SavedAttachment a in gone)
+        // Not one that's back already, as from the Files app's Recently
+        // Deleted.
+        if (contains(a.id) && !await File(folders.mediaPath(a)).exists()) a.id,
+    ];
+    for (final String id in ids) {
+      // There, as far as is known: how big isn't, any more.
+      _placeholders[id] = 0;
     }
+    notifyListeners();
+    await _storePlaceholders();
+
+    final Set<String>? there = await _sync.downloadFiles(ids);
+    if (there == null) {
+      // iCloud can't say now: asked for again on the next launch.
+      return 0;
+    }
+    int lacking = 0;
+    for (final String id in ids) {
+      if (!there.contains(id) && _placeholders.containsKey(id)) {
+        _placeholders[id] = null;
+        lacking++;
+      }
+    }
+    if (lacking > 0) {
+      notifyListeners();
+      await _storePlaceholders();
+    }
+    return lacking;
   }
 
   @override

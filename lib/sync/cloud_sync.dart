@@ -330,18 +330,23 @@ class CloudSync extends ChangeNotifier {
 
   /// Downloads the saved files of [keys] (attachment ids), whose records
   /// came without them, of those that are in iCloud; each comes in as a
-  /// change of its own ([SyncChange.fileOnly]).
-  Future<void> downloadFiles(Iterable<String> keys) async {
-    final List<String> ids = <String>[
-      for (final String key in keys) syncId(SyncKind.saved, key),
-    ];
-    if (!isOn || ids.isEmpty) {
-      return;
+  /// change of its own ([SyncChange.fileOnly]). Returns the keys of those
+  /// that are; null if iCloud couldn't say.
+  Future<Set<String>?> downloadFiles(Iterable<String> keys) async {
+    final Map<String, String> keysOf = <String, String>{
+      for (final String key in keys) syncId(SyncKind.saved, key): key,
+    };
+    if (!isOn || keysOf.isEmpty) {
+      return null;
     }
     try {
-      await _invoke('download', ids);
+      final Object? there = await _invoke('download', keysOf.keys.toList());
+      return there is! List
+          ? null
+          : <String>{for (final Object? id in there) ?keysOf[id]};
     } on SyncFailed catch (e) {
       debugPrint('iCloud sync could not download saved files: $e');
+      return null;
     }
   }
 

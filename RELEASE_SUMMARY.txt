@@ -1,0 +1,1 @@
+Deleting saved files in the Files app no longer deletes them from iCloud and your other devices without asking first.

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/media/image_size.dart';
+import 'package:flutter_chan/saved/gone_files.dart';
 import 'package:flutter_chan/saved/permission_denied.dart';
 import 'package:flutter_chan/saved/saved_attachment.dart';
 import 'package:flutter_chan/saved/saved_attachments_model.dart';
@@ -55,6 +57,14 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
 
   bool _isLoading = true;
   bool _hasPermissionError = false;
+
+  /// Whether the tab is on show, with no page over it.
+  bool _isShown = false;
+
+  /// Files deleted outside the app are asked about: now, or once the tab is
+  /// on show.
+  bool _asking = false;
+  bool _askWhenShown = false;
 
   Future<int>? _sizeFuture;
 
@@ -176,18 +186,44 @@ class _SavedGridState extends State<SavedGrid> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _isShown = TickerMode.valuesOf(context).enabled;
     if (_isLoading) {
       _loadAttachments();
+    } else if (_isShown && _askWhenShown) {
+      _askWhenShown = false;
+      _reconcile();
     }
   }
 
   Future<void> _reconcile() async {
     final SavedFolders? folders = _folders;
-    if (folders != null) {
-      await Provider.of<SavedAttachmentsProvider>(
-        context,
-        listen: false,
-      ).reconcileWithDisk(folders);
+    if (folders == null) {
+      return;
+    }
+    final List<SavedAttachment> gone =
+        await Provider.of<SavedAttachmentsProvider>(
+          context,
+          listen: false,
+        ).reconcileWithDisk(folders);
+    if (gone.isNotEmpty && mounted) {
+      // Not waited for: the tab shows meanwhile.
+      unawaited(_askAbout(gone));
+    }
+  }
+
+  Future<void> _askAbout(List<SavedAttachment> gone) async {
+    if (_asking) {
+      return;
+    }
+    if (!_isShown) {
+      _askWhenShown = true;
+      return;
+    }
+    _asking = true;
+    try {
+      await askAboutGoneFiles(context, gone);
+    } finally {
+      _asking = false;
     }
   }
 

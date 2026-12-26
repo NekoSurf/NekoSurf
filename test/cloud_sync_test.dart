@@ -33,6 +33,9 @@ void main() {
   late List<String> deleted;
   late List<String> calls;
   late List<String> downloadsAsked;
+  // Of the saved files asked for, which iCloud has, by record id; null as
+  // if it couldn't say.
+  List<String>? filesInCloud;
   late List<String> notes;
   late List<List<Object?>> previewsAsked;
   String? previewsFail;
@@ -57,6 +60,7 @@ void main() {
     deleted = [];
     calls = [];
     downloadsAsked = [];
+    filesInCloud = null;
     notes = [];
     previewsAsked = [];
     previewsFail = null;
@@ -110,7 +114,7 @@ void main() {
               return null;
             case 'download':
               downloadsAsked.addAll((call.arguments as List).cast());
-              return null;
+              return filesInCloud;
             case 'cloudIds':
               return cloudIds;
             case 'addPreviews':
@@ -598,6 +602,99 @@ void main() {
     expect(File('${folders.media}/dog.mp4').readAsStringSync(), 'woof');
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     expect(prefs.getString(SavedAttachmentsProvider.placeholdersKey), '{}');
+  });
+
+  group('saved files deleted in the Files app', () {
+    Future<
+      ({
+        CloudSync sync,
+        SavedAttachmentsProvider saved,
+        List<SavedAttachment> gone,
+      })
+    >
+    deletedInFiles() async {
+      for (final String name in ['a.png', 'b.png', 'c.png']) {
+        File('${folders.media}/$name').writeAsStringSync(name);
+      }
+      final a = await app(
+        await prefsWith({
+          'savedAttachments': [
+            savedEntry('a.png', '100'),
+            savedEntry('b.png', '200'),
+            savedEntry('c.png', '300'),
+          ],
+        }),
+      );
+      await a.sync.turnOn();
+      File('${folders.media}/a.png').deleteSync();
+      File('${folders.media}/b.png').deleteSync();
+
+      final List<SavedAttachment> gone = await a.saved.reconcileWithDisk(
+        folders,
+      );
+      return (sync: a.sync, saved: a.saved, gone: gone);
+    }
+
+    test("aren't deleted from iCloud and the other devices unasked", () async {
+      final a = await deletedInFiles();
+      await pumpEventQueue();
+
+      expect(a.gone.map((s) => s.fileName), ['a.png', 'b.png']);
+      expect(a.saved.attachments, hasLength(3));
+      expect(deleted, isEmpty);
+    });
+
+    test("come down again when they're brought back", () async {
+      final a = await deletedInFiles();
+      final String one = syncId(SyncKind.saved, '100');
+      final String two = syncId(SyncKind.saved, '200');
+      filesInCloud = [one, two];
+
+      expect(await a.saved.bringBack(a.gone), 0);
+      expect(downloadsAsked, [one, two]);
+      expect(a.gone.any(a.saved.hasFile), isFalse);
+      expect(a.gone.every(a.saved.isInICloud), isTrue);
+      // On their way, not gone again.
+      expect(await a.saved.reconcileWithDisk(folders), isEmpty);
+
+      final File media = File('${dir.path}/incoming')..writeAsStringSync('a!');
+      inbox.add({
+        'id': one,
+        'kind': 'saved',
+        'media': media.path,
+        'fileOnly': true,
+        'deleted': false,
+        'seq': ++seq,
+      });
+      await a.sync.processInbox();
+      expect(a.saved.hasFile(a.gone.first), isTrue);
+      expect(File('${folders.media}/a.png').readAsStringSync(), 'a!');
+      await pumpEventQueue();
+      expect(deleted, isEmpty);
+    });
+
+    test("that iCloud doesn't have are said, and kept", () async {
+      final a = await deletedInFiles();
+      // The other was deleted before it had gone up.
+      filesInCloud = [syncId(SyncKind.saved, '100')];
+
+      expect(await a.saved.bringBack(a.gone), 1);
+      expect(a.saved.isInICloud(a.gone.first), isTrue);
+      expect(a.saved.isInICloud(a.gone.last), isFalse);
+      expect(a.saved.attachments, hasLength(3));
+      await pumpEventQueue();
+      expect(deleted, isEmpty);
+    });
+
+    test('are left alone if they are back by themselves', () async {
+      final a = await deletedInFiles();
+      // As from the Files app's Recently Deleted.
+      File('${folders.media}/a.png').writeAsStringSync('a.png');
+
+      await a.saved.bringBack(a.gone);
+      expect(downloadsAsked, [syncId(SyncKind.saved, '200')]);
+      expect(a.saved.hasFile(a.gone.first), isTrue);
+    });
   });
 
   test(

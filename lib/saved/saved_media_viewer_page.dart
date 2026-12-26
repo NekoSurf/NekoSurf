@@ -163,7 +163,10 @@ class _SavedMediaViewerPageState extends State<SavedMediaViewerPage> {
       context: context,
       builder: (dialogContext) => DashDialog(
         title: const Text('Delete attachment?'),
-        content: const Text('This removes it from your saved attachments.'),
+        content: Text(
+          'This removes it from your saved attachments'
+          '${provider.isSynced ? ', on your other devices too' : ''}.',
+        ),
         actions: [
           DashDialogAction(
             isDefaultAction: true,

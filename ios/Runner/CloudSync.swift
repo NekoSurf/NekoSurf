@@ -385,8 +385,7 @@ final actor CloudSync: CKSyncEngineDelegate {
       return nil
     case "download":
       _ = try engineOrThrow()
-      try await queueDownloads(arguments as? [String] ?? [])
-      return nil
+      return try await queueDownloads(arguments as? [String] ?? [])
     case "cloudIds":
       _ = try engineOrThrow()
       return try await cloudIDs()
@@ -1551,14 +1550,16 @@ final actor CloudSync: CKSyncEngineDelegate {
   /// Queues the files of [ids] to come down, of those that are in iCloud:
   /// asked for, with nothing of them, all at once. A placeholder's file can
   /// be there before its record says so, its device having gone on
-  /// uploading after it was left.
-  private func queueDownloads(_ ids: [String]) async throws {
+  /// uploading after it was left. Returns which of [ids] are in iCloud, as
+  /// far as it looked: those on their way already are.
+  private func queueDownloads(_ ids: [String]) async throws -> [String] {
     // Nor those another ask is looking up now, as at launch.
     let asked = ids.filter {
       download?.id != $0 && !downloads.contains($0) && !lookingUp.contains($0)
     }
     lookingUp.formUnion(asked)
     defer { lookingUp.subtract(asked) }
+    let onTheirWay = Set(ids).subtracting(asked)
     var there: [String] = []
     for start in stride(from: 0, to: asked.count, by: 200) {
       let chunk = asked[start..<min(start + 200, asked.count)].map(Self.fileRecordID)
@@ -1568,13 +1569,14 @@ final actor CloudSync: CKSyncEngineDelegate {
           group: Self.soon("Saved files there?")
         ) { try await $0.records(for: chunk, desiredKeys: []) }
       } catch let error as CKError where error.code == .zoneNotFound {
-        return
+        return Array(onTheirWay)
       }
       for (recordID, result) in results {
         if case .success = result { there.append(String(recordID.recordName.dropFirst(5))) }
       }
     }
-    guard engine != nil else { return }
+    let known = Array(onTheirWay.union(there))
+    guard engine != nil else { return known }
     let new = there.filter { download?.id != $0 && !downloads.contains($0) }
     if !asked.isEmpty {
       log("Asked for \(asked.count) saved file(s); \(new.count) there to come down")
@@ -1583,6 +1585,7 @@ final actor CloudSync: CKSyncEngineDelegate {
     downloads.append(contentsOf: asked.filter(new.contains))
     downloadNext()
     sendStatus()
+    return known
   }
 
   /// Starts the next saved file coming down, one at a time.
