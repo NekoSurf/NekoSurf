@@ -3,6 +3,7 @@ import CloudKit
 import CoreImage
 import Flutter
 import UIKit
+import VideoToolbox
 
 #if canImport(FoundationModels)
   import FoundationModels
@@ -16,7 +17,20 @@ import UIKit
   ) -> Bool {
     AppSwitcherCover.watch()
     VideoAudio.mixWithOthers()
+    playVP9OnTheChip()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// Many of 4chan's webms are VP9, which iOS decodes on its video chip only
+  /// for apps that ask; the player falls back to the processor otherwise, or
+  /// where there's no such chip.
+  private func playVP9OnTheChip() {
+    // Xcode 26.2 is the first that knows of it on iOS.
+    #if compiler(>=6.2.3)
+      if #available(iOS 26.2, *) {
+        VTRegisterSupplementalVideoDecoderIfAvailable(kCMVideoCodecType_VP9)
+      }
+    #endif
   }
 
   // What iOS says of pushes, for the iCloud sync log; CKSyncEngine handles
