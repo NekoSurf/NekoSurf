@@ -26,12 +26,16 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// them. When the player is taken for another video, or the app goes to
 /// the background, it continues later where it was. While 4chan refuses
 /// full-size files ([FileServerLimit]), it waits for its download and says
-/// so ([waitingForServer]), then plays by itself once 4chan lets up.
+/// so ([waitingForServer]), then plays by itself once 4chan lets up. When
+/// its download fails, it says so at once ([failed], [fileGone]) and gives
+/// its player back; it tries again when asked to ([retry]), or when it comes
+/// on screen again.
 class MediaVideo extends ChangeNotifier {
   MediaVideo._(this.source, this._width, this._height) {
     _players.addListener(_sync);
     if (_served) {
       FileServerLimit.instance.addListener(_limitChanged);
+      _trouble?.addListener(_troubleChanged);
     }
   }
 
@@ -161,6 +165,15 @@ class MediaVideo extends ChangeNotifier {
   }
 
   bool get failed => _failed;
+
+  // Why its download failed; kept, as tests change VideoServer.instance.
+  late final ValueListenable<VideoTrouble?>? _trouble = _served
+      ? VideoServer.instance.troubleOf(source)
+      : null;
+
+  /// It failed because its file isn't there (anymore).
+  bool get fileGone => _failed && _trouble?.value == VideoTrouble.gone;
+
   bool get isPlaying => _playing;
   bool get isBuffering => _buffering;
 
@@ -367,6 +380,7 @@ class MediaVideo extends ChangeNotifier {
     _players.removeListener(_sync);
     if (_served) {
       FileServerLimit.instance.removeListener(_limitChanged);
+      _trouble?.removeListener(_troubleChanged);
     }
     _token++;
     _pauseTimer?.cancel();
@@ -591,6 +605,9 @@ class MediaVideo extends ChangeNotifier {
     }
     _watched = watched;
     if (watched) {
+      // On screen (again): one that failed gets another chance.
+      _failed = false;
+      _retried = false;
       VideoServer.instance.watch(source);
     } else {
       VideoServer.instance.unwatch(source);
@@ -614,6 +631,22 @@ class MediaVideo extends ChangeNotifier {
         lease.release();
       }
       _sync();
+    }
+    notifyListeners();
+  }
+
+  /// Its download failed, or a new one started.
+  void _troubleChanged() {
+    if (_trouble?.value == null) {
+      return;
+    }
+    // What it plays from the stream so far goes on (see _brokeOff).
+    if (!_hasFirstFrame) {
+      // Its player would wait for nothing; another video may play on it.
+      final VideoLease? lease = _lease;
+      _dropPlayer();
+      lease?.release();
+      _failed = true;
     }
     notifyListeners();
   }
@@ -954,7 +987,24 @@ class MediaVideoView extends StatelessWidget {
                 ),
               ),
             if (video.waitingForServer)
-              Center(child: _ServerLimitLabel(size: indicatorSize))
+              Center(
+                child: _MediaLabel(
+                  icon: CupertinoIcons.hourglass,
+                  text: '4chan is limiting downloads',
+                  size: indicatorSize,
+                ),
+              )
+            else if (video.fileGone)
+              Center(
+                child: _MediaLabel(
+                  icon: CupertinoIcons.trash,
+                  // An archive may never have had it.
+                  text: isFullFile(Uri.parse(video.source))
+                      ? 'File deleted'
+                      : 'File not found',
+                  size: indicatorSize,
+                ),
+              )
             else if (video.failed)
               Center(
                 child: GestureDetector(
@@ -984,10 +1034,17 @@ class MediaVideoView extends StatelessWidget {
 }
 
 /// Why a video doesn't start or stopped to load: 4chan refuses full-size
-/// files for now. It plays by itself once 4chan lets up.
-class _ServerLimitLabel extends StatelessWidget {
-  const _ServerLimitLabel({required this.size});
+/// files for now (it plays by itself once 4chan lets up), or its file is
+/// gone.
+class _MediaLabel extends StatelessWidget {
+  const _MediaLabel({
+    required this.icon,
+    required this.text,
+    required this.size,
+  });
 
+  final IconData icon;
+  final String text;
   final double size;
 
   @override
@@ -1003,15 +1060,11 @@ class _ServerLimitLabel extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              CupertinoIcons.hourglass,
-              color: Colors.white,
-              size: size * 0.6,
-            ),
+            Icon(icon, color: Colors.white, size: size * 0.6),
             SizedBox(width: size * 0.25),
             Flexible(
               child: Text(
-                '4chan is limiting downloads',
+                text,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: size * 0.5,

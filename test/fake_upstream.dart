@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Stands in for 4chan's image server: serves [bytes] in slow chunks,
 /// honours ranges, and can drop the first connection halfway, or every one,
-/// or stall.
+/// or stall, or answer with a [status] instead.
 class FakeUpstream {
   FakeUpstream(
     this.bytes, {
@@ -21,6 +21,8 @@ class FakeUpstream {
   final int? dropFirstAfter;
   // How much each connection sends before it's dropped; at 0, nothing.
   int? dropEachAfter;
+  // Answered instead of the file, as 404 when it was deleted.
+  int? status;
   // Sends no more than this until [resume]; at 0, not even its headers.
   final int? stallAfter;
   final Duration chunkDelay;
@@ -45,6 +47,11 @@ class FakeUpstream {
     ranges.add(range);
     if (dropEachAfter == 0) {
       (await request.response.detachSocket(writeHeaders: false)).destroy();
+      return;
+    }
+    if (status case final int status) {
+      request.response.statusCode = status;
+      await request.response.close();
       return;
     }
     int start = 0;

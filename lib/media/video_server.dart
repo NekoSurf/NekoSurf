@@ -82,6 +82,8 @@ class VideoServer {
       <String, _Notifier<double?>>{};
   final Map<String, _Notifier<List<(double, double)>>> _loaded =
       <String, _Notifier<List<(double, double)>>>{};
+  final Map<String, _Notifier<VideoTrouble?>> _trouble =
+      <String, _Notifier<VideoTrouble?>>{};
   final Set<String> _watched = <String>{};
   // Videos being saved or shared, waiting for their download; they go first
   // like watched ones. Counted, as one may be saved and shared at once.
@@ -188,6 +190,10 @@ class VideoServer {
   /// of its size: more than one after scrubbing ahead of the download.
   ValueListenable<List<(double, double)>> loadedOf(String url) =>
       _loadedOf(url);
+
+  /// Why the last download of [url] failed; null while there's nothing wrong
+  /// with it, or a new one has started.
+  ValueListenable<VideoTrouble?> troubleOf(String url) => _troubleOf(url);
 
   /// The finished copy of [url] on disk, if it's been watched to the end
   /// of its download; null otherwise (also while it's still arriving).
@@ -298,6 +304,7 @@ class VideoServer {
         retryDelay: _retryDelay,
         progress: _progressOf(url),
         loaded: _loadedOf(url),
+        trouble: _troubleOf(url),
         onDone: (_Download download) {
           final bool current = _downloads[url] == download;
           if (current) {
@@ -382,6 +389,9 @@ class VideoServer {
   _Notifier<List<(double, double)>> _loadedOf(String url) => _loaded
       .putIfAbsent(url, () => _Notifier<List<(double, double)>>(const []));
 
+  _Notifier<VideoTrouble?> _troubleOf(String url) =>
+      _trouble.putIfAbsent(url, () => _Notifier<VideoTrouble?>(null));
+
   /// Nothing of [url] is downloading or on disk anymore. What still listens
   /// hears that; otherwise what was known of it goes, as every video seen
   /// would otherwise keep its own.
@@ -400,6 +410,12 @@ class VideoServer {
       loaded.value = const <(double, double)>[];
     } else {
       _loaded.remove(url);
+    }
+    final _Notifier<VideoTrouble?>? trouble = _trouble[url];
+    if (trouble != null && trouble.listened) {
+      trouble.value = null;
+    } else {
+      _trouble.remove(url);
     }
   }
 
@@ -704,6 +720,15 @@ class VideoServer {
   }
 }
 
+/// Why a video's download failed.
+enum VideoTrouble {
+  /// The file isn't there (anymore): it was deleted, or its thread was.
+  gone,
+
+  /// It got nowhere: no connection, or the server has trouble.
+  failed,
+}
+
 /// A [ValueNotifier] that tells whether anything listens to it.
 class _Notifier<T> extends ValueNotifier<T> {
   _Notifier(super.value);
@@ -724,6 +749,7 @@ class _Download {
     required this.retryDelay,
     required this.progress,
     required this.loaded,
+    required this.trouble,
     required this.onDone,
   }) : part = File('${file.path}.part');
 
@@ -746,6 +772,7 @@ class _Download {
   final Duration retryDelay;
   final ValueNotifier<double?> progress;
   final ValueNotifier<List<(double, double)>> loaded;
+  final ValueNotifier<VideoTrouble?> trouble;
   final void Function(_Download) onDone;
 
   bool started = false;
@@ -853,6 +880,7 @@ class _Download {
   }
 
   Future<void> _run() async {
+    trouble.value = null;
     if (!started) {
       started = true;
       progress.value = null;
@@ -870,6 +898,7 @@ class _Download {
         FileServerRetries(attempts: _attempts, delay: retryDelay);
     FileServerRetries retries = newRetries();
     int had = _have;
+    VideoTrouble why = VideoTrouble.failed;
     while (!_cancelled && !_held) {
       try {
         final DateTime? lastMove = _lastMove;
@@ -899,6 +928,9 @@ class _Download {
         }
         final Duration? wait = _cancelled ? null : retries.after(error);
         if (wait == null) {
+          if (error is FileServerStatus && error.gone) {
+            why = VideoTrouble.gone;
+          }
           break;
         }
         if (wait > Duration.zero) {
@@ -911,7 +943,7 @@ class _Download {
     if (_held && !_cancelled) {
       return;
     }
-    _fail();
+    _fail(_cancelled ? null : why);
   }
 
   /// Where to fetch next: where a reader wants it, else the first gap from
@@ -940,7 +972,8 @@ class _Download {
     return position < size ? position : null;
   }
 
-  void _fail() {
+  /// Ends without all of the video, for [why] unless it was cancelled.
+  void _fail([VideoTrouble? why]) {
     failed = true;
     if (!_total.isCompleted) {
       _total.completeError(StateError('Download failed: $url'));
@@ -948,6 +981,9 @@ class _Download {
       _total.future.catchError((_) => 0);
     }
     _finish();
+    if (why != null) {
+      trouble.value = why;
+    }
   }
 
   void _finish() {

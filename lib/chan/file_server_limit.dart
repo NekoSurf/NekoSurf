@@ -181,6 +181,9 @@ class FileServerStatus extends HttpException {
   /// Too many requests (429): see [FileServerLimit].
   bool get refused => status == 429;
 
+  /// The file isn't there (anymore).
+  bool get gone => status == HttpStatus.notFound || status == HttpStatus.gone;
+
   /// Whether asking again may get it: refused, a server error, or an answer
   /// that couldn't be read.
   bool get retryable => refused || status == 0 || status >= 500;

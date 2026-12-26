@@ -96,4 +96,58 @@ void main() {
     await until(() => upstream.ranges.length == 2);
     expect(upstream.ranges.last, isNull);
   });
+
+  group('a deleted one', () {
+    // Long enough that waiting for the player would fail the test.
+    setUp(() => MediaVideo.firstFrameTimeout = const Duration(minutes: 1));
+
+    test('says so at once, and gives its player back', () async {
+      await start(FakeUpstream(bytes)..status = HttpStatus.notFound);
+      video.want('post');
+      await until(() => video.failed);
+      expect(video.fileGone, isTrue);
+      expect(video.isLoading, isFalse);
+      expect(video.controller, isNull);
+      expect(upstream.requests, 1);
+
+      // Not asked for again as it's scrolled.
+      for (double shown = 0.1; shown < 1; shown += 0.1) {
+        video.want('post', shown: shown);
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(upstream.requests, 1);
+      expect(video.fileGone, isTrue);
+    });
+
+    test('is asked for once more when it comes on screen again', () async {
+      await start(FakeUpstream(bytes)..status = HttpStatus.notFound);
+      video.want('post');
+      await until(() => video.fileGone);
+      video.unwant('post');
+      // Longer than closing the viewer over it takes.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+
+      upstream.status = null;
+      video.want('post');
+      expect(video.failed, isFalse);
+      await until(() => video.controller != null);
+      await until(() => video.downloadProgress!.value == 1);
+      expect(video.failed, isFalse);
+      expect(upstream.requests, 2);
+    });
+  });
+
+  test("one the server won't give fails at once, but isn't gone", () async {
+    MediaVideo.firstFrameTimeout = const Duration(minutes: 1);
+    await start(FakeUpstream(bytes)..status = HttpStatus.forbidden);
+    video.want('post');
+    await until(() => video.failed);
+    expect(video.fileGone, isFalse);
+    expect(video.controller, isNull);
+
+    upstream.status = null;
+    await video.retry();
+    await until(() => video.downloadProgress!.value == 1);
+    expect(video.failed, isFalse);
+  });
 }

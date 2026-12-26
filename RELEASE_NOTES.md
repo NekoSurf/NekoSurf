@@ -9,6 +9,7 @@ first.
 
 - **Videos on a shaky connection** go on from what has loaded each time it
   drops, instead of giving up and starting over
+- **Deleted videos** say so right away, instead of loading for 20 seconds
 - **Deleting saved files in the Files app** no longer deletes them from iCloud
   and your other devices unasked, with iCloud sync on. The Saved tab asks
   whether to delete them there too or bring them back
