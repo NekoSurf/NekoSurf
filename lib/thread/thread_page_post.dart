@@ -7,6 +7,7 @@ import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/chan/post_text.dart';
 import 'package:flutter_chan/media/image_cache.dart';
 import 'package:flutter_chan/media/inline_video.dart';
+import 'package:flutter_chan/media/load_again.dart';
 import 'package:flutter_chan/media/post_thumbnail.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
 import 'package:flutter_chan/settings/settings_model.dart';
@@ -473,7 +474,7 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
             ),
             ClipRRect(
               borderRadius: BorderRadius.circular(mediaInlineRadius),
-              child: Image(
+              child: LoadAgainImage(
                 image: thumbnailImage(widget.post.thumbnailUrl),
                 fit: BoxFit.cover,
                 errorBuilder: imageErrorPlaceholder,
@@ -483,7 +484,7 @@ class _ThreadPagePostState extends State<ThreadPagePost> {
             if (!dataSaver)
               ClipRRect(
                 borderRadius: BorderRadius.circular(mediaInlineRadius),
-                child: Image(
+                child: LoadAgainImage(
                   // Decode at display size: a 4000px original fills ~48 MB once
                   // decoded, for a row about 400pt wide.
                   image: ResizeImage.resizeIfNeeded(

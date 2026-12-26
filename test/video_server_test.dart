@@ -306,10 +306,11 @@ void main() {
 
       progress.addListener(cut);
       await videos.source(url);
+      // On screen it would go on trying.
+      videos.unwatch(url);
       expect(await videos.downloadedFile(url), isNull);
       expect(progress.value, isNull);
       progress.removeListener(cut);
-      videos.unwatch(url);
       upstream
         ..dropEachAfter = null
         ..ranges.clear();

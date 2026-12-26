@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_chan/media/image_cache.dart';
+import 'package:flutter_chan/media/load_again.dart';
 import 'package:flutter_chan/media/media_video.dart';
 import 'package:flutter_chan/media/post_thumbnail.dart';
 import 'package:flutter_chan/media/video_scrub_gesture.dart';
@@ -182,7 +183,7 @@ class _InlineVideoState extends State<InlineVideo> {
 
   @override
   Widget build(BuildContext context) {
-    final Widget thumbnail = Image(
+    final Widget thumbnail = LoadAgainImage(
       image: thumbnailImage(widget.thumbnailUrl),
       fit: BoxFit.cover,
       gaplessPlayback: true,

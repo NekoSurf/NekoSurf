@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_chan/media/load_again.dart';
 import 'package:flutter_chan/media/media_video.dart';
 import 'package:flutter_chan/media/video_players.dart';
 import 'package:flutter_chan/media/video_server.dart';
@@ -25,6 +26,7 @@ void main() {
   late FakeOutputs outputs;
   late VideoServer videos;
   late MediaVideo video;
+  late LoadAgain again;
 
   Future<void> start(FakeUpstream server) async {
     upstream = server;
@@ -37,6 +39,11 @@ void main() {
     videos = VideoServer.instance = VideoServer.forTesting(
       dir,
       retryDelay: const Duration(milliseconds: 10),
+      stuckAfter: const Duration(milliseconds: 300),
+    );
+    // Only when a test says so.
+    again = LoadAgain.instance = LoadAgain(
+      firstWait: const Duration(minutes: 1),
     );
     outputs = FakeOutputs();
     VideoPlayers.instance = VideoPlayers(
@@ -149,5 +156,98 @@ void main() {
     await video.retry();
     await until(() => video.downloadProgress!.value == 1);
     expect(video.failed, isFalse);
+  });
+
+  group('without a connection', () {
+    // The player's own wait decides nothing here.
+    setUp(() => MediaVideo.firstFrameTimeout = const Duration(minutes: 1));
+
+    test('it plays by itself once there is one again', () async {
+      await start(FakeUpstream(bytes));
+      loseConnectionAt(0.5);
+      video.want('post');
+      await until(() => video.failed);
+      expect(video.fileGone, isFalse);
+      expect(video.controller, isNull);
+
+      // Tried again for nothing: it stays as it is, and holds no player.
+      upstream.requests = 0;
+      again.now();
+      await until(() => upstream.requests == 1);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(video.failed, isTrue);
+      expect(video.controller, isNull);
+      expect(upstream.requests, 1);
+
+      upstream
+        ..dropEachAfter = null
+        ..ranges.clear();
+      again.now();
+      await until(() => video.controller != null);
+      expect(video.failed, isFalse);
+      await until(() => video.downloadProgress!.value == 1);
+      expect(upstream.ranges.single, isNot(startsWith('bytes=0-')));
+    });
+
+    test('it tries on its own, too', () async {
+      LoadAgain.instance = LoadAgain(
+        firstWait: const Duration(milliseconds: 50),
+      );
+      await start(FakeUpstream(bytes)..dropEachAfter = 0);
+      video.want('post');
+      await until(() => video.failed);
+      upstream.dropEachAfter = null;
+      await until(() => video.controller != null);
+      expect(video.failed, isFalse);
+    });
+
+    test('one that hangs is in trouble, till it goes on', () async {
+      await start(FakeUpstream(bytes, stallAfter: size ~/ 2));
+      video.want('post');
+      await until(() => video.controller != null);
+      await until(() => video.failed);
+      expect(video.controller, isNull);
+      expect(upstream.requests, 1);
+
+      upstream.resume();
+      await until(() => video.controller != null);
+      expect(video.failed, isFalse);
+    });
+
+    test('scrolled away, it stops trying', () async {
+      await start(FakeUpstream(bytes)..dropEachAfter = 0);
+      video.want('post');
+      await until(() => video.failed);
+      video.unwant('post');
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      again.now();
+      await until(() => !videos.isDownloading(upstream.url));
+
+      // And starts again when it's back.
+      upstream.dropEachAfter = null;
+      video.want('post');
+      await until(() => video.controller != null);
+    });
+
+    test('a save waiting for it hears that it is stuck', () async {
+      await start(FakeUpstream(bytes)..dropEachAfter = 0);
+      video.want('post');
+      await until(() => videos.isDownloading(upstream.url));
+      expect(await videos.downloadedFile(upstream.url), isNull);
+      expect(videos.isDownloading(upstream.url), isTrue);
+    });
+
+    test('what is preloading goes on beside one that is stuck', () async {
+      await start(FakeUpstream(bytes, stallAfter: size ~/ 2));
+      video.want('post');
+      await until(() => video.failed);
+      final FakeUpstream other = FakeUpstream(bytes);
+      await other.start();
+      final String next = other.url.replaceFirst('/b/', '/c/');
+      await videos.prefetch(next);
+      await until(() => videos.progressOf(next).value == 1);
+      await other.server.close(force: true);
+      upstream.resume();
+    });
   });
 }

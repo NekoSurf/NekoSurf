@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_chan/chan/post.dart' show formatFileSize;
+import 'package:flutter_chan/media/load_again.dart';
 import 'package:flutter_chan/media/media_video.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
 import 'package:flutter_chan/media/video_scrub_gesture.dart';
@@ -1460,7 +1461,7 @@ class _SharedMediaImagePageState extends State<_SharedMediaImagePage>
           maxScale: 4,
           onInteractionEnd: (_) => _updateZoomState(),
           child: Center(
-            child: Image(
+            child: LoadAgainImage(
               key: _picture,
               image: widget.item.imageProvider,
               fit: BoxFit.contain,

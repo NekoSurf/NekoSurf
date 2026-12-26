@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import 'package:flutter_chan/home/keep_thread_copies.dart';
 import 'package:flutter_chan/home/routes.dart';
 import 'package:flutter_chan/home/update_offline_threads.dart';
 import 'package:flutter_chan/media/image_cache.dart';
+import 'package:flutter_chan/media/load_again.dart';
 import 'package:flutter_chan/media/video_players.dart';
 import 'package:flutter_chan/media/video_server.dart';
 import 'package:flutter_chan/offline/offline_threads.dart';
@@ -61,6 +63,11 @@ Future<void> main() async {
   // Before anything looks for them.
   await finishMovingSavedFiles(prefs);
   final SettingsProvider settings = SettingsProvider(prefs);
+  // What didn't load tries again once the phone has a connection.
+  LoadAgain.connected = Connectivity().onConnectivityChanged.where(
+    (List<ConnectivityResult> through) =>
+        through.any((result) => result != ConnectivityResult.none),
+  );
   // Beyond this, the least recently watched videos are deleted.
   unawaited(VideoServer.instance.setMaxCacheBytes(300 * megabyte));
   unawaited(deleteSaveLeftovers());

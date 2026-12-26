@@ -1,1 +1,1 @@
-Videos go on from what has loaded when the connection drops, and deleting saved files in the Files app no longer deletes them from iCloud and your other devices without asking first.
+Videos go on by themselves from what has loaded when a dropped connection is back, and deleting saved files in the Files app no longer deletes them from iCloud and your other devices without asking first.

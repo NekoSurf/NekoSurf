@@ -27,9 +27,9 @@ import 'package:media_kit_video/media_kit_video.dart';
 /// the background, it continues later where it was. While 4chan refuses
 /// full-size files ([FileServerLimit]), it waits for its download and says
 /// so ([waitingForServer]), then plays by itself once 4chan lets up. When
-/// its download fails, it says so at once ([failed], [fileGone]) and gives
-/// its player back; it tries again when asked to ([retry]), or when it comes
-/// on screen again.
+/// its download gets nowhere, it says so ([failed], [fileGone]) and gives its
+/// player back; it plays by itself once more of it arrives, and tries again
+/// when asked to ([retry]), or when it comes on screen again.
 class MediaVideo extends ChangeNotifier {
   MediaVideo._(this.source, this._width, this._height) {
     _players.addListener(_sync);
@@ -130,7 +130,6 @@ class MediaVideo extends ChangeNotifier {
       <StreamSubscription<Object?>>[];
   Timer? _firstFrameTimer;
   Timer? _pauseTimer;
-  double? _progressMark;
 
   bool _scrubbing = false;
   bool _playingBeforeScrub = false;
@@ -166,7 +165,7 @@ class MediaVideo extends ChangeNotifier {
 
   bool get failed => _failed;
 
-  // Why its download failed; kept, as tests change VideoServer.instance.
+  // Why it isn't arriving; kept, as tests change VideoServer.instance.
   late final ValueListenable<VideoTrouble?>? _trouble = _served
       ? VideoServer.instance.troubleOf(source)
       : null;
@@ -635,9 +634,16 @@ class MediaVideo extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Its download failed, or a new one started.
+  /// Its download gets nowhere, or it's fine again: more of it arrived, or a
+  /// new one started.
   void _troubleChanged() {
     if (_trouble?.value == null) {
+      if (_failed) {
+        _failed = false;
+        _retried = false;
+        _sync();
+        notifyListeners();
+      }
       return;
     }
     // What it plays from the stream so far goes on (see _brokeOff).
@@ -672,6 +678,13 @@ class MediaVideo extends ChangeNotifier {
       // stream. Its download waits meanwhile; _limitChanged starts it.
       if (media.startsWith('http') && FileServerLimit.instance.limited) {
         _starting = false;
+        notifyListeners();
+        return;
+      }
+      // Nor while nothing arrives; _troubleChanged starts it.
+      if (media.startsWith('http') && _trouble?.value != null) {
+        _starting = false;
+        _failed = true;
         notifyListeners();
         return;
       }
@@ -816,19 +829,14 @@ class MediaVideo extends ChangeNotifier {
 
   void _armFirstFrameTimer(VideoLease lease) {
     _firstFrameTimer?.cancel();
-    _progressMark = downloadProgress?.value;
     _firstFrameTimer = Timer(firstFrameTimeout, () {
       if (_lease != lease || _hasFirstFrame || _demands.isEmpty) {
         return;
       }
-      // Not broken: 4chan refuses it for now (see _limitChanged).
-      if (_served && FileServerLimit.instance.limited) {
-        _armFirstFrameTimer(lease);
-        return;
-      }
-      // Still arriving over a slow connection: give it another round.
-      final double? progress = downloadProgress?.value;
-      if (progress != null && progress != _progressMark && progress < 1) {
+      // Not broken: still arriving over a slow connection, or refused by
+      // 4chan for now. If that gets nowhere, its download says so (see
+      // _troubleChanged).
+      if (_served && VideoServer.instance.isDownloading(source)) {
         _armFirstFrameTimer(lease);
         return;
       }
@@ -924,8 +932,12 @@ class MediaVideo extends ChangeNotifier {
   /// Tries again. What has arrived of it stays, to go on from, unless that's
   /// all of it: then the copy may be broken, and it's downloaded again.
   Future<void> retry() async {
-    if (_served && downloadProgress?.value == 1) {
-      await VideoServer.instance.evict(source);
+    if (_served) {
+      if (downloadProgress?.value == 1) {
+        await VideoServer.instance.evict(source);
+      } else {
+        VideoServer.instance.tryAgain(source);
+      }
     }
     _failed = false;
     _retried = false;

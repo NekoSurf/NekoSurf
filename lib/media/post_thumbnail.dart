@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_chan/chan/post.dart';
 import 'package:flutter_chan/media/image_cache.dart';
+import 'package:flutter_chan/media/load_again.dart';
 import 'package:flutter_chan/media/spoiler_cover.dart';
 import 'package:flutter_chan/ui/colors.dart';
 
@@ -46,7 +47,7 @@ class PostThumbnail extends StatelessWidget {
     if (post.tim == null) {
       return imageErrorPlaceholder(context, 'No file', null);
     }
-    final Widget image = Image(
+    final Widget image = LoadAgainImage(
       image: ResizeImage.resizeIfNeeded(
         decodeWidth,
         null,

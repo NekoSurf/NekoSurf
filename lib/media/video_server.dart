@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_chan/chan/file_server_limit.dart';
 import 'package:flutter_chan/chan/http_client.dart';
+import 'package:flutter_chan/media/load_again.dart';
 import 'package:flutter_chan/media/local_media.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -29,13 +30,16 @@ import 'package:path_provider/path_provider.dart';
 /// video on screen gets all of it instead of a sixth.
 ///
 /// A dropped download continues from where it stopped (HTTP ranges), with
-/// a longer back-off when 4chan's image server rate-limits (429). It gives
-/// up after a few tries in a row that got nothing, and even then the next
-/// one for the same video goes on from what it got. While 4chan refuses
+/// a longer back-off when 4chan's image server rate-limits (429). After a
+/// few tries in a row that got nothing, a video on screen is in trouble
+/// ([troubleOf]) but goes on trying ([LoadAgain]); any other gives up, and
+/// the next one for the same video goes on from what it got. While 4chan refuses
 /// full-size files for a while ([FileServerLimit]), downloads wait for it to
 /// let up instead of giving up.
 class VideoServer {
-  VideoServer._() : _retryDelay = const Duration(seconds: 1) {
+  VideoServer._()
+    : _retryDelay = const Duration(seconds: 1),
+      _stuckAfter = const Duration(seconds: 10) {
     // iOS may close listening sockets in the background, and no player
     // exists then anyway (VideoPlayers); open a fresh one on next use.
     AppLifecycleListener(onHide: _closeServer);
@@ -45,8 +49,10 @@ class VideoServer {
   VideoServer.forTesting(
     Directory dir, {
     Duration retryDelay = const Duration(seconds: 1),
+    Duration stuckAfter = const Duration(seconds: 10),
   }) : _dir = Future<Directory>.value(dir),
-       _retryDelay = retryDelay;
+       _retryDelay = retryDelay,
+       _stuckAfter = stuckAfter;
 
   static VideoServer? _instance;
 
@@ -71,6 +77,8 @@ class VideoServer {
   // How long a dropped download waits before its next try, longer each time
   // it got nothing.
   final Duration _retryDelay;
+  // How long nothing arrives before a video on screen is in trouble.
+  final Duration _stuckAfter;
 
   // Downloads nobody watches, at once.
   static const int _maxBackground = 2;
@@ -144,9 +152,14 @@ class VideoServer {
   /// [url] is on screen and playing (again): its download goes first.
   void watch(String url) {
     if (_watched.add(url)) {
+      _downloads[url]?.tryNow();
       _schedule();
     }
   }
+
+  /// Tries [url] again as if for the first time, if its download is in
+  /// trouble.
+  void tryAgain(String url) => _downloads[url]?.tryAgain();
 
   /// Nobody watches [url] anymore: its download continues in the
   /// background, after the watched ones.
@@ -191,9 +204,12 @@ class VideoServer {
   ValueListenable<List<(double, double)>> loadedOf(String url) =>
       _loadedOf(url);
 
-  /// Why the last download of [url] failed; null while there's nothing wrong
-  /// with it, or a new one has started.
+  /// Why [url] isn't arriving; null while there's nothing wrong with its
+  /// download, once more of it arrives, or a new one has started.
   ValueListenable<VideoTrouble?> troubleOf(String url) => _troubleOf(url);
+
+  /// Whether [url] is downloading, or waiting for its turn to.
+  bool isDownloading(String url) => _downloads.containsKey(url);
 
   /// The finished copy of [url] on disk, if it's been watched to the end
   /// of its download; null otherwise (also while it's still arriving).
@@ -216,7 +232,7 @@ class VideoServer {
   /// a second time alongside the player. That download goes first while
   /// this waits, and [onProgress] hears how much of it has arrived (0 to 1,
   /// or null while unknown). Null if it isn't cached or downloading, or its
-  /// download failed.
+  /// download failed or is in trouble.
   Future<File?> downloadedFile(
     String url, {
     void Function(double? progress)? onProgress,
@@ -231,9 +247,20 @@ class VideoServer {
     void report() => onProgress?.call(progress.value);
     progress.addListener(report);
     report();
+    final ValueNotifier<VideoTrouble?> trouble = download.trouble;
+    final Completer<void> stuck = Completer<void>();
+    void hear() {
+      if (trouble.value != null && !stuck.isCompleted) {
+        stuck.complete();
+      }
+    }
+
+    trouble.addListener(hear);
+    hear();
     try {
-      await download.done;
+      await Future.any(<Future<void>>[download.done, stuck.future]);
     } finally {
+      trouble.removeListener(hear);
       progress.removeListener(report);
       final int left = _awaited[url]! - 1;
       if (left == 0) {
@@ -243,7 +270,7 @@ class VideoServer {
       }
       _schedule();
     }
-    if (download.failed) {
+    if (download.failed || trouble.value != null) {
       return null;
     }
     return cachedFile(url);
@@ -302,6 +329,10 @@ class VideoServer {
         url: url,
         file: file,
         retryDelay: _retryDelay,
+        stuckAfter: _stuckAfter,
+        isWatched: () => _isWatched(url),
+        isOnScreen: () => _watched.contains(url),
+        onTrouble: _schedule,
         progress: _progressOf(url),
         loaded: _loadedOf(url),
         trouble: _troubleOf(url),
@@ -353,7 +384,11 @@ class VideoServer {
       _watched.contains(url) || _awaited.containsKey(url);
 
   void _schedule() {
-    final bool watching = _downloads.keys.any(_isWatched);
+    // One that's stuck needs nothing of the connection: the others go on.
+    final bool watching = _downloads.values.any(
+      (_Download download) =>
+          _isWatched(download.url) && download.trouble.value == null,
+    );
     int background = 0;
     for (final _Download download in _downloads.values) {
       if (_isWatched(download.url)) {
@@ -411,10 +446,8 @@ class VideoServer {
     } else {
       _loaded.remove(url);
     }
-    final _Notifier<VideoTrouble?>? trouble = _trouble[url];
-    if (trouble != null && trouble.listened) {
-      trouble.value = null;
-    } else {
+    // What went wrong still holds for who listens.
+    if (!(_trouble[url]?.listened ?? false)) {
       _trouble.remove(url);
     }
   }
@@ -720,12 +753,13 @@ class VideoServer {
   }
 }
 
-/// Why a video's download failed.
+/// Why a video isn't arriving.
 enum VideoTrouble {
   /// The file isn't there (anymore): it was deleted, or its thread was.
   gone,
 
-  /// It got nowhere: no connection, or the server has trouble.
+  /// It gets nowhere: no connection, or the server has trouble. While the
+  /// video is on screen its download goes on trying, if that can help.
   failed,
 }
 
@@ -741,12 +775,20 @@ class _Notifier<T> extends ValueNotifier<T> {
 /// The fetch follows the player: a reader starting where nothing has
 /// arrived, and not just ahead of the fetch, moves it there ([seek]). From
 /// the end it comes back for what it skipped, so the file fills in spans.
+///
+/// When its tries run out, or nothing arrives for [stuckAfter], it's in
+/// [trouble]. While the video [isOnScreen] it then tries again whenever
+/// [LoadAgain] says so, till more arrives.
 class _Download {
   _Download({
     required this.name,
     required this.url,
     required this.file,
     required this.retryDelay,
+    required this.stuckAfter,
+    required this.isWatched,
+    required this.isOnScreen,
+    required this.onTrouble,
     required this.progress,
     required this.loaded,
     required this.trouble,
@@ -770,6 +812,12 @@ class _Download {
   final File file;
   final File part;
   final Duration retryDelay;
+  final Duration stuckAfter;
+  // On screen, or awaited by a save.
+  final bool Function() isWatched;
+  final bool Function() isOnScreen;
+  // [trouble] came or went while it runs.
+  final VoidCallback onTrouble;
   final ValueNotifier<double?> progress;
   final ValueNotifier<List<(double, double)>> loaded;
   final ValueNotifier<VideoTrouble?> trouble;
@@ -835,6 +883,95 @@ class _Download {
     _headChecked = before._headChecked;
   }
 
+  final LoadAgain _again = LoadAgain.instance;
+  late FileServerRetries _retries = _newRetries();
+  // How long nothing has arrived, and what checks that.
+  final Stopwatch _quiet = Stopwatch();
+  Timer? _quietCheck;
+  // In trouble, trying again each time [_again] says so.
+  bool _stuck = false;
+  // Ends the pause between those tries.
+  Completer<void>? _pause;
+  // Ends the request that's out, and when it went out.
+  Completer<void>? _abort;
+  final Stopwatch _asked = Stopwatch();
+  // A request that has had no answer for this long may have gone down with
+  // the connection; a newer one is left alone.
+  static const Duration _deaf = Duration(seconds: 5);
+
+  FileServerRetries _newRetries() =>
+      FileServerRetries(attempts: _attempts, delay: retryDelay);
+
+  void _checkQuiet() {
+    final Duration left = stuckAfter - _quiet.elapsed;
+    _quietCheck?.cancel();
+    _quietCheck = Timer(left > Duration.zero ? left : stuckAfter, () {
+      if (!_stuck && _quiet.elapsed >= stuckAfter) {
+        // Refused for now, it waits its turn; and unseen, nobody minds.
+        if (!isWatched() ||
+            (FileServerLimit.instance.limited && isFullFile(Uri.parse(url)))) {
+          _quiet.reset();
+        } else {
+          _getStuck();
+        }
+      }
+      _checkQuiet();
+    });
+  }
+
+  void _getStuck() {
+    if (_stuck) {
+      return;
+    }
+    _stuck = true;
+    _again.addListener(tryNow);
+    trouble.value = VideoTrouble.failed;
+    onTrouble();
+  }
+
+  void _getUnstuck() {
+    if (!_stuck) {
+      return;
+    }
+    _stuck = false;
+    _again.removeListener(tryNow);
+    trouble.value = null;
+    onTrouble();
+  }
+
+  /// Stuck, it tries again now rather than at the end of its pause.
+  void tryNow() {
+    if (!_stuck) {
+      return;
+    }
+    _endPause();
+    final Completer<void>? abort = _abort;
+    if (abort != null &&
+        !abort.isCompleted &&
+        _asked.elapsed > _deaf &&
+        _quiet.elapsed > _deaf) {
+      abort.complete();
+    }
+  }
+
+  /// Stuck, it starts over with its tries, and isn't in trouble till they
+  /// run out again.
+  void tryAgain() {
+    if (!_stuck) {
+      return;
+    }
+    _retries = _newRetries();
+    _quiet.reset();
+    tryNow();
+    _getUnstuck();
+  }
+
+  void _endPause() {
+    final Completer<void>? pause = _pause;
+    _pause = null;
+    pause?.complete();
+  }
+
   /// Where the bytes from [position] on stop being there; [position] if
   /// it hasn't arrived.
   int arrivedFrom(int position) {
@@ -869,10 +1006,12 @@ class _Download {
   /// [start].
   void hold() {
     _held = true;
+    _endPause();
   }
 
   void cancel() {
     _cancelled = true;
+    _endPause();
     if (!_running) {
       // Held or never started: no fetch is left to notice.
       _fail();
@@ -894,9 +1033,11 @@ class _Download {
       _publish(always: true);
     }
 
-    FileServerRetries newRetries() =>
-        FileServerRetries(attempts: _attempts, delay: retryDelay);
-    FileServerRetries retries = newRetries();
+    _retries = _newRetries();
+    _quiet
+      ..reset()
+      ..start();
+    _checkQuiet();
     int had = _have;
     VideoTrouble why = VideoTrouble.failed;
     while (!_cancelled && !_held) {
@@ -913,6 +1054,8 @@ class _Download {
         final int? from = _next();
         if (from == null) {
           await part.rename(file.path);
+          _quietCheck?.cancel();
+          _getUnstuck();
           _running = false;
           progress.value = 1;
           loaded.value = VideoServer._all;
@@ -924,14 +1067,26 @@ class _Download {
         if (_have > had) {
           // Each try gets further: on a bad connection it can take many.
           had = _have;
-          retries = newRetries();
+          _retries = _newRetries();
         }
-        final Duration? wait = _cancelled ? null : retries.after(error);
+        if (_cancelled) {
+          break;
+        }
+        if (error is http.RequestAbortedException) {
+          continue;
+        }
+        final Duration? wait = _retries.after(error);
         if (wait == null) {
           if (error is FileServerStatus && error.gone) {
             why = VideoTrouble.gone;
           }
-          break;
+          if (!isOnScreen() || !LoadAgain.helps(error)) {
+            break;
+          }
+          _getStuck();
+          final Completer<void> pause = _pause = Completer<void>();
+          await pause.future;
+          continue;
         }
         if (wait > Duration.zero) {
           await Future<void>.delayed(wait);
@@ -940,8 +1095,14 @@ class _Download {
     }
 
     _running = false;
+    _quietCheck?.cancel();
     if (_held && !_cancelled) {
+      _getUnstuck();
       return;
+    }
+    if (_stuck) {
+      _stuck = false;
+      _again.removeListener(tryNow);
     }
     _fail(_cancelled ? null : why);
   }
@@ -980,10 +1141,8 @@ class _Download {
       // Nobody may be waiting for it.
       _total.future.catchError((_) => 0);
     }
+    trouble.value = why;
     _finish();
-    if (why != null) {
-      trouble.value = why;
-    }
   }
 
   void _finish() {
@@ -996,7 +1155,12 @@ class _Download {
 
   Future<void> _fetch(int from) async {
     _at = from;
-    final http.Request request = http.Request('GET', Uri.parse(url));
+    final Completer<void> abort = _abort = Completer<void>();
+    final http.Request request = http.AbortableRequest(
+      'GET',
+      Uri.parse(url),
+      abortTrigger: abort.future,
+    );
     final int? size = _size;
     if (size != null) {
       int to = size;
@@ -1008,7 +1172,17 @@ class _Download {
       }
       request.headers[HttpHeaders.rangeHeader] = 'bytes=$from-${to - 1}';
     }
-    final http.StreamedResponse response = await httpClient.send(request);
+    _asked
+      ..reset()
+      ..start();
+    // While it still connects, aborting it isn't heard till that's done.
+    final http.StreamedResponse response =
+        await Future.any(<Future<http.StreamedResponse>>[
+          httpClient.send(request),
+          abort.future.then(
+            (_) => throw http.RequestAbortedException(request.url),
+          ),
+        ]);
 
     final int position;
     final int end;
@@ -1081,6 +1255,8 @@ class _Download {
   }
 
   void _arrived(int start, int end) {
+    _quiet.reset();
+    _getUnstuck();
     int i = 0;
     while (i < _spans.length && _spans[i].$2 < start) {
       i++;
